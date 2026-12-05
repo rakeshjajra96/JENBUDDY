@@ -901,7 +901,7 @@ html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '03.12.2026 13:30';
+const APP_VERSION = '05.12.2026 20:00';
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
     Copyright (c) Microsoft Corporation. All rights reserved.
@@ -1026,6 +1026,7 @@ stayset20|G.S. Stay Set 20 x 2400 mm|5054|SET|1371.43|135
 stayclamp|Stay Set Clamp for 9 Mtr 200 Kg PCC Pole|5043|SET|188.55|81
 |Stay Set Clamp for 8 Mtr PCC Pole|4863|SET|65.61|82
 |Stay Set Clamp for 9 Mtr 400 Kg PCC Pole|5043|SET|223.008|398
+x396|Stay Set Clamp for 8 Mtr long PCC Pole (SIR prints unit MT)|4927|SET|229.34|396
 staywire|G.S. Stay Wire 7/10 SWG|5036|MT|100817.15|83
 |G.S. Stay Wire 7/8 SWG|5036|MT|100043.93|84
 stayins|11 KV Stay Insulator|5016|NOS|46.00|133
@@ -1332,8 +1333,10 @@ pgrabbit|PG Clamp for Rabbit|5068|NOS|67.85|237
 |Wooden Ladder 18 ft|4968|NOS|1460.50|371
 |Wooden Ladder 20 ft|4968|NOS|1483.50|372
 |Wooden Ladder 22 ft|4968|NOS|1604.25|373
-|Poly Propylene Rope 12/18/28 mm|1848|KG|85.10|222
+|Poly Propylene Rope 12 mm|1848|KG|85.10|222
+x223|Poly Propylene Rope 18 mm|1848|KG|85.10|223
 |Poly Propylene Rope 20 mm|1925|KG|111.04|224
+x225|Poly Propylene Rope 28 mm|1848|KG|85.10|225
 x323|Screw driver 6x250 mm|2937|NOS|54.86|323
 x324|Screw driver 8x300 mm|2348|NOS|77.63|324
 x325|Screw driver 5x200 mm|2771|NOS|58.18|325
@@ -7096,15 +7099,15 @@ const SLD_ACTS = {
 };
 
 /* ================= VR (voltage regulation) and TFR =================
-   Formulas are exactly the ones in Rakesh's own VR workbooks:
-     Cum = previous Cum + KVA        KVA*KM = Cum x Dis
-     AEL = (Cum^2 x Dis x 1.0374 x 0.153 x 8760) / (11 x 11 x 100 x 1.2 x 1.2 x 1000000)
-     AEI = (Cum x 0.8 x 0.3 x 8760) / (1.2 x 100000)
-     % Vr (REC KVA-KM method, default) = Sum(KVA*KM) / (Rc x D.F.)
-       Rc = KVA-KM for 1% drop at 11 KV, pf 0.8 (REC chart, 60 deg C): Squirrel 802, Weasel 1125, Rabbit 1582, Dog 2364
-       D.F. = 1.2 rural, 1.5 urban. Rows run from the tail end to the GSS, so Cum on a row = load beyond that span.
-     % Vr (old office sheet, optional) = Sum(KVA*KM) x 0.1364 / 1.5 / 1.6 / 100
-     % Energy loss = Sum(AEL) x 100 / Sum(AEI) */
+   As per JVVNL Chairman Discoms office order dt. 15.07.2014, Annexure-1 (11 KV line, pf 0.8):
+     Cum = previous Cum + KVA        KVA*KM = Cum x Dis   (rows run from the tail end to the GSS)
+     % Vr = Sum(KVA*KM) x CONSTANT / (D.F. x 1000)
+     AEL (LU) = (Cum/1000)^2 x Dis x R x LLF x 8760 / (11 x 11 x 100 x D.F.^2)
+     AEI (LU) = Cum x 0.8 x LF x 8760 / (D.F. x 100000)
+     % Energy loss = Sum(AEL) x 100 / Sum(AEI)      % Demand loss = % Energy loss x LF / LLF
+     Rural: D.F. 1.2, LF 0.3, LLF 0.153.   Urban: D.F. 1.5, LF 0.6, LLF 0.432.
+     CONSTANT and R (54.5 deg C) per conductor: VR_COND below.
+     The old office sheets (0.1364 / 1.5 / 1.6 and R 1.0374) are this same method for ACSR Weasel, urban. */
 const VR = { list: null, cur: null, q: '', prop: null };
 
 async function vrLoad() {
@@ -7124,38 +7127,40 @@ function vrTouch(f) {                                   // first edit keeps a co
 }
 function vrConfirm(f) { f.upd = fiToday(); f.pend = false; delete f.base; vrSave(); }
 const VR_KSET = { A: { ael: 0.153, aelDiv: 1.2, aei: 0.3, aeiDiv: 1.2 }, B: { ael: 0.432, aelDiv: 1.5, aei: 0.6, aeiDiv: 1.5 } };
-function vrK(f) { return (f && VR_KSET[f.kset]) || PROFILE.vrK || VR_KSET.A; }
-const VR_RC = { Squirrel: 802, Weasel: 1125, Rabbit: 1582, Dog: 2364 };   // REC: KVA-KM for 1% drop, 11 KV, pf 0.8
+// JVVNL Chairman Discoms order dt. 15.07.2014, Annexure-1: 11 KV CONSTANT and R (ohm/km at 54.5 deg C)
+const VR_COND = { Squirrel: { c: 0.9925, r: 1.564 }, Weasel: { c: 0.8525, r: 1.0374 }, Ferret: { c: 0.6756, r: 0.7732 },
+  Rabbit: { c: 0.5881, r: 0.6314 }, Mink: { c: 0.5006, r: 0.5195 }, Raccoon: { c: 0.4303, r: 0.416 }, Dog: { c: 0.3613, r: 0.3123 } };
+const VR_AREA = { R: { name: 'Rural', df: 1.2, lf: 0.3, llf: 0.153 }, U: { name: 'Urban', df: 1.5, lf: 0.6, llf: 0.432 } };
 const VR_DF = { R: 1.2, U: 1.5 };
 const VR_COND_DEF = { 'Nareda City RDSS': 'Weasel' };
-function vrCond(f) { const c = f && (f.cond || VR_COND_DEF[f.name]); return VR_RC[c] ? c : 'Rabbit'; }
-function vrDfKey(f) { if (f && VR_DF[f.df]) return f.df; const ks = f && f.kset; if (ks === 'B') return 'U'; if (ks === 'A') return 'R';
+function vrK(f) { const a = VR_AREA[vrDfKey(f || VR.cur)]; return { ael: a.llf, aelDiv: a.df, aei: a.lf, aeiDiv: a.df }; }
+function vrCond(f) { const c = f && (f.cond || (f.vm === 'old' ? 'Weasel' : VR_COND_DEF[f.name])); return VR_COND[c] ? c : 'Rabbit'; }
+function vrDfKey(f) { if (f && VR_DF[f.df]) return f.df; if (f && f.vm === 'old') return 'U'; const ks = f && f.kset; if (ks === 'B') return 'U'; if (ks === 'A') return 'R';
   return VR_DF[PROFILE.vrDf] ? PROFILE.vrDf : (PROFILE.vrK && PROFILE.vrK.ael === 0.432 ? 'U' : 'R'); }
 function vrDfOffice() { return VR_DF[PROFILE.vrDf] ? PROFILE.vrDf : (PROFILE.vrK && PROFILE.vrK.ael === 0.432 ? 'U' : 'R'); }
-function vrMeth(f) { return f && f.vm === 'old' ? 'old' : 'rec'; }
-function vrBasis(f) {                                  // what the %Vr line of a feeder rests on
-  const m = vrMeth(f), cond = vrCond(f), dk = vrDfKey(f), rc = VR_RC[cond], df = VR_DF[dk];
-  return m === 'old'
-    ? { m, cond, rc, df, label: '% Vr  =  (Total KVA*KM x 0.1364) / 1.5 / 1.6 / 100', xl: '*0.1364/1.5/1.6/100', note: 'Old office-sheet formula', short: 'old office formula' }
-    : { m, cond, rc, df, label: `% Vr  =  Total KVA*KM / (Rc ${rc} x D.F. ${df})`, xl: `/(${rc}*${df})`,
-        note: `Rc = KVA-KM for 1% drop at 11 KV, pf 0.8 (REC): ACSR ${cond} = ${rc}.  D.F. = ${df} (${dk === 'U' ? 'Urban' : 'Rural'}).`,
-        short: `ACSR ${cond} · Rc ${rc} · D.F. ${df} ${dk === 'U' ? 'urban' : 'rural'}` };
+function vrBasis(f) {                                  // what the %Vr and loss lines of a feeder rest on
+  const cond = vrCond(f), dk = vrDfKey(f), C = VR_COND[cond], A = VR_AREA[dk];
+  return { cond, area: dk, c: C.c, r: C.r, df: A.df, lf: A.lf, llf: A.llf,
+    label: `% Vr  =  (Total KVA*KM x ${C.c}) / (D.F. ${A.df} x 1000)`, xl: `*${C.c}/(${A.df}*1000)`,
+    note: `As per JVVNL Chairman Discoms order dt. 15.07.2014 (Annexure-1): ACSR ${cond} — constant ${C.c}, R ${C.r}.  ${A.name}: D.F. ${A.df}, LF ${A.lf}, LLF ${A.llf}, pf 0.8.`,
+    short: `ACSR ${cond} · ${A.name}` };
 }
 function vrCalc(rows, f) {
   f = f || VR.cur;
-  const K = vrK(f), B = vrBasis(f);
+  const B = vrBasis(f);
   let cum = 0, kk = 0, ael = 0, aei = 0;
   const out = rows.map(r => {
     const d = num(r.d), k = num(r.k);
     cum = r.b ? r3(k) : r3(cum + k);                    // a branch (tee-off) starts its own running total
     const km = cum * d;
-    const el = (cum * cum * d * 1.0374 * K.ael * 8760) / (11 * 11 * 100 * K.aelDiv * K.aelDiv * 1000000);
-    const ei = (cum * 0.8 * K.aei * 8760) / (K.aeiDiv * 100000);
+    const el = (cum * cum * d * B.r * B.llf * 8760) / (11 * 11 * 100 * B.df * B.df * 1000000);
+    const ei = (cum * 0.8 * B.lf * 8760) / (B.df * 100000);
     kk += km; ael += el; aei += ei;
     return { d, k, n: r.n || '', b: !!r.b, cum, km, el, ei };
   });
   return { rows: out, kva: r3(rows.reduce((s, r) => s + num(r.k), 0)), km: r3(rows.reduce((s, r) => s + num(r.d), 0)),
-    sKM: kk, sAEL: ael, sAEI: aei, vr: B.m === 'old' ? kk * 0.1364 / 1.5 / 1.6 / 100 : kk / (B.rc * B.df), basis: B, loss: aei ? ael * 100 / aei : 0 };
+    sKM: kk, sAEL: ael, sAEI: aei, vr: kk * B.c / (B.df * 1000), basis: B, loss: aei ? ael * 100 / aei : 0,
+    dl: aei ? (ael * 100 / aei) * B.lf / B.llf : 0 };
 }
 function vrAfter(f) {
   const p = VR.prop; if (!p || !num(p.kva)) return null;
@@ -7190,7 +7195,7 @@ function vrIndex(full) {
     <input class="srch" id="vq" type="search" placeholder="Search feeder" value="${esc(VR.q)}" aria-label="Search feeder">
     <div class="btnrow" style="margin-bottom:10px"><button class="btn btn-quiet btn-sm" data-act="vradd">Add feeder</button><button class="btn btn-ink btn-sm" data-act="vrimp">Import from Excel</button><button class="btn btn-quiet btn-sm" data-act="vrfmt">Download format</button></div>
      <div class="grid2">${selv('Area (D.F.) for every feeder', 'vrDfAll', [['', VR.list.length ? `Now: ${VR.list.filter(f => vrDfKey(f) === 'R').length} rural, ${VR.list.filter(f => vrDfKey(f) === 'U').length} urban — change all` : 'Choose'], ['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], '', 'span2').replace('<select', '<select data-act="vrdfall"')}</div>
-     <p class="hint" style="margin-top:-4px">% Vr = sum of KVA*KM / (Rc x D.F.), REC method. Each feeder can also be set Rural or Urban on its own page.</p>
+     <p class="hint" style="margin-top:-4px">VR and losses as per JVVNL Chairman Discoms order dt. 15.07.2014: rural D.F. 1.2, LF 0.3; urban D.F. 1.5, LF 0.6. Each feeder can also be set Rural or Urban, and its conductor chosen, on its own page.</p>
      <p class="hint" style="margin-top:-4px">New office? Download the format, fill one row per point, starting from the tail end and ending at the point nearest the GSS (distance in KM from that point to the next point towards the GSS, transformer KVA, Y for a branch), and import it.</p>
     <div id="vrlist">${rowsHtml}</div>`;
 }
@@ -7357,14 +7362,11 @@ function vrOne() {
       <div class="scrollx"><table class="lad vrtab"><thead>${head}</thead><tbody>${body}</tbody>
         <tfoot><tr class="tot"><td></td><td></td><td>${c.km}</td><td>${c.kva}</td><td></td><td></td><td>${c.sKM.toFixed(3)}</td><td>${c.sAEL.toFixed(4)}</td><td>${c.sAEI.toFixed(3)}</td><td></td></tr></tfoot></table></div>
       <div class="grid2" style="margin-top:10px">
-        ${selv('% Vr formula for this feeder', 'vrMeth', [['rec', 'REC KVA-KM method (conductor-wise)'], ['old', 'Old office sheet (0.1364 / 1.5 / 1.6)']], vrMeth(f), 'span2').replace('<select', '<select data-act="vrmeth"')}
-        ${selv('Conductor (ACSR) · Rc', 'vrCond', Object.keys(VR_RC).map(k => [k, `${k} · ${VR_RC[k]}`]), vrCond(f)).replace('<select', '<select data-act="vrcond"')}
-        ${selv('Area (D.F.)', 'vrDf', [['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], vrDfKey(f)).replace('<select', '<select data-act="vrdf"')}
-        ${selv('AEL / AEI formula for this feeder', 'vrKs', [['A', '0.153 / 1.2  (as in the Paota and Sarund sheets)'], ['B', '0.432 / 1.5  (as in the Nareda GSS sheets)']], f.kset || (PROFILE.vrK && PROFILE.vrK.ael === 0.432 ? 'B' : 'A'), 'span2').replace('<select', '<select data-act="vrks"')}</div>
-      <p class="hint">${c.basis.m === 'rec'
-        ? `% Vr = sum of KVA*KM / (Rc x D.F.) = sum / (${c.basis.rc} x ${c.basis.df}). Rc is the REC figure for 1% drop at 11 KV, pf 0.8, for ACSR ${c.basis.cond}.`
-        : '% Vr = sum of KVA*KM x 0.1364 / 1.5 / 1.6 / 100 (old office sheet). Conductor and D.F. are not used by this formula.'}
-      % Energy loss = sum of AEL x 100 / sum of AEI. Row 1 is the tail end and the last row is the point nearest the GSS, so Cum. on a row is the load beyond that span.
+        ${selv('Conductor (ACSR)', 'vrCond', Object.keys(VR_COND).map(k => [k, `${k} · ${VR_COND[k].c}`]), vrCond(f)).replace('<select', '<select data-act="vrcond"')}
+        ${selv('Area', 'vrDf', [['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], vrDfKey(f)).replace('<select', '<select data-act="vrdf"')}</div>
+      <p class="hint">As per JVVNL Chairman Discoms order dt. 15.07.2014 (Annexure-1). % Vr = sum of KVA*KM x ${c.basis.c} / (${c.basis.df} x 1000).
+      AEL uses R ${c.basis.r} of ACSR ${c.basis.cond}; ${VR_AREA[c.basis.area].name.toLowerCase()} takes LF ${c.basis.lf}, LLF ${c.basis.llf}, D.F. ${c.basis.df}.
+      Energy loss ${pct(c.loss)}, demand loss ${pct(c.dl)}. Row 1 is the tail end and the last row is the point nearest the GSS, so Cum. on a row is the load beyond that span.
       Where a row is ticked as a branch, its Cum. starts again from that row's KVA, as in your sheet. Totals cover every row.</p></div>`;
 }
 function vrBar() { const el = $('#vrbar'); if (el) el.innerHTML = VR.cur ? (VR.cur.pend
@@ -7401,7 +7403,8 @@ function vrSpec(f, rows, title) {
   spec.rows.push({ kind: 'gap', cells: [] });
   spec.rows.push({ kind: 'sum', cells: [S2(c.basis.label, { cs: 6, al: 'l', b: true }), Object.assign(N2(Math.round(c.vr * 1000) / 1000), { f: 'ROUND({F:T}' + c.basis.xl + ',3)', cs: 2, b: true })] });
   spec.rows.push({ kind: 'sum', cells: [S2('% Energy Loss  =  (Total AEL x 100) / Total AEI', { cs: 6, al: 'l', b: true }), Object.assign(N2(Math.round(c.loss * 1000) / 1000), { f: 'ROUND({G:T}*100/{H:T},3)', cs: 2, b: true })] });
-  if (c.basis.m === 'rec') spec.rows.push({ kind: 'sum', cells: [S2(c.basis.note, { cs: 8, al: 'l' })] });
+  spec.rows.push({ kind: 'sum', cells: [S2(`% Demand Loss  =  % Energy Loss x LF ${c.basis.lf} / LLF ${c.basis.llf}`, { cs: 6, al: 'l', b: true }), Object.assign(N2(Math.round(c.dl * 1000) / 1000), { f: `ROUND({G:T}*100/{H:T}*${c.basis.lf}/${c.basis.llf},3)`, cs: 2, b: true })] });
+  spec.rows.push({ kind: 'sum', cells: [S2(c.basis.note, { cs: 8, al: 'l' })] });
   return spec;
 }
 function vrTitle(f, after) { return `Vr of Existing 11 KV ${f.name} Feeder${after ? ' after proposed load' : ''}`; }
@@ -7625,9 +7628,8 @@ const VR_ACTS = {
   vrrow: () => { vrTouch(VR.cur); VR.cur.rows.push({ d: 0.1, k: 25, n: '' }); vrOne(); },
   vrbr: (t, d) => { vrTouch(VR.cur); const r = VR.cur.rows[+d.i]; if (!r) return; if (t.checked) r.b = 1; else delete r.b; vrSave(); vrOne(); },
   vrks: (t) => { VR.cur.kset = t.value; vrSave(); vrOne(); toast('Formula set for this feeder'); },
-  vrmeth: (t) => { VR.cur.vm = t.value; vrSave(); vrOne(); toast(t.value === 'old' ? 'Old office formula for this feeder' : 'REC KVA-KM method for this feeder'); },
   vrcond: (t) => { const f = VR.cur; f.cond = t.value;
-    [f.tfr, VR.tfr].forEach(x => { if (x && (!x.conductor || /^ACSR\s+(Squirrel|Weasel|Rabbit|Dog)$/i.test(x.conductor.trim()))) x.conductor = 'ACSR ' + t.value; });
+    [f.tfr, VR.tfr].forEach(x => { if (x && (!x.conductor || new RegExp('^ACSR\\s+(' + Object.keys(VR_COND).join('|') + ')$', 'i').test(x.conductor.trim()))) x.conductor = 'ACSR ' + t.value; });
     vrSave(); vrOne(); toast('Conductor: ACSR ' + t.value); },
   vrdfall: async (t) => { const v = t.value; if (!VR_DF[v]) return;
     const nm = v === 'U' ? 'Urban — D.F. 1.5' : 'Rural — D.F. 1.2';
@@ -7637,7 +7639,7 @@ const VR_ACTS = {
     PROFILE.vrDf = v; const o = OFF.list.find(x => x.key === OFF.active);
     if (o) { o.vrDf = v; await Store.set('offices', OFF.list.filter(officeKeep)); }
     vrIndex(true); toast('All feeders: ' + nm); },
-  vrdf: (t) => { VR.cur.df = t.value; vrSave(); vrOne(); toast(t.value === 'U' ? 'Urban — D.F. 1.5' : 'Rural — D.F. 1.2'); },
+  vrdf: (t) => { VR.cur.df = t.value; delete VR.cur.vm; vrSave(); vrOne(); toast(t.value === 'U' ? 'Urban — D.F. 1.5, LF 0.6' : 'Rural — D.F. 1.2, LF 0.3'); },
   vrdel: (t, d) => { vrTouch(VR.cur); VR.cur.rows.splice(+d.i, 1); vrOne(); },
   vrok: () => { vrConfirm(VR.cur); vrOne(); toast('Feeder schedule updated'); },
   vrundo: async () => { const f = VR.cur; if (!f.base) return;
