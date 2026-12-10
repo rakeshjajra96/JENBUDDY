@@ -901,7 +901,8 @@ html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '05.12.2026 20:00';
+const APP_VERSION = '10.12.2026 10:00';
+const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
     Copyright (c) Microsoft Corporation. All rights reserved.
@@ -2297,6 +2298,11 @@ function buildNC(inp, N, cat) {
   return { rows, info: parts.info };
 }
 
+/* Charges as per JVVNL circular No. JPD/SE(C)/C-I/F./D.3690 dt. 28.08.2018:
+   labour 10% and civil 10% (if any) on material; dismantling 10% of dismantled material (transformer included);
+   overhead 20% on (new + dismantling);
+   statutory 1% (fixed); GST on all of that;
+   then less 100% of re-used material, 25% of other dismantled line material and 50% of a dismantled transformer. */
 function ladderNC(rows, opt) {
   opt = opt || {};
   const old = opt.oldTF && num(opt.oldTF.rate) > 0 ? num(opt.oldTF.rate) : 0;
@@ -2355,7 +2361,8 @@ function ladderSH(rows, opt) {
   const c = r3(rows.reduce((s, r) => s + r3(num(r.q.reu) * num(r.rate)), 0));
   const civRow = (opt.civilKey ? rows.find(r => r.key === opt.civilKey) : null) || rows.find(r => /lattice|tower/i.test(r.name || '') && num(r.q && r.q.req) > 0) || null;   // a tower always carries 10% civil
   const ug = ugInfo(rows, 'req', opt);
-  const LAB = r3((ug ? a - ug.cab + ug.cab30 : a) * 0.10), DIS = r3(b * 0.10);
+  const dep = opt.depTF && num(opt.depTF.rate) > 0 ? num(opt.depTF.rate) : 0;   // dismantled T/F deposited in store
+  const LAB = r3((ug ? a - ug.cab + ug.cab30 : a) * 0.10), DIS = r3((b + dep) * 0.10);
   const CIV = civRow ? r3(r3(num(civRow.q.req) * num(civRow.rate)) * 0.10) : 0;
   const V = ug ? ug.V : 0;
   const T1 = r3(a + LAB + DIS + CIV + V);
@@ -2363,14 +2370,14 @@ function ladderSH(rows, opt) {
   const ST = r3(T2 * 0.01), T3 = r3(T2 + ST);
   const nos = Math.max(0, num(opt.tfShift)), rate = num(opt.tfShiftRate) || 3000;
   const TFS = r3(nos * rate);
+  const TG = r3(T3 + TFS);                                   // GST goes on the charges, before the credits (circular A(f), A(i))
+  const GST = opt.gst === false ? 0 : r3(TG * 0.18);
+  const T4 = r3(TG + GST);
   const C25 = r3((b - c) * 0.25);
-  const dep = opt.depTF && num(opt.depTF.rate) > 0 ? num(opt.depTF.rate) : 0;
   const C50 = r3(dep * 0.50);
   const C100 = c;
-  const T4 = r3(T3 + TFS - C25 - C50 - C100);
-  const GST = opt.gst === false ? 0 : r3(T4 * 0.18);
-  const NET = r3(T4 + GST);
-  return { a, b, c, LAB, DIS, CIV, civRow, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, C25, C50, C100, T4, GST, NET };
+  const NET = r3(T4 - C25 - C50 - C100);
+  return { a, b, c, dep, LAB, DIS, CIV, civRow, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, TG, GST, T4, C25, C50, C100, NET };
 }
 
 /* ---------- SIS / capacity augmentation (A proposed, B dismantled) ----------
@@ -2546,7 +2553,7 @@ const CONN_ORDER = ['pole9_200', 'vcross11', 'tophamper11', 'pin11', 'ssstr_dp',
   'tf3_10', 'tf3_16', 'tf3_25', 'tf3_40', 'tf3_63', 'tf3_100', 'tf3_160', 'tf1_5', 'tf1_10', 'tf1_16', 'tf1_25', 'ch14', 'disc11hw', 'stayset', 'staywire', 'stayins', 'stayclamp', 'dp11',
   'c11_185', 'c11_120', 'cjk185out', 'cjk120out', 'cjk185in', 'cjk120in', 'stj185', 'stj120', 'lt4c70arm', 'ab1c25', 'ab3c25', 'abcsus', 'abcdead', 'ltbr2', 'ltshackle', 'lt4c10arm',
   'lttvm', 'mtr1', 'mtr3', 'mipbox', 'ltct100'];
-function connOrder(k) { const i = CONN_ORDER.indexOf(k); return i < 0 ? 500 + orderIndex(k) : i; }
+function connOrder(k) { let i = CONN_ORDER.indexOf(k); if (i < 0 && App.cat && App.cat.byKey[k] && /^LT\s*CT\b/i.test(App.cat.byKey[k].name)) i = CONN_ORDER.indexOf('ltct100'); return i < 0 ? 500 + orderIndex(k) : i; }
 function buildConn(inp, N, cat, kind) {
   const ph = kind === 'mip' ? '3' : (inp.phase === '1' ? '1' : '3'), ug = inp.htMode === 'UG', ul = inp.htMode === 'UL', ou = inp.htMode === 'OU';
   const parts = buildLineParts({ htDist: ug || ul ? 0 : inp.htDist, htPhase: ph, turns: inp.turns, takeoff: inp.takeoff, withSS: inp.withSS !== false,
@@ -2561,7 +2568,7 @@ function buildConn(inp, N, cat, kind) {
     if (num(inp.htCable) > 0) { col.ht.c11_185 = r3(num(col.ht.c11_185) + num(inp.htCable)); if (num(inp.cjk) > 0) col.ht.cjk185out = r3(num(col.ht.cjk185out) + num(inp.cjk)); }
     if (inp.lttvm !== false) col.mn.lttvm = 1;
     if (inp.mipBox !== false) col.ma.mipbox = 1;
-    if (num(inp.ct) > 0) col.ma.ltct100 = num(inp.ct);
+    if (num(inp.ct) > 0) { col.ma[ltctPick(inp.ltctKey, cat)] = num(inp.ct); }
   } else {
     const ld = num(inp.ltDist), lt = col.lt;
     if (ld > 0) {
@@ -2586,14 +2593,14 @@ function ladderConn(rows, opt, kind) {
     const A = r3(rows.reduce((s, r) => s + r3(num(r.q[c]) * num(r.rate)), 0));
     const ug = c === 'ht' ? ugInfo(rows, c, opt) : null;
     const B = r3((ug ? A - ug.cab + ug.cab30 : A) * 0.10);
-    const C = 0;
+    const C = c === 'ss' && old ? r3(old * 0.10) : 0;          // dismantling 10% of the old T/F (circular 28.08.2018, A(b))
     const V = ug ? ug.V : 0;
     const ABC = r3(A + B + C + V), D = r3(ABC * 0.20), ABCD = r3(ABC + D), E = r3(ABCD * 0.01), T = r3(ABCD + E);
     const SUP = kind === 'mip' ? (c === 'ma' ? r3(T * 0.05) : 0) : (c === 'ht' && opt.supHT ? r3(T * 0.05) : 0);
     const GSTS = r3(SUP * 0.18);
     const LESS = c === 'ss' && old ? r3(old * 0.50) : 0;
     out[c] = { A, B, C, V, ABC, D, ABCD, E, T, SUP, GSTS, LESS, ug,
-      GT: kind === 'mip' && c === 'ma' ? r3(SUP + GSTS) : r3(T - LESS + (SUP ? SUP + GSTS : 0)) };
+      GT: (kind === 'mip' && c === 'ma') || (kind === 'cm' && c === 'ht' && SUP) ? r3(SUP + GSTS) : r3(T - LESS) };
   });
   out.total = r3(cols.reduce((s, c) => s + out[c].GT, 0));
   return out;
@@ -2632,7 +2639,7 @@ function specConn(est, cfg, kind) {
   const lad = (id, label, fn, b) => { const cells = [S(label, { cs: 5, al: 'l', b: !!b })]; cols.forEach((c, j) => { cells.push(S('')); cells.push(fn(AC[j], c)); }); R.push({ kind: 'lad', id, cells }); };
   lad('A', 'Total (A)', (ac, c) => Nn(L[c].A, 'amt', n ? `SUM({${ac}:i0}:{${ac}:i${n - 1}})` : '0', { b: true }), true);
   lad('B', 'Labour Ch @10% (B)' + (ugH ? ` (U/G: only ${ugH.lp} Mtr loop cable + joints)` : ''), (ac, c) => Nn(L[c].B, 'amt', c === 'ht' && ugH ? `ROUND(({${ac}:A}-${ugH.cab}+${ugH.cab30})*10%,3)` : `ROUND({${ac}:A}*10%,3)`));
-  lad('C', 'Dismantle Ch (C)', () => NIL());
+  lad('C', 'Dismantle Ch (C)' + (old ? ' @10% of ' + old.kvaLabel + ' T/F' : ''), (ac, c) => c === 'ss' && old ? Nn(L.ss.C, 'amt', `ROUND(${num(old.rate)}*10%,3)`) : NIL());
   if (ugH) lad('V', ugH.label, (ac, c) => c === 'ht' ? Nn(L.ht.V, 'amt', ugH.verm ? `ROUND(${ugH.vLen}*${ugH.rate},3)` : `ROUND(${ugH.cab}*10%,3)`) : NIL());
   lad('ABC', ugH ? 'A+B+C+V' : 'A+B+C', (ac, c) => Nn(L[c].ABC, 'amt', `SUM({${ac}:A},{${ac}:B},{${ac}:C}${ugH ? `,{${ac}:V}` : ''})`));
   lad('D', 'Overhead Ch @20% (D)', (ac, c) => Nn(L[c].D, 'amt', `ROUND({${ac}:ABC}*20%,3)`));
@@ -2643,9 +2650,12 @@ function specConn(est, cfg, kind) {
   lad('GSTS', 'G.S.T. @18% ON SUPERVISION', (ac, c) => num(L[c].SUP) ? Nn(L[c].GSTS, 'amt', `ROUND({${ac}:SUP}*18%,3)`) : NIL());
   lad('LESS', 'Less 50% Cost of ' + (old ? old.kvaLabel : '16 KVA') + ' T/F', (ac, c) => c === 'ss' && old ? Nn(L.ss.LESS, 'amt', `ROUND(${num(old.rate)}*50%,3)`) : NIL());
   lad('GT', 'GRAND TOTAL', (ac, c) => Nn(L[c].GT, 'amt',
-    kind === 'mip' && c === 'ma' ? `SUM({${ac}:SUP},{${ac}:GSTS})`
-      : num(L[c].SUP) ? `{${ac}:T}-SUM({${ac}:LESS})+SUM({${ac}:SUP},{${ac}:GSTS})`
+    (kind === 'mip' && c === 'ma') || num(L[c].SUP) ? `SUM({${ac}:SUP},{${ac}:GSTS})`
       : `{${ac}:T}-SUM({${ac}:LESS})`, { b: true }), true);
+  if (kind === 'cm' && (opt.remLine || opt.remSS)) {
+    const rem = c => c === 'lt' || c === 'ht' ? (opt.remLine || '') : c === 'ss' ? (opt.remSS || '') : '';
+    R.push({ kind: 'lad', id: 'REM', cells: [S('REMARK', { cs: 5, al: 'l', b: true })].concat(cols.map(c => S(rem(c), { cs: 2, al: 'c', wrap: true, size: 7 }))) });
+  }
   R.push({ kind: 'gap', cells: [] });
   R.push({ kind: 'sum', cells: [S('LT/HT/SS CHARGES', { cs: nc, b: true, al: 'l' })] });
   const kva = inp.withSS !== false ? num(inp.tfKVA) : 0, ph = kind === 'mip' ? '3' : (inp.phase === '1' ? '1' : '3');
@@ -2658,7 +2668,7 @@ function specConn(est, cfg, kind) {
     const htLen = inp.htMode === 'UG' ? `U/G ${num(inp.ugLen)} MTR` : inp.htMode === 'UL' ? 'UNDER THE LINE'
       : inp.htMode === 'OU' ? `O/H ${ph === '1' ? 1 : 3}X${num(inp.htDist)} MTR + U/G ${num(inp.ugLen)} MTR` : (num(inp.htDist) ? `${ph === '1' ? 1 : 3}X${num(inp.htDist)} MTR` : '');
     const lines = [['S1', `Estimate Cost of LT LINE${num(inp.ltDist) ? ` (${num(inp.ltDist)} MTR)` : ''}`, 'lt'],
-      ['S2', `Estimate Cost of HT LINE${htLen ? ` (${htLen})` : ''}`, 'ht'],
+      ['S2', L.ht.SUP ? `Supervision charges @5% + GST on HT LINE${htLen ? ` (${htLen})` : ''}` : `Estimate Cost of HT LINE${htLen ? ` (${htLen})` : ''}`, 'ht'],
       ['S3', kva ? `Estimate Cost of S/S ${kva} KVA ${ph === '1' ? '1P' : '3P'} TF` : 'Estimate Cost of S/S Material', 'ss']];
     if (L.mt.GT) lines.push(['S4', 'Estimate Cost of METERING', 'mt']);
     lines.forEach(([id, label, c]) => R.push({ kind: 'sum', id, cells: [S(label, { cs: 9, al: 'l' }), Nn(L[c].GT, 'amt', `{${AC[cols.indexOf(c)]}:GT}`, { cs: 4 })] }));
@@ -2799,7 +2809,7 @@ function specSH(est, cfg) {
     Nn(L.a, 'amt', sum('G'), { b: true }), S(''), Nn(L.b, 'amt', sum('I'), { b: true }), S(''), Nn(L.c, 'amt', sum('K'), { b: true })] });
   const t1 = ['{G:TA}', '{G:LAB}', '{G:DIS}'];
   lad('LAB', '10% LABOUR CHARGES on (a)' + (L.ug ? ` (U/G: only ${L.ug.lp} Mtr loop cable + joints)` : ''), Nn(L.LAB, 'amt', L.ug ? `ROUND(({G:TA}-${L.ug.cab}+${L.ug.cab30})*10%,3)` : 'ROUND({G:TA}*10%,3)'));
-  lad('DIS', '10% DISMANTLING CHARGES on (b)', Nn(L.DIS, 'amt', 'ROUND({I:TA}*10%,3)'));
+  lad('DIS', L.dep ? `10% DISMANTLING CHARGES on (b) + T/F deposited (${opt.depTF.kvaLabel})` : '10% DISMANTLING CHARGES on (b)', Nn(L.DIS, 'amt', L.dep ? `ROUND(({I:TA}+${L.dep})*10%,3)` : 'ROUND({I:TA}*10%,3)'));
   if (L.civRow) {
     const idx = rows.indexOf(L.civRow);
     lad('CIV', 'CIVIL CHARGES @10% on ' + L.civRow.name, Nn(L.CIV, 'amt', `ROUND({G:i${idx}}*10%,3)`));
@@ -2813,14 +2823,16 @@ function specSH(est, cfg) {
   lad('T3', 'TOTAL', Nn(L.T3, 'amt', 'SUM({G:T2},{G:ST})'), true);
   const add = ['{G:T3}'], less = [];
   if (L.nos) { lad('TFS', `TRANSFORMER SHIFTING CHARGES @ Rs.${L.rate} x ${L.nos} No.`, Nn(L.TFS, 'amt', `${L.nos}*${L.rate}`)); add.push('{G:TFS}'); }
+  if (opt.gst !== false) {
+    if (L.nos) lad('TG', 'TOTAL', Nn(L.TG, 'amt', `SUM(${add.join(',')})`), true);
+    lad('GST', 'G.S.T. @18%', Nn(L.GST, 'amt', L.nos ? 'ROUND({G:TG}*18%,3)' : 'ROUND({G:T3}*18%,3)'));
+    lad('T4', 'TOTAL', Nn(L.T4, 'amt', L.nos ? 'SUM({G:TG},{G:GST})' : 'SUM({G:T3},{G:GST})'), true);
+  } else if (L.nos) lad('T4', 'TOTAL', Nn(L.T4, 'amt', `SUM(${add.join(',')})`), true);
+  const tot = opt.gst !== false || L.nos ? '{G:T4}' : '{G:T3}';
   lad('C25', 'LESS CREDIT @25% OF MATERIAL TO BE DISMANTLED (b - c)', Nn(L.C25, 'amt', 'ROUND(({I:TA}-{K:TA})*25%,3)')); less.push('{G:C25}');
   if (L.C50) { lad('C50', 'LESS CREDIT @50% OF TRANSFORMER DEPOSITED IN STORE (' + opt.depTF.kvaLabel + ')', Nn(L.C50, 'amt', `ROUND(${num(opt.depTF.rate)}*50%,3)`)); less.push('{G:C50}'); }
   lad('C100', 'LESS CREDIT @100% OF MATERIAL TO BE RE-USED (c)', Nn(L.C100, 'amt', '{K:TA}')); less.push('{G:C100}');
-  lad('T4', 'TOTAL', Nn(L.T4, 'amt', `SUM(${add.join(',')})-SUM(${less.join(',')})`), true);
-  if (opt.gst !== false) {
-    lad('GST', 'G.S.T. @18%', Nn(L.GST, 'amt', 'ROUND({G:T4}*18%,3)'));
-    lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', 'SUM({G:T4},{G:GST})', { b: true }), true);
-  } else lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', '{G:T4}', { b: true }), true);
+  lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', `${tot}-SUM(${less.join(',')})`, { b: true }), true);
   spec.sign = signCols(est, cfg, true);
   spec.ladder = L;
   return spec;
@@ -2874,7 +2886,7 @@ if (typeof module !== 'undefined') module.exports = { r3, num, DEFAULT_NORMS, ma
                          labour 10% on the loop/service cable and the joints; no GST
    2. S/S material     — under the line: 2 pole, 2 V-cross, 9 pin, 15 Mtr jumper, 3 earthing, H/G fuse set,
                          D/P structure; the transformer is the consumer's own, so it stays at 0
-   3. Metering         — block A by the Nigam (CT-PT set as per load + HT TVM 0.2s),
+   3. Metering         — block A by the Nigam (CT-PT set as per load + HT TVM 0.5s),
                          block B on supervision (HT meter box): supervision 5% + GST 18% on it is the net */
 function buildHT(inp, N, cat) {
   const i = inp || {}, ug = num(i.cableLen) > 0;
@@ -2929,7 +2941,7 @@ function buildHT(inp, N, cat) {
   rows.ss = rows.ss.map(r => { if (r.key !== 'sfu3' && r.key !== 'sfu1') return r; const h = rowFromCat(cat, 'hgfuse11'); if (h) h.q = r.q; return h || r; });
   // 3. metering
   if (i.ctpt) put('mn', i.ctpt, 1);
-  if (i.httvm !== false) put('mn', 'httvm02', 1);
+  if (i.httvm !== false) put('mn', httvmKey(cat), 1);
   if (i.htbox !== false) put('ma', 'htmbox', 1);
   return { rows, ug, line, ugLine, serviceLen: num(i.cableLen) || 30 };
 }
@@ -3421,7 +3433,7 @@ const $ = (s, el) => (el || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const TYPE_NAME = { nc: 'New connection', sh: 'Line shifting', sis: 'SIS / augmentation', ma: 'Material allotment', mip: 'MIP connection', cm: 'Connection with metering', ht: 'HT (LIP) connection' };
-const TYPE_TAG = { nc: 'New conn.', sh: 'Shifting', sis: 'SIS', ma: 'Material', mip: 'MIP', cm: 'PHED/SIP', ht: 'HT-LIP' };
+const TYPE_TAG = { nc: 'New conn.', sh: 'Shifting', sis: 'SIS', ma: 'Material', mip: 'MIP', cm: 'AG/SIP/PHED', ht: 'HT-LIP' };
 function fmtDate(d) { const p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear(); }
 function slug(s) { return String(s || '').replace(/^M\/S\s*/i, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'estimate'; }
 function kvaLabel(key) { const m = /^tf([13])_(\d+)$/.exec(key || ''); return m ? `${m[2]} KVA ${m[1]}-Ph` : ''; }
@@ -3620,6 +3632,7 @@ window.addEventListener('popstate', e => {
   const v = (e.state && e.state.v) || 'home'; go(v, false);
 });
 function render() {
+  if (!REG_ON && (App.view === 'reg' || App.view === 'regs')) App.view = 'home';
   if (App.view === 'home' && !App._firstAsked && typeof U === 'object' && U.user && typeof officeFirstRun === 'function') {
     App._firstAsked = 1; setTimeout(officeFirstRun, 350);      // asked once the person is in, never behind the lock screen
   }
@@ -3641,8 +3654,8 @@ function render() {
   else if (App.view === 'fi') { m.innerHTML = viewFI(); renderFIList(); }
   else if (App.view === 'vr') { m.innerHTML = viewVR(); renderVR(); }
   else if (App.view === 'lt') { m.innerHTML = viewLT(); renderLT(); }
-  else if (App.view === 'regs') { m.innerHTML = viewRegs(); rgRenderHome(); }
-  else if (App.view === 'reg') { m.innerHTML = viewReg(); rgRenderList(); }
+  else if (App.view === 'regs' && REG_ON) { m.innerHTML = viewRegs(); rgRenderHome(); }
+  else if (App.view === 'reg' && REG_ON) { m.innerHTML = viewReg(); rgRenderList(); }
   else if (App.view === 'tasks') { m.innerHTML = viewTasks(); renderTasks(); }
   else if (App.view === 'editor') renderEditor();
 }
@@ -3676,7 +3689,7 @@ function newEstimate(type) {
     e.opt = { dismantle: 0, civilKey: '', vermRate: vermDefault() }; e.rows = { cable: [], ss: [], mn: [], ma: [] }; }
   if (type === 'cm') { e.head.title = 'Estimate of LT/HT/SS MATERIAL and Metering Equipments';
     e.inp = { phase: '3', htMode: 'OH', htDist: '', turns: 0, takeoff: 'P', withSS: true, tfKVA: 16, mount: 'D', ltDist: '', ltPhase: '3', ltFit: 'clamp', svcLen: '', meter: false };
-    e.opt = { preset: '', supHT: false, oldTF: null }; applyPreset(e, 'phed'); }
+    e.opt = { preset: '', supHT: false, oldTF: null }; applyPreset(e, 'drip'); }
   if (type === 'mip') { e.head.title = 'Estimate of LT/HT/SS MATERIAL and Metering Equipments'; e.head.supply = '24 HOURS SUPPLY';
     e.inp = { htMode: 'OH', htDist: '', turns: 0, takeoff: 'P', withSS: true, tfKVA: 63, mount: 'D', ltCable: '', htCable: '', cjk: 0, lttvm: true, mipBox: true, ct: 4 }; e.opt = { oldTF: null }; }
   if (type === 'ma') { e.head.title = 'MATERIAL ESTIMATE'; e.inp = {}; e.opt = { matOnly: false, colLabel: 'HT' }; e.built = true; e.qcol = 'req'; }
@@ -3727,7 +3740,7 @@ function viewHome() {
   const h = now.getHours(), hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const tile = (attr, ic, t, s2, badge) => `<button class="tile" ${attr}><span class="tl-ic">${ic}</span>${badge ? `<i class="tl-b">${badge}</i>` : ''}<b>${t}</b><small>${s2}</small></button>`;
   const estTiles = [['nc', I.nc, 'New connection', 'LT / HT / S-S'], ['sh', I.sh, 'Line shifting', 'Dismantle and re-use'], ['sis', I.sis, 'SIS', 'T/F augmentation'],
-    ['cm', I.cm, 'PHED / SIP', 'Drip, 1-Ph, metering'], ['mip', I.mip, 'MIP', 'Below 50 KVA'], ['ma', I.ma, 'Material', 'Allotment estimate'], ['ht', I.ht, 'HT (LIP)', 'Cable, S/S, CT-PT metering']];
+    ['cm', I.cm, 'AG / SIP / PHED', 'Drip, 1-Ph, metering'], ['mip', I.mip, 'MIP', 'Below 50 KVA'], ['ma', I.ma, 'Material', 'Allotment estimate'], ['ht', I.ht, 'HT (LIP)', 'Cable, S/S, CT-PT metering']];
   return `<div class="wrap">${warn}<div id="instBar">${typeof installBar === 'function' ? installBar() : ''}</div>
   <div class="hero"><div class="hero-t"><small>${hi}</small><b>${esc((U.user && U.user.name) || 'J.En. (O&M)')}</b><span>${esc(App.settings.office)}</span></div>
     <button class="icon hero-m" data-act="menu" aria-label="Menu">${I.menu}</button></div>
@@ -3743,7 +3756,7 @@ function viewHome() {
       ${tile('data-act="gofiout"', I.rupee, 'Outstanding', outHint(), outBadge())}
 
       ${tile('data-act="fimsg" data-who="all"', I.chat, 'Message FIs', 'Group or one by one')}</div></section>` : ''}
-  <section class="blk" id="rgHome">${typeof rgHomeInner === 'function' ? rgHomeInner() : ''}</section>
+  ${REG_ON ? `<section class="blk" id="rgHome">${typeof rgHomeInner === 'function' ? rgHomeInner() : ''}</section>` : ''}
   <section class="blk"><div class="blk-h"><h2>Office</h2></div>
     <div class="tiles">
       ${tile('data-act="apprbox"', I.stamp, isJEn() ? 'Approvals' : 'To sign', isJEn() ? (pend ? pend + ' with A.En.' : 'Send for sign') : 'Open a file from J.En.', isJEn() ? (pend || '') : '')}
@@ -4015,17 +4028,28 @@ function remarkOpts(cur) {
   return o;
 }
 const CM_PRESETS = {
-  phed: { label: 'PHED VWSC', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', applicant: 'PHED VWSC ()', load: '12.5 HP', rem: REMARKS[1][0], remSS: REMARKS[1][0], security: 2500, service: 0, office: 'aen' },
-  sip: { label: 'SIP', phase: '3', tfKVA: 25, supply: '24 HOURS SUPPLY', rem: REMARKS[1][0], remSS: 'AS PER TCOS', security: 2500, service: 0, office: 'aen' },
-  drip: { label: 'Drip / AG', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', security: 0, service: 0, office: 'jen' },
-  self: { label: '1-Ph self', phase: '1', tfKVA: 10, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', security: 1294, service: 4500, office: 'aen' },
-  other: { label: 'Other', phase: '3', tfKVA: 25, supply: '', rem: '', remSS: '', security: 0, service: 0, office: 'aen' }
+  drip: { label: 'Drip / AG', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', office: 'jen' },
+  sip: { label: 'SIP', phase: '3', tfKVA: 25, supply: '24 HOURS SUPPLY', rem: REMARKS[1][0], remSS: 'AS PER TCOS', office: 'aen' },
+  self: { label: '1-Ph self', phase: '1', tfKVA: 10, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', office: 'aen' },
+  phed: { label: 'PHED VWSC', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', applicant: 'PHED VWSC ()', load: '12.5 HP', rem: REMARKS[1][0], remSS: REMARKS[1][0], office: 'aen' },
+  other: { label: 'Other', phase: '3', tfKVA: 25, supply: '', rem: '', remSS: '', office: 'aen' }
 };
 function applyPreset(e, k) {
   const p = CM_PRESETS[k]; if (!p) return;
   e.opt.preset = k; e.inp.phase = p.phase; e.inp.ltPhase = p.phase; e.inp.tfKVA = p.tfKVA; e.head.supply = p.supply;
+  e.opt.office = p.office || 'aen'; e.opt.remLine = p.rem || ''; e.opt.remSS = p.remSS || '';
   if (p.applicant && !e.head.applicant) e.head.applicant = p.applicant; if (p.load && !e.head.load) e.head.load = p.load;
 }
+function httvmKey(cat) {                                // the Nigam issues the HT TVM of 0.5s accuracy (SIR 1298 S.No 229)
+  cat = cat || App.cat; const it = cat.list.find(x => /^HT\s*TVM\b.*0\.5\s*s/i.test(x.name)); return it ? it.key : 'httvm02';
+}
+function ltctList() {                                   // LT CTs of the active rate list, smallest ratio first
+  const ratio = x => { const m = /(\d+(?:\.\d+)?)\s*\/\s*5/.exec(x.name); return m ? +m[1] : 1e9; };
+  return App.cat.list.filter(x => /^LT\s*CT\b/i.test(x.name) && /\/\s*5/.test(x.name)).sort((a, b) => ratio(a) - ratio(b));
+}
+function ltctDefault() { const L = ltctList(); const h = L.find(x => /\b100\s*\/\s*5/.test(x.name)); return (h || L[0] || {}).key || 'ltct100'; }
+function ltctPick(k, cat) { cat = cat || App.cat; return k && cat.byKey[k] ? k : (cat.byKey.ltct100 ? 'ltct100' : ltctDefault()); }
+function ltctOptions() { return ltctList().map(x => [x.key, x.name.replace(/^LT\s*CT\s*/i, '') + '  (' + fmtRs(x.rate) + ')']); }
 function ctptOptions() { return App.cat.list.filter(x => /^ctpt/.test(x.key)).map(x => [x.key, x.name.replace('11 KV CT-PT Set ', '') + '  (' + fmtRs(x.rate) + ')']); }
 function cardHT(e) {
   const i = e.inp, mode = i.lineMode || (num(i.htDist) > 0 ? 'OH' : 'UL');
@@ -4057,7 +4081,7 @@ function cardHT(e) {
     <div class="grid2">${fld('Lattice structure 36 ft (Nos)', 'inp.lattice', i.lattice, { n: 1, ph: '0' })}${sel('Civil charge @10% on', 'opt.civilKey', e.opt.civilKey || '', [['', 'No civil charge'], ['lattice36', 'Lattice structure'], ['ssstr_dp', 'S/S structure']])}</div></div>
   <div class="card"><div class="h3">Metering</div><div class="grid2">
     ${sel('CT-PT set as per load', 'inp.ctpt', i.ctpt || 'ctpt10', ctptOptions(), 'span2')}</div>
-    ${chk('HT TVM meter 0.2s — provided by the Nigam', 'inp.httvm', i.httvm !== false)}
+    ${chk('HT TVM meter 0.5s — provided by the Nigam', 'inp.httvm', i.httvm !== false)}
     ${chk('HT meter box — on supervision (5% + GST)', 'inp.htbox', i.htbox !== false)}
     <p class="hint">The CT-PT capacity is the one thing that changes with the load, so it is asked every time.</p></div>
   <div class="card"><div class="h3">Site map on the SLD sheet</div>
@@ -4065,11 +4089,14 @@ function cardHT(e) {
     <p class="hint">Drawn the way you draw it: the existing feeder coming down to the new DP set, then meter room, CT-PT set, HT TVM meter, G.O./D.O. set, the consumer's transformer (two-winding symbol) and the load. The runs between them carry the ring marks for cable.</p></div>`;
 }
 function cardCM(e) {
-  const i = e.inp, o = e.opt, f = o.fixed || (o.fixed = {});
+  const i = e.inp, o = e.opt;
   const kvas = TF_KVA[i.phase === '1' ? '1' : '3'].map(k => [k, k + ' KVA']);
   return `<div class="card"><div class="h3">Connection type</div>
     <div class="chips">${Object.entries(CM_PRESETS).map(([k, p]) => `<button class="chip${o.preset === k ? ' on' : ''}" data-preset="${k}">${p.label}</button>`).join('')}</div>
-    <p class="hint" style="margin-top:6px">Sets the usual phase, T/F, supply line, remarks, office heading and fixed charges for that type. Change anything after.</p></div>
+    <p class="hint" style="margin-top:6px">Sets the usual phase, T/F, supply line, office heading and remarks for that type. Change anything after.</p>
+    <div class="grid2" style="margin-top:6px">${seg('Estimate heading', 'opt.office', o.office === 'jen' ? 'jen' : 'aen', [['aen', 'A.En. office'], ['jen', 'J.En. office']], 'span2')}
+      ${sel('Remark under LT / HT columns', 'opt.remLine', o.remLine || '', remarkOpts(o.remLine), 'span2')}
+      ${sel('Remark under S/S column', 'opt.remSS', o.remSS || '', remarkOpts(o.remSS), 'span2')}</div></div>
   <div class="card"><div class="h3">11 KV line</div>${htBlock(e, false)}</div>
   <div class="card"><div class="h3">Transformer S/S</div>
     ${chk('New transformer S/S', 'inp.withSS', i.withSS !== false)}
@@ -4079,10 +4106,11 @@ function cardCM(e) {
     ${seg('AB cable fittings', 'inp.ltFit', i.ltFit === 'bracket' ? 'bracket' : 'clamp', [['clamp', 'Suspension + dead-end clamp'], ['bracket', 'Bracket + shackle']], 'span2')}
     ${fld('Service cable 4C x 10 armoured (metre)', 'inp.svcLen', i.svcLen, { n: 1, ph: '0' })}</div>
     ${chk('Meter by Nigam in the METERING column', 'inp.meter', !!i.meter)}
-    <p class="hint">Clamps as in your PHED sheets: a suspension clamp on every LT pole except the last, and one dead-end clamp.</p></div>
+    <p class="hint">Clamps as in your office sheets: a suspension clamp on every LT pole except the last, and one dead-end clamp.</p></div>
   <div class="card"><div class="h3">Old transformer</div>
     ${sel('Less 50% cost of old T/F (S/S column)', 'opt.oldTFKey', o.oldTF ? o.oldTF.key : '', tfOptions(), 'span2')}
-    ${chk('Add supervision charges @5% on the HT column', 'opt.supHT', !!o.supHT)}</div>`;
+    ${chk('HT line built by the applicant — only supervision @5% + GST on the HT column', 'opt.supHT', !!o.supHT)}
+    <p class="hint">As per circular dt. 28.08.2018 B(b): when the applicant builds the line himself, he pays only the 5% supervision (with GST); the HT estimate is shown as its base.</p></div>`;
 }
 function cardMIP(e) {
   const i = e.inp;
@@ -4093,7 +4121,8 @@ function cardMIP(e) {
       : '<p class="hint">No new transformer: S/S structure, D.O. set, earthing and T/F are left out. Only the line, cable and metering are costed.</p>'}
     <div class="grid2" style="margin-top:6px">${sel('Less 50% cost of old T/F (S/S column)', 'opt.oldTFKey', e.opt.oldTF ? e.opt.oldTF.key : '', tfOptions(), 'span2')}</div></div>
   <div class="card"><div class="h3">Cables and metering</div><div class="grid2">
-    ${fld('LT armoured cable 4C x 70 (metre)', 'inp.ltCable', i.ltCable, { n: 1, ph: 'e.g. 30' })}${fld('LT CT 100/5 A (Nos)', 'inp.ct', i.ct, { n: 1 })}
+    ${fld('LT armoured cable 4C x 70 (metre)', 'inp.ltCable', i.ltCable, { n: 1, ph: 'e.g. 30' })}${fld('LT CT (Nos)', 'inp.ct', i.ct, { n: 1, ph: 'e.g. 4' })}
+    ${sel('LT CT as per load', 'inp.ltctKey', ltctPick(i.ltctKey), ltctOptions(), 'span2')}
 </div>
     ${chk('LTTVM meter, metering by Nigam', 'inp.lttvm', i.lttvm !== false)}${chk('MIP meter box, metering by applicant', 'inp.mipBox', i.mipBox !== false)}
     <p class="hint">Supervision @5% is recovered only on the applicant's metering column. G.S.T. @18% is charged on that supervision, and the column's grand total is the two added together.</p></div>`;
@@ -4310,13 +4339,12 @@ function chargesCard(e) {
   }
   if (e.type === 'mip' || e.type === 'cm') {
     const t = e.type, L = ladderConn(e.rows, o, t), C = CONN[t].cols.map(x => x[0]), HD = { lt: 'LT', ht: 'HT', ss: 'S/S', mn: 'Mtr Nigam', ma: 'Mtr Applicant', mt: 'Meter' };
-    const nil = (c, k) => (k === 'SUP' && !(t === 'mip' ? c === 'ma' : c === 'ht' && o.supHT)) || (k === 'LESS' && !(c === 'ss' && L.ss.LESS)) || (k === 'C' && !(t === 'cm' && c === 'ht' && o.civilHT !== false)) || (k === 'V' && !(c === 'ht' && L.ht.ug));
+    const nil = (c, k) => (k === 'SUP' && !(t === 'mip' ? c === 'ma' : c === 'ht' && o.supHT)) || (k === 'LESS' && !(c === 'ss' && L.ss.LESS)) || (k === 'C' && !((c === 'ss' && L.ss && L.ss.C) || (t === 'cm' && c === 'ht' && o.civilHT !== false))) || (k === 'V' && !(c === 'ht' && L.ht.ug));
     const tr = (lab, k, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${C.map(c => `<td>${nil(c, k) ? 'NIL' : fmtAmt(L[c][k])}</td>`).join('')}</tr>`;
-    const fx = null;
     return `<div class="h3">Charges</div><div class="scrollx"><table class="lad wide"><thead><tr><th></th>${C.map(c => `<th>${HD[c]}</th>`).join('')}</tr></thead><tbody>
-      ${tr('Total (A)', 'A', 'tot')}${tr('Labour @10% (B)', 'B')}${L.ht.ug ? tr(L.ht.ug.verm ? 'Vermiculite (V)' : 'Civil on cable (V)', 'V') : ''}${(L.lt.CV || L.ht.CV || L.ss.CV) ? tr('Civil @10% on tower (CV)', 'CV') : ''}${tr('Overhead @20% (D)', 'D')}${tr('Related @1% (E)', 'E')}
+      ${tr('Total (A)', 'A', 'tot')}${tr('Labour @10% (B)', 'B')}${C.some(x => L[x] && L[x].C) ? tr('Dismantle @10% of old T/F (C)', 'C') : ''}${L.ht.ug ? tr(L.ht.ug.verm ? 'Vermiculite (V)' : 'Civil on cable (V)', 'V') : ''}${(L.lt.CV || L.ht.CV || L.ss.CV) ? tr('Civil @10% on tower (CV)', 'CV') : ''}${tr('Overhead @20% (D)', 'D')}${tr('Related @1% (E)', 'E')}
       ${tr('Total (A+B+C+D+E)', 'T', 'tot')}${tr('Supervision @5%', 'SUP')}${tr('GST @18% on supervision', 'GSTS')}${tr('Less 50% old T/F', 'LESS')}${tr('Grand total', 'GT', 'gt')}</tbody></table></div>
-      <p class="hint">Estimate total: <b>${fmtAmt(L.total)}</b>${fx ? `. Fixed charges: <b>${fmtAmt(fx.total)}</b> (service ${fmtAmt(fx.service)}, supervision ${fmtAmt(fx.sup)}, meter security ${fmtAmt(fx.security)}, meter box ${fmtAmt(fx.mbox)}). Together <b>${fmtAmt(L.total + fx.total)}</b>` : ''}</p>${note}`;
+      <p class="hint">Estimate total: <b>${fmtAmt(L.total)}</b></p>${note}`;
   }
   if (e.type === 'ma') {
     const L = ladderMA(e.rows, o), dr = L.b || L.c;
@@ -4345,12 +4373,13 @@ function chargesCard(e) {
   }
   if (e.type === 'sh') {
     const L = ladderSH(e.rows, Object.assign({ tfShiftRate: App.settings.norms.tfShiftRate }, o));
-    const lines = [['TOTAL (a) required', L.a, 'tot'], ['TOTAL (b) dismantled', L.b], ['TOTAL (c) re-used', L.c], ['10% labour on (a)', L.LAB], ['10% dismantling on (b)', L.DIS]];
+    const lines = [['TOTAL (a) required', L.a, 'tot'], ['TOTAL (b) dismantled', L.b], ['TOTAL (c) re-used', L.c], ['10% labour on (a)', L.LAB], [L.dep ? '10% dismantling on (b) + T/F deposited' : '10% dismantling on (b)', L.DIS]];
     if (L.civRow) lines.push(['Civil @10% on ' + L.civRow.name, L.CIV]);
-    lines.push(['Total', L.T1, 'tot'], ['20% overhead', L.OH], ['Total', L.T2, 'tot'], ['1% statutory', L.ST], ['Total', L.T3, 'tot']);
+    lines.push(['Total', L.T1, 'tot'], ['20% overhead', L.OH], ['Total', L.T2, 'tot'],
+      ['1% statutory', L.ST], ['Total', L.T3, 'tot']);
     if (L.nos) lines.push([`T/F shifting @ Rs.${L.rate} x ${L.nos}`, L.TFS]);
-    lines.push(['Less 25% of (b - c)', L.C25]); if (L.C50) lines.push(['Less 50% T/F deposited in store', L.C50]); lines.push(['Less 100% re-used (c)', L.C100], ['Total', L.T4, 'tot']);
     if (o.gst !== false) lines.push(['GST @18%', L.GST]);
+    lines.push(['Total', L.T4, 'tot'], ['Less 25% of (b - c)', L.C25]); if (L.C50) lines.push(['Less 50% T/F deposited in store', L.C50]); lines.push(['Less 100% re-used (c)', L.C100]);
     lines.push(['Net amount', L.NET, 'gt']);
     const CIVIL_LIKELY = /^(c11_|c33_|lattice|stj|cjk)/;
     const used = e.rows.filter(r => num(r.q.req));
@@ -4359,7 +4388,7 @@ function chargesCard(e) {
     return `<div class="h3">Charges</div><table class="lad"><tbody>${lines.map(([l, v, c]) => `<tr${c ? ` class="${c}"` : ''}><td>${esc(l)}</td><td>${fmtAmt(v)}</td></tr>`).join('')}</tbody></table>${note}
       <div class="opts">${sel('Civil charges @10% on item', 'opt.civilKey', o.civilKey || '', civOpts)}
       <p class="hint" style="margin:-4px 0 8px">Civil charge is taken on one item only — the cable or lattice work that needs digging or foundation. Where vermiculite is taken on a cable, civil is not taken on it.</p>
-      ${chk('Add GST @18%', 'opt.gst', o.gst !== false)}</div>`;
+      ${chk('Add GST @18% (on the charges, before the credits)', 'opt.gst', o.gst !== false)}</div>`;
   }
   const L = ladderSIS(e.rows);
   const lines = [['Total of A', L.MA, 'tot'], ['Add 10% labour', L.LAB], ['Add 10% dismantling (on B)', L.DIS], ['Total', L.T1, 'tot'], ['Add 20% overhead', L.OH], ['Total', L.T2, 'tot'], ['Add 1% statutory', L.ST], ['Total', L.T3, 'tot'],
@@ -4376,7 +4405,7 @@ function pdfCard(e) {
     ${map ? `<img class="mapprev" src="${map}" alt="Site map preview"><div class="btnrow"><label class="btn btn-sm btn-quiet">Change photo<input type="file" accept="image/*" data-file="map" hidden></label><button class="btn btn-sm btn-danger" data-act="delmap">Remove</button></div>`
       : `<div class="btnrow" style="margin-top:0"><label class="btn btn-sm btn-ink">Add site map photo<input type="file" accept="image/*" data-file="map" hidden></label></div>`}
     ${chk('Clean the photo like a scan (white paper, dark lines)', 'mapScan', e.mapScan !== false)}</div>
-    ${['nc', 'sh', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-quiet btn-sm" data-act="rg2sjo">Enter in SJO register</button></div>` : ''}`;
+    ${REG_ON && ['nc', 'sh', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-quiet btn-sm" data-act="rg2sjo">Enter in SJO register</button></div>` : ''}`;
 }
 function refreshSplit() { const el = $('#splitBar'); if (el && App.est) el.innerHTML = App.est.built ? costSplit(App.est) : ''; }
 function refreshCalc(full) {
@@ -4628,7 +4657,7 @@ function viewSaved() {
   const chip = (v, l) => `<button class="chip" data-ftype="${v}" aria-pressed="${App.f.type === v}">${l}</button>`;
   return `<div class="wrap"><h1 class="h2">Record book</h1>
     <input class="srch" id="sq" type="search" placeholder="Search by applicant, locality, feeder or estimate no." value="${esc(App.f.saved)}" aria-label="Search estimates">
-    <div class="chips">${chip('all', 'All')}${chip('nc', 'New connection')}${chip('sh', 'Shifting')}${chip('sis', 'SIS')}${chip('ht', 'HT-LIP')}${chip('cm', 'PHED/SIP')}${chip('mip', 'MIP')}${chip('ma', 'Material')}</div>
+    <div class="chips">${chip('all', 'All')}${chip('nc', 'New connection')}${chip('sh', 'Shifting')}${chip('sis', 'SIS')}${chip('ht', 'HT-LIP')}${chip('cm', 'AG/SIP/PHED')}${chip('mip', 'MIP')}${chip('ma', 'Material')}</div>
     <div class="btnrow" style="margin:-2px 0 10px"><button class="btn btn-quiet btn-sm" data-act="regpdf">Estimate register (PDF)</button>
       <button class="btn btn-quiet btn-sm" data-act="regxls">Register (Excel)</button><button class="btn btn-quiet btn-sm" data-act="bulkdel">Delete estimates</button></div><div id="slist"></div></div>`;
 }
@@ -6448,7 +6477,7 @@ function sldWork(e) {
     if (ugl) out.push(`${num(i2.ugLine)} Mtr 11 KV ${i2.ugSize === '120' ? '3C x 120' : '3C x 185'} sqmm XLPE underground cable ${lm === 'OU' ? 'from the last overhead pole' : 'from the tapping on the existing line'} to the sub-station${num(i2.ugStj) ? ` with ${num(i2.ugStj)} Nos straight through joint` : ''}`);
     if (!ugl && !(num(i2.htDist) && (lm === 'OH' || lm === 'OU'))) out.push(`Sub-station structure under the existing 11 KV line with a ${s.jumper} Mtr jumper`);
     const ct = (App.cat.byKey[i2.ctpt] || {}).name;
-    out.push(`Metering: ${ct ? ct : 'CT-PT set'}${i2.httvm !== false ? ' with HT TVM meter 0.2s' : ''}${i2.htbox !== false ? ', and HT meter box on supervision' : ''}`);
+    out.push(`Metering: ${ct ? ct : 'CT-PT set'}${i2.httvm !== false ? ' with HT TVM meter 0.5s' : ''}${i2.htbox !== false ? ', and HT meter box on supervision' : ''}`);
     return out;
   }
   if (s.ul) p.push(`${s.jumper} Mtr jumper from the existing 11 KV line to the proposed sub-station`);
@@ -6746,7 +6775,7 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
   if (i.mapRoom !== false) boxes.push(['METER', 'ROOM']);
   const ct = (App.cat.byKey[i.ctpt] || {}).name || '';
   boxes.push(['CT-PT SET', ct.replace('11 KV CT-PT Set ', '').replace(' A', ' AMP')]);
-  if (i.httvm !== false) boxes.push(['HT TVM', 'METER 0.2s']);
+  if (i.httvm !== false) boxes.push(['HT TVM', 'METER 0.5s']);
   if (i.mapDo !== false) boxes.push(['G.O. / D.O. SET', '']);
   boxes.push(['__TF__', '']);                          // drawn as the transformer symbol
   const loadW = 116;
@@ -7358,6 +7387,7 @@ function vrOne() {
       ${vrSeedMine().some(x => x.name === f.name) ? '<button class="btn btn-quiet btn-sm" data-act="vrreset">Reset feeder</button>' : ''}</div>
     ${a ? `<p class="hint">${num(p.kva)} KVA ${p.mode === 'new' ? `taken as a new point after row ${num(p.at)} at ${num(p.d)} KM` : `added into row ${num(p.at)}, which becomes ${a.rows[a.at].k} KVA`}. Existing ${pct(c.vr)} → after ${pct(a.calc.vr)}; energy loss ${pct(c.loss)} → ${pct(a.calc.loss)}.</p>
       <div class="btnrow"><button class="btn btn-ink btn-sm" data-act="vradopt">Load released — add it to the feeder</button></div>` : ''}</div>
+    ${vrHeadroomCard(f, c)}
     <div class="card"><div class="ph"><h3 class="h3">DTC schedule</h3><button class="btn btn-quiet btn-sm" data-act="vrrow">Add row</button></div>
       <div class="scrollx"><table class="lad vrtab"><thead>${head}</thead><tbody>${body}</tbody>
         <tfoot><tr class="tot"><td></td><td></td><td>${c.km}</td><td>${c.kva}</td><td></td><td></td><td>${c.sKM.toFixed(3)}</td><td>${c.sAEL.toFixed(4)}</td><td>${c.sAEI.toFixed(3)}</td><td></td></tr></tfoot></table></div>
@@ -7458,7 +7488,7 @@ function tfrWork(e) {
     add(ug ? 'Costing of 11 KV U/G cable work' : i.htMode === 'OU' ? 'Costing of 11 KV O/H line and U/G cable work' : 'Costing of 11 KV O/H line', L.ht.GT);
     add(`Costing of S/S material${kva ? ' (' + kva + ' KVA ' + ph + ' T/F)' : ''}`, L.ss.GT);
     if (e.type === 'mip') { add('Costing of metering equipment provided by Nigam (LTTVM)', L.mn.GT); add('Metering equipment on supervision (MIP box & LT CT)', L.ma.GT); }
-    else { add('Costing of metering equipment', L.mt.GT); if (L.fixed && L.fixed.total) add('Fixed charges', L.fixed.total); }
+    else { add('Costing of metering equipment', L.mt.GT); }
   } else if (e.type === 'sh') {
     const L = ladderSH(e.rows, Object.assign({ tfShiftRate: App.settings.norms.tfShiftRate }, e.opt));
     add('Cost of shifting of 11 KV / LT line with credits and G.S.T.', L.NET);
@@ -7573,26 +7603,81 @@ async function tfrMake() {
   closeSheet();
   deliver(await pdf.save(), 'TFR_' + (t.applicant || h.applicant || f.name).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'TFR');
 }
+/* How much more KVA a feeder takes at a point before its %Vr reaches the limit.
+   A load of K KVA at row i rides every span from that point to the GSS (rows i..last),
+   so it adds K x D(i) x CONSTANT / (D.F. x 1000) to the %Vr, where D(i) = sum of those spans. */
+function vrHeadroom(f, c) {
+  c = c || vrCalc(f.rows, f); const lim = num(f.vrLim) || 8, B = c.basis, per = B.c / (B.df * 1000);
+  const D = []; let acc = 0; for (let i = f.rows.length - 1; i >= 0; i--) { acc += num(f.rows[i].d); D[i] = acc; }
+  const room = lim - c.vr;
+  const at = i => room > 0 && D[i] > 0 ? Math.floor(room / (D[i] * per)) : 0;
+  return { lim, room, D, at, tail: at(0) };
+}
+function vrHeadroomCard(f, c) {
+  if (!f.rows.length) return '';
+  c = c || vrCalc(f.rows, f);
+  const h = vrHeadroom(f, c), n = f.rows.length, row = Math.min(Math.max(1, num(VR.hRow) || 1), n), branch = f.rows.some(r => r.b);
+  const lab = i => `Row ${i + 1}${f.rows[i].n ? ' · ' + f.rows[i].n : ''} (${(h.D[i] || 0).toFixed(2)} KM from GSS)`;
+  return `<div class="card" id="vrHead"><div class="ph"><h3 class="h3">Spare load on this feeder</h3>
+      ${selv('VR limit', 'vrLim', [5, 6, 7, 8, 9, 10].map(x => [x, x + '%']), h.lim).replace('<select', '<select data-act="vrlim"')}</div>
+    ${h.room <= 0 ? `<p class="note" role="status">% Vr is already ${pct(c.vr)}, above the ${h.lim}% limit. No more load without SIS / reconductoring.</p>`
+      : `<div class="ostat"><div><b>${pct(h.room)}</b><span>room left to ${h.lim}%</span></div>
+        <div><b>${h.tail} KVA</b><span>more at tail end (row 1)</span></div>
+        <div><b>${h.at(row - 1)} KVA</b><span>more at row ${row}</span></div></div>
+      ${selv('Pick the point where the load will come', 'vrHRow', f.rows.map((r, i) => [i + 1, lab(i)]), row, 'span2').replace('<select', '<select data-act="vrhrow"')}
+      <p class="hint">At ${lab(row - 1)}: about <b>${h.at(row - 1)} KVA</b> more before % Vr reaches ${h.lim}% (ACSR ${c.basis.cond}, ${VR_AREA[c.basis.area].name.toLowerCase()}).
+        This is the voltage limit only; check the conductor current and the P/T loading too.${branch ? ' This feeder has branch rows, so the figure is an estimate.' : ''}</p>`}</div>`;
+}
+const TFR_PF = 0.9;
+function loadParse(str) {                              // "CD-50 KVA / CL-59 HP" -> 59 HP (connected load first, else KVA)
+  const all = [...String(str || '').matchAll(/(\d+(?:\.\d+)?)\s*(KVA|KW|HP)\b/gi)].map(m => ({ v: +m[1], u: m[2].toUpperCase() }));
+  return all.find(x => x.u !== 'KVA') || all[0] || null;
+}
+function loadAmp(v, u) {                               // current at 11 KV: KW / (1.732 x 11 x 0.9); HP x 0.746 = KW; KVA / (1.732 x 11)
+  v = num(v); if (!v) return 0;
+  return u === 'KVA' ? v / (Math.sqrt(3) * 11) : (u === 'HP' ? v * 0.746 : v) / (Math.sqrt(3) * 11 * TFR_PF);
+}
+function tfrAuto() {
+  if (!$('#tfPtB')) return;
+  const add = loadAmp($('#tfLdV').value, $('#tfLdU').value) - loadAmp($('#tfExV').value, $('#tfExU').value);
+  const r2 = x => String(Math.round(x * 100) / 100);
+  [['#tfPtB', '#tfPtA'], ['#tfFdB', '#tfFdA']].forEach(([b, a]) => { const B = $(b), A = $(a);
+    if (A.dataset.manual !== '1' && String(B.value).trim() !== '') A.value = r2(num(B.value) + add); });
+  const hn = $('#tfAmpHint');
+  if (hn) hn.innerHTML = `Load adds <b>${(Math.round(add * 100) / 100).toFixed(2)} A</b> at 11 KV (pf ${TFR_PF}). The "after" boxes fill themselves from the "now" boxes; type in them to put your own figure.`;
+}
 function tfrUI() {
   const f = VR.cur, c = vrCalc(f.rows, f), a = vrAfter(f);
   if (!VR.tfr) VR.tfr = f.tfr ? Object.assign({}, f.tfr) : {};
   const t = VR.tfr;
   const ests = App.estimates.slice().sort((x, y) => y.updated - x.updated).slice(0, 20);
   const cur = ests.find(e => e.id === t.estId);
-  openSheet(`<p class="hint">% Vr comes from this feeder (${esc(c.basis.short)}): ${pct(c.vr)} now${a ? ', ' + pct(a.calc.vr) + ' after the proposed load' : ' (add a proposed load for the after figure)'}. Peak currents and the transformer MVA are yours to fill — they are never guessed.</p>
+  const lp = loadParse(t.load), ep = /new connection/i.test(t.existing || '') ? null : loadParse(t.existing);
+  const ldV = t.ldV != null && t.ldV !== '' ? t.ldV : (lp ? lp.v : ''), ldU = t.ldU || (lp ? lp.u : 'HP');
+  const exV = t.exV != null && t.exV !== '' ? t.exV : (ep ? ep.v : ''), exU = t.exU || (ep ? ep.u : 'KW');
+  const man = (v, flag) => flag === true || (flag === undefined && v != null && String(v).trim() !== '');
+  openSheet(`<p class="hint">% Vr comes from this feeder (${esc(c.basis.short)}): ${pct(c.vr)} now${a ? ', ' + pct(a.calc.vr) + ' after the proposed load' : ' (add a proposed load for the after figure)'}. Fill the transformer MVA and the peak currents now; the after currents are worked out from the load and stay editable.</p>
     ${selv('Take applicant details from an estimate', 'tfEst', [['', 'Type them below instead']].concat(ests.map(e => [e.id, (e.head.applicant || e.head.scope || TYPE_NAME[e.type]) + ' — ' + (e.head.locality || '')])), t.estId || '', 'span2').replace('<select', '<select data-act="tfrest"')}
     <div class="grid2">
       ${fldv('Name & address of applicant', 'tfWho', t.applicant, 'span2')}
       ${fldv('Applied load with CD', 'tfLoad', t.load)}${fldv('33/11 KV GSS', 'tfGss', t.gss)}
+      ${fldv('Load for the Amp figure', 'tfLdV', ldV, '', 'number')}${selv('Unit', 'tfLdU', [['HP', 'HP'], ['KW', 'KW'], ['KVA', 'KVA']], ldU)}
+      ${fldv('Existing load (load extension)', 'tfExV', exV, '', 'number')}${selv('Unit', 'tfExU', [['KW', 'KW'], ['HP', 'HP'], ['KVA', 'KVA']], exU)}
+      <p class="hint span2" id="tfAmpHint" style="margin:-4px 0 4px"></p>
       ${fldv('Power transformer capacity (MVA)', 'tfMva', t.mva)}${fldv('Conductor', 'tfCond', t.conductor || 'ACSR ' + vrCond(f))}
-      ${fldv('Peak load on P/T now (Amp)', 'tfPtB', t.ptBefore)}${fldv('Peak load on P/T after (Amp)', 'tfPtA', t.ptAfter)}
-      ${fldv('Peak load on feeder now (Amp)', 'tfFdB', t.fdrBefore)}${fldv('Peak load on feeder after (Amp)', 'tfFdA', t.fdrAfter)}
+      ${fldv('Peak load on P/T now (Amp)', 'tfPtB', t.ptBefore, '', 'number')}${fldv('Peak load on P/T after (Amp)', 'tfPtA', t.ptAfter, '', 'number').replace('<input', `<input data-manual="${man(t.ptAfter, t.ptAfterMan) ? 1 : 0}"`)}
+      ${fldv('Peak load on feeder now (Amp)', 'tfFdB', t.fdrBefore, '', 'number')}${fldv('Peak load on feeder after (Amp)', 'tfFdA', t.fdrAfter, '', 'number').replace('<input', `<input data-manual="${man(t.fdrAfter, t.fdrAfterMan) ? 1 : 0}"`)}
+      <div class="btnrow span2" style="margin:-2px 0 6px"><button class="btn btn-quiet btn-sm" data-act="tfrauto">Work out the after Amps again</button></div>
       ${fldv('Detail of existing connection', 'tfExist', t.existing || 'New connection', 'span2')}
       ${fldv('Remarks', 'tfRem', t.remark || 'This new connection is technically feasible.', 'span2')}</div>
     <label class="f"><span>Particulars of work (filled from the estimate — change if you want)</span><textarea id="tfWork" class="ta" rows="4">${esc(t.work || tfrWork(cur) || '')}</textarea></label>
     ${f.tfr && f.tfr.date ? `<p class="hint">A TFR for this feeder was made on ${esc(f.tfr.date)}. These boxes carry those entries — change what is different and make it again.</p>` : ''}
     <div class="btnrow"><button class="btn btn-volt" data-act="tfrmake">${f.tfr ? 'Update and make TFR PDF' : 'Make TFR PDF'}</button>
       <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Technical Feasibility Report', 'wide');
+  ['#tfPtB', '#tfFdB', '#tfLdV', '#tfExV'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', tfrAuto); });
+  ['#tfLdU', '#tfExU'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', tfrAuto); });
+  ['#tfPtA', '#tfFdA'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', () => { el.dataset.manual = '1'; }); });
+  tfrAuto();
 }
 function tfrGrab() {
   const t = VR.tfr || (VR.tfr = {});
@@ -7600,6 +7685,8 @@ function tfrGrab() {
   t.estId = $('#tfEst').value; t.applicant = $('#tfWho').value; t.load = $('#tfLoad').value; t.gss = $('#tfGss').value;
   t.mva = $('#tfMva').value; t.conductor = $('#tfCond').value; t.ptBefore = $('#tfPtB').value; t.ptAfter = $('#tfPtA').value;
   t.fdrBefore = $('#tfFdB').value; t.fdrAfter = $('#tfFdA').value; t.existing = $('#tfExist').value; t.remark = $('#tfRem').value;
+  t.ldV = $('#tfLdV').value; t.ldU = $('#tfLdU').value; t.exV = $('#tfExV').value; t.exU = $('#tfExU').value;
+  t.ptAfterMan = $('#tfPtA').dataset.manual === '1'; t.fdrAfterMan = $('#tfFdA').dataset.manual === '1';
   t.work = $('#tfWork') ? $('#tfWork').value : t.work;
 }
 /* keep the boxes the user is typing in, refresh only the computed figures */
@@ -7618,6 +7705,7 @@ const vrRefresh = debounce(() => {
     st.children[1].querySelector('b').textContent = a ? pct(a.calc.vr) : '—';
     st.children[2].querySelector('b').textContent = c.kva + ' KVA';
     st.children[2].querySelector('span').textContent = `${f.rows.length} DTC · ${c.km} KM`; }
+  const hd = $('#vrHead'); if (hd) { const html = vrHeadroomCard(f, c); if (html) hd.outerHTML = html; }
 }, 200);
 const VR_ACTS = {
   vrfmt: () => vrFormat(),
@@ -7627,6 +7715,8 @@ const VR_ACTS = {
   vradd: async () => { const n = prompt('Feeder name'); if (!n) return; VR.list.push({ name: n.trim(), rows: [{ d: 0.1, k: 25, n: '' }], df: vrDfOffice() }); vrSave(); VR.cur = VR.list[VR.list.length - 1]; history.pushState({ v: 'vr', f: 1 }, ''); renderVR(); },
   vrrow: () => { vrTouch(VR.cur); VR.cur.rows.push({ d: 0.1, k: 25, n: '' }); vrOne(); },
   vrbr: (t, d) => { vrTouch(VR.cur); const r = VR.cur.rows[+d.i]; if (!r) return; if (t.checked) r.b = 1; else delete r.b; vrSave(); vrOne(); },
+  vrlim: (t) => { VR.cur.vrLim = num(t.value) || 8; vrSave(); const hd = $('#vrHead'); if (hd) hd.outerHTML = vrHeadroomCard(VR.cur); },
+  vrhrow: (t) => { VR.hRow = num(t.value) || 1; const hd = $('#vrHead'); if (hd) hd.outerHTML = vrHeadroomCard(VR.cur); },
   vrks: (t) => { VR.cur.kset = t.value; vrSave(); vrOne(); toast('Formula set for this feeder'); },
   vrcond: (t) => { const f = VR.cur; f.cond = t.value;
     [f.tfr, VR.tfr].forEach(x => { if (x && (!x.conductor || new RegExp('^ACSR\\s+(' + Object.keys(VR_COND).join('|') + ')$', 'i').test(x.conductor.trim()))) x.conductor = 'ACSR ' + t.value; });
@@ -7670,9 +7760,10 @@ const VR_ACTS = {
   tfrest: (t2) => {                                   // picking an estimate fills the applicant block and the particulars
     const t = VR.tfr || (VR.tfr = {}), e = App.estimates.find(x => x.id === t2.value);
     tfrGrab(); t.estId = t2.value;
-    if (e) { t.applicant = e.head.applicant || t.applicant; t.load = e.head.load || t.load; t.gss = e.head.gss || t.gss; t.work = tfrWork(e); }
+    if (e) { t.applicant = e.head.applicant || t.applicant; if (e.head.load) { t.load = e.head.load; t.ldV = ''; t.ldU = ''; } t.gss = e.head.gss || t.gss; t.work = tfrWork(e); }
     tfrUI();
   },
+  tfrauto: () => { ['#tfPtA', '#tfFdA'].forEach(id => { const el = $(id); if (el) el.dataset.manual = '0'; }); tfrAuto(); },
   tfrmake: () => { tfrGrab(); tfrMake(); }
 };
 
@@ -7680,7 +7771,7 @@ const VR_ACTS = {
 const PAL = { open: false, sel: 0, res: [] };
 function palActions() {
   const a = [];
-  if (canCreate()) [['nc', 'New connection'], ['sh', 'Line shifting'], ['sis', 'SIS / augmentation'], ['cm', 'PHED / SIP connection'], ['mip', 'MIP connection'], ['ma', 'Material allotment']]
+  if (canCreate()) [['nc', 'New connection'], ['sh', 'Line shifting'], ['sis', 'SIS / augmentation'], ['cm', 'AG / SIP / PHED connection'], ['mip', 'MIP connection'], ['ma', 'Material allotment']]
     .forEach(([k, t]) => a.push({ g: 'Start', t, s: 'New estimate', run: () => startNew(k), kw: 'new estimate ' + t }));
   [['home', 'Home'], ['saved', 'Record book'], ['fi', 'Feeder in-charge'], ['vr', 'VR and TFR'], ['rates', 'Rate list'], ['tasks', 'Tasks'], ['more', 'Settings']]
     .filter(([k]) => (PROFILE.fi || !['fi', 'tasks'].includes(k)) && (PROFILE.vr || k !== 'vr'))
@@ -9082,7 +9173,7 @@ async function rgColsUI() {
 
 /* ---------- actions ---------- */
 const RG_ACTS = {
-  rgopen: (t, d) => { RG.id = d.id; RG.fy = rgFY(); RG.f = { q: '', feeder: '', st: 'all' }; go('reg'); },
+  rgopen: (t, d) => { if (!REG_ON) return; RG.id = d.id; RG.fy = rgFY(); RG.f = { q: '', feeder: '', st: 'all' }; go('reg'); },
   rgst: (t, d) => { RG.f.st = d.v; rgRenderList(); },
   rgfd: (t, d) => { RG.f.feeder = d.v; rgRenderList(); },
   rgnew: () => rgOpenForm(RG.id, null, null),
@@ -9156,7 +9247,7 @@ const RG_ACTS = {
     if (nl) o.add.push({ k: 'x' + Date.now().toString(36), l: nl, t: ($('#rgAddT') || {}).value || 'text', w: 9 });
     await rgCfgSave(cfg); closeSheet(true); toast('Columns saved'); rgRenderList();
   },
-  rg2sjo: () => {                                      // an estimate goes into the SJO register with its work words
+  rg2sjo: () => { if (!REG_ON) return;                                      // an estimate goes into the SJO register with its work words
     const e = App.est; if (!e) return; const h = e.head || {};
     let work = ''; try { work = sldWork(e).join('; '); } catch (er) { work = h.title || ''; }
     rgOpenForm('sjo', null, null, { name: h.applicant || '', village: h.locality || '', feeder: h.feeder || '', work: work.slice(0, 400), estAmt: String(Math.round(num(estTotal(e)))) });
