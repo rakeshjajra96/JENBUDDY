@@ -901,7 +901,7 @@ html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '10.12.2026 10:00';
+const APP_VERSION = '10.12.2026 17:15';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2395,7 +2395,13 @@ function buildSISScheme(inp, cat, N, sc) {
   const ph = inp.newPh === '1' ? '1' : '3', kva = num(inp.newKVA) || (ph === '1' ? 10 : 25), mount = ph === '3' ? (inp.newMount === 'S' ? 'S' : 'D') : 'S';
   const ht = num(inp.nlHT), line = Object.assign({ htPhase: ph, turns: num(inp.nlTurns), takeoff: inp.nlTake === 'N' ? 'N' : 'P', tfKVA: kva, mount, withSS: true }, ntaOf(inp));
   let first = null, nTF = 0;
-  if (sc === 'two') {                                   // the same T/F re-erected on its own S/S: not taken in either block
+  if (sc === 'addl') {                                  // additional T/F with its own S/S; the existing T/F stays as it is
+    const ul = (inp.ssAt || 'UL') !== 'L' || !ht;
+    nTF = 1;
+    first = buildLineParts(Object.assign({}, line, { htDist: ul ? 0 : ht, htMode: ul ? 'UL' : '', withTF: true,
+      ltDist: num(inp.nlLT), ltPhase: inp.nlLTPh === '1' ? '1' : ph }), NN);
+    add(first, 'A', '');
+  } else if (sc === 'two') {                            // the same T/F re-erected on its own S/S: not taken in either block
     const ul = (inp.ssAt || 'UL') !== 'L' || !ht;
     first = buildLineParts(Object.assign({}, line, { htDist: ul ? 0 : ht, htMode: ul ? 'UL' : '', withTF: false }), NN);
     add(first, 'A', '');
@@ -2849,21 +2855,23 @@ function specSIS(est, cfg) {
     Nn(r.q, 'qty'), Nn(r.rate, 'rate'), Nn(r3(num(r.q) * num(r.rate)), 'amt', 'ROUND({E}*{F},3)')] });
   const lad = (id, label, cell, b) => R.push({ kind: 'lad', id, cells: [S(label, { cs: 6, al: 'l', b: !!b }), cell] });
   const A = all.filter(r => r.blk === 'A'), B = all.filter(r => r.blk === 'B');
-  R.push({ kind: 'sec', cells: [S('(A) Costing of Proposed Material', { cs: 7, b: true, al: 'l' })] });
+  const noB = (est.inp || {}).scheme === 'addl' && !B.length;
+  R.push({ kind: 'sec', cells: [S(noB ? 'Costing of Proposed Material' : '(A) Costing of Proposed Material', { cs: 7, b: true, al: 'l' })] });
   head();
   A.forEach((r, i) => item(r, 'a' + i, i + 1));
   const sumA = A.length ? `SUM({G:a0}:{G:a${A.length - 1}})` : '0';
   const sumB = B.length ? `SUM({G:b0}:{G:b${B.length - 1}})` : '0';
   lad('MA', 'TOTAL', Nn(L.MA, 'amt', sumA, { b: true }), true);
   lad('LAB', 'Add 10% Labour Charges', Nn(L.LAB, 'amt', 'ROUND({G:MA}*10%,3)'));
-  lad('DIS', 'Add 10% Dismantling Charges (on total of B)', Nn(L.DIS, 'amt', 'ROUND({G:BT}*10%,3)'));
-  lad('T1', 'TOTAL', Nn(L.T1, 'amt', 'SUM({G:MA},{G:LAB},{G:DIS})'), true);
+  if (!noB) lad('DIS', 'Add 10% Dismantling Charges (on total of B)', Nn(L.DIS, 'amt', 'ROUND({G:BT}*10%,3)'));
+  lad('T1', 'TOTAL', Nn(L.T1, 'amt', noB ? 'SUM({G:MA},{G:LAB})' : 'SUM({G:MA},{G:LAB},{G:DIS})'), true);
   lad('OH', 'Add 20% Overhead Charges', Nn(L.OH, 'amt', 'ROUND({G:T1}*20%,3)'));
   lad('T2', 'TOTAL', Nn(L.T2, 'amt', 'SUM({G:T1},{G:OH})'), true);
   lad('ST', 'Add 1% Statutory Charges', Nn(L.ST, 'amt', 'ROUND({G:T2}*1%,3)'));
   lad('T3', 'TOTAL', Nn(L.T3, 'amt', 'SUM({G:T2},{G:ST})'), true);
   const tRefs = [], mRefs = [];
   B.forEach((r, i) => (r.flag === 'T' ? tRefs : mRefs).push(`{G:b${i}}`));
+  if (noB) { lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', '{G:T3}', { b: true }), true); spec.sign = signCols(est, cfg, false); spec.ladder = L; return spec; }
   lad('CT', 'Less Credit @50% of Dismantled Transformer', Nn(L.CT, 'amt', tRefs.length ? `ROUND(SUM(${tRefs.join(',')})*50%,3)` : '0'));
   lad('CM', 'Less Credit @25% of Dismantled Material', Nn(L.CM, 'amt', mRefs.length ? `ROUND(SUM(${mRefs.join(',')})*25%,3)` : '0'));
   lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', '{G:T3}-SUM({G:CT},{G:CM})', { b: true }), true);
@@ -3702,6 +3710,7 @@ function vermDefault() { const it = App.cat && App.cat.byKey && App.cat.byKey.ve
 function sisTitle(i) {
   const o = `${i.oldKVA} KVA ${i.oldPh}-Ph T/F`, n = `${i.newKVA} KVA ${i.newPh}-Ph T/F`, sc = i.scheme || 'aug';
   if (sc === 'two') return `Estimate for separate S/S for one of two transformers on a common structure (${n})`;
+  if (sc === 'addl') return `Estimate for Additional ${n} (existing T/F to remain as it is)`;
   if (sc === 'ag') { const k = Math.max(1, Math.floor(num(i.agN) || 1)); return `Estimate for 11 KV line in place of LT line for AG connections with ${k} Nos ${n}`; }
   if (sc === 'split') return `Estimate for separate ${n} for an AG connection (two AG connections on one T/F)`;
   if (i.oldPh === i.newPh && +i.oldKVA === +i.newKVA) return `Estimate for Shifting of ${o} from ${i.oldMount === 'S' ? 'Single Pole' : 'Double Pole'} to ${i.newMount === 'S' ? 'Single Pole' : 'Double Pole'} S/S`;
@@ -3750,6 +3759,8 @@ function viewHome() {
   ${canCreate() && !App.estimates.length ? `<div class="newhere"><div><b>New here? Make your first estimate</b><span>We'll show you each step — about a minute.</span></div><button class="btn btn-volt btn-sm" data-new="nc">Start</button></div>` : ''}
   ${canCreate() ? `<section class="blk"><div class="blk-h"><h2>Make an estimate</h2><span>${App.estimates.length} saved</span></div>
     <div class="tiles">${(App.estimates.length >= 3 ? estTiles.slice().sort((a, b) => App.estimates.filter(x => x.type === b[0]).length - App.estimates.filter(x => x.type === a[0]).length) : estTiles).map(([k, ic, t, s2]) => tile(`data-new="${k}"`, ic, t, s2)).join('')}</div></section>` : ''}
+  ${isJEn() && FI.dir && !fiCount() ? `<div class="newhere"><div><b>Add your GSS and 11 KV feeders</b><span>Fill one Excel — GSS, feeders, FI and DTC schedule — and import it in one go.</span></div><button class="btn btn-volt btn-sm" data-act="setupui">Start</button></div>` : ''}
+  ${PROFILE.vr && isJEn() ? `<div class="newhere"><div><b>Technical Feasibility Report (TFR)</b><span>Pick the feeder and the load point. VR before / after and the Amps are worked out for you.</span></div><button class="btn btn-volt btn-sm" data-act="tfrstart">Make TFR</button></div>` : ''}
   ${PROFILE.fi ? `<section class="blk"><div class="blk-h"><h2>Feeder in-charge</h2><span>${fiCount()} feeders</span></div>
     <div class="tiles">
       ${tile('data-go="fi"', I.fi, 'Directory', 'Call, WhatsApp, edit')}
@@ -4207,11 +4218,12 @@ const SIS_HINT = {
   aug: 'The existing transformer is replaced by a new one (capacity change, phase change, or shifting single pole ↔ double pole).',
   two: 'Two transformers stand on one structure. One of them goes to its own new S/S — under the existing line or at the end of a new 11 KV line. The same transformer is re-erected, so it is not taken in either block.',
   ag: 'AG connections run on the LT line. A new 11 KV line is erected in its place, each AG connection gets its own transformer and S/S, and the LT line is dismantled.',
-  split: 'One transformer feeds two AG connections. The second one gets its own transformer and S/S on a short new 11 KV line; the LT stretch that fed it is dismantled.'
+  split: 'One transformer feeds two AG connections. The second one gets its own transformer and S/S on a short new 11 KV line; the LT stretch that fed it is dismantled.',
+  addl: 'The existing transformer stays as it is. An additional transformer is put up on its own S/S — under the existing line or at the end of a new 11 KV line — with LT line to share the load if needed. Nothing is dismantled.'
 };
 function cardSIS(e) {
   const i = e.inp, sc = i.scheme || 'aug';
-  const schemeCard = `<div class="card"><div class="h3">Scheme</div><div class="grid2">${seg('Kind of work', 'inp.scheme', sc, [['aug', 'T/F change'], ['two', '2 T/F on 1 structure'], ['ag', 'AG on LT → 11 KV'], ['split', '2 AG on 1 T/F']], 'span2')}</div>
+  const schemeCard = `<div class="card"><div class="h3">Scheme</div><div class="grid2">${seg('Kind of work', 'inp.scheme', sc, [['aug', 'T/F change'], ['addl', 'Additional T/F'], ['two', '2 T/F on 1 structure'], ['ag', 'AG on LT → 11 KV'], ['split', '2 AG on 1 T/F']], 'span2')}</div>
     <p class="hint">${SIS_HINT[sc] || ''}</p></div>`;
   if (sc !== 'aug') return schemeCard + cardSISScheme(e, sc);
   return schemeCard + cardSISAug(e);
@@ -4232,6 +4244,12 @@ function cardSISScheme(e, sc) {
   const oldCard = `<div class="card"><div class="h3">The existing transformer</div><div class="grid2">${seg('It', 'inp.oldKeep', i.oldKeep || 'keep', [['keep', 'Stays as it is'], ['remove', 'Is taken out']], 'span2')}
      ${i.oldKeep === 'remove' ? seg('Phase', 'inp.oldPh', oPh, [['3', '3-Ph'], ['1', '1-Ph']]) + sel('Transformer', 'inp.oldKVA', i.oldKVA, TF_KVA[oPh].map(k => [k, k + ' KVA'])) + (oPh === '3' ? seg('Mounting', 'inp.oldMount', i.oldMount || 'D', [['D', 'Double pole'], ['S', 'Single pole']], 'span2') : '') : ''}</div>
      ${i.oldKeep === 'remove' ? '<p class="hint">The old transformer goes in block B with 50% credit and its S/S structure with 25%.</p>' : '<p class="hint">Nothing of the existing transformer is taken.</p>'}</div>`;
+  if (sc === 'addl') return tfSide('Additional transformer (the existing one stays as it is)', seg('New S/S stands', 'inp.ssAt', i.ssAt || 'UL', [['UL', 'Under the existing line'], ['L', 'At the end of a new line']], 'span2'))
+    + ((i.ssAt || 'UL') === 'L' ? lineCard('11 KV line to the new S/S', 'Your span, take-off and turn rules; the last span lands on the new S/S.') : '')
+    + `<div class="card"><div class="h3">LT line to share the load</div><div class="grid2">
+       ${fld('New LT line (metre)', 'inp.nlLT', i.nlLT, { n: 1, ph: '0 if none' })}${seg('LT phase', 'inp.nlLTPh', i.nlLTPh || ph, [['3', '3-Ph'], ['1', '1-Ph']])}</div>
+       <p class="hint">LT line from the additional transformer to the consumers being shifted on to it. Block A with your LT rules.</p></div>`
+    + `<p class="hint">Nothing of the existing ${ph === '1' ? 'single' : 'three'} phase transformer is taken in the estimate, and nothing is dismantled.</p>`;
   if (sc === 'two') return tfSide('Transformer moving to its own S/S', seg('New S/S stands', 'inp.ssAt', i.ssAt || 'UL', [['UL', 'Under the existing line'], ['L', 'At the end of a new line']], 'span2'))
     + ((i.ssAt || 'UL') === 'L' ? lineCard('11 KV line to the new S/S', 'Your span, take-off and turn rules; the last span lands on the new S/S.') : '')
     + `<p class="hint">The other transformer stays on the old structure. Under the line, the new S/S takes the under-line set (V-cross and pins only there); at the end of a line it takes termination discs instead.</p>`;
@@ -4405,7 +4423,8 @@ function pdfCard(e) {
     ${map ? `<img class="mapprev" src="${map}" alt="Site map preview"><div class="btnrow"><label class="btn btn-sm btn-quiet">Change photo<input type="file" accept="image/*" data-file="map" hidden></label><button class="btn btn-sm btn-danger" data-act="delmap">Remove</button></div>`
       : `<div class="btnrow" style="margin-top:0"><label class="btn btn-sm btn-ink">Add site map photo<input type="file" accept="image/*" data-file="map" hidden></label></div>`}
     ${chk('Clean the photo like a scan (white paper, dark lines)', 'mapScan', e.mapScan !== false)}</div>
-    ${REG_ON && ['nc', 'sh', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-quiet btn-sm" data-act="rg2sjo">Enter in SJO register</button></div>` : ''}`;
+    ${REG_ON && ['nc', 'sh', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-quiet btn-sm" data-act="rg2sjo">Enter in SJO register</button></div>` : ''}
+    ${PROFILE.vr && ['nc', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-ink btn-sm" data-act="tfrstart" data-est="${esc(e.id)}">Make TFR for this estimate</button></div>` : ''}`;
 }
 function refreshSplit() { const el = $('#splitBar'); if (el && App.est) el.innerHTML = App.est.built ? costSplit(App.est) : ''; }
 function refreshCalc(full) {
@@ -4605,6 +4624,7 @@ async function onFile(t) {
     if (kind === 'out') { await fiImport(file); return; }
     if (kind === 'vrimp') { closeSheet(true); await vrImport(file); return; }
     if (kind === 'sirimp') { await sirImport(file); return; }
+    if (kind === 'setupimp') { closeSheet(true); await setupImport(file); return; }
     if (kind === 'fidir-merge' || kind === 'fidir-replace') { closeSheet(true); await fiImportDir(file, kind === 'fidir-replace' ? 'replace' : 'merge'); return; }
     if (kind === 'appr') { await openApproval(file); return; }
     if (kind === 'backup') { await restoreBackup(file); return; }
@@ -4775,7 +4795,7 @@ function viewMore() {
   return `<div class="wrap">
   <h1 class="h2">Settings and tools</h1><div class="hint" style="margin:-4px 0 10px">JenBuddy version ${APP_VERSION}</div>
   ${typeof cloudCard === 'function' ? cloudCard() : ''}
-  <div class="card"><div class="h3">Directory</div><div class="reg" style="margin:0"><button class="reg-row" data-go="fi"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder in-charge list</span><span class="reg-d">Tap to call or WhatsApp</span></button><button class="reg-row" data-go="regs"><span class="reg-ic">${I.saved2}</span><span class="reg-t">Office registers</span><span class="reg-d">Applications, SCO, SJO, indent, T/F burnt, DC, tripping, PTW, complaints, dak</span></button></div></div>
+  <div class="card"><div class="h3">Directory</div><div class="reg" style="margin:0"><button class="reg-row" data-go="fi"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder in-charge list</span><span class="reg-d">Tap to call or WhatsApp</span></button><button class="reg-row" data-act="setupui"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder setup (one Excel)</span><span class="reg-d">GSS, 11 KV feeders, FI and DTC schedule in one file</span></button>${REG_ON ? `<button class="reg-row" data-go="regs"><span class="reg-ic">${I.saved2}</span><span class="reg-t">Office registers</span><span class="reg-d">Applications, SCO, SJO, indent, T/F burnt, DC, tripping, PTW, complaints, dak</span></button>` : ''}</div></div>
   <div class="card"><div class="h3">Signatures</div><p class="hint">Sign on plain white paper with a dark pen and take a photo. The background is removed automatically.</p>${sig('jen', 'J.En. (mine)')}${sig('aen', 'A.En.')}</div>
   <div class="card"><div class="h3">Printed on every estimate</div><div class="grid2">${sf('Office line', 'office')}${sf('X.En. signature label', 'xen')}${sf('A.En. signature label', 'aen')}${sf('J.En. signature label', 'jen')}${sf('Rate list line', 'sirLabel')}</div></div>
   <div class="card"><div class="h3">Quantity rules</div><p class="hint">Used when an estimate is built. Change only if your norm changes.</p><div class="grid3">
@@ -5068,6 +5088,7 @@ function renderDir(full) {
     <button class="btn btn-quiet btn-sm" data-act="fiselmode">${FI.selMode ? 'Done selecting' : 'Select FIs'}</button>
     <button class="btn btn-volt btn-sm" data-act="fimsg" data-who="${FI.selMode && selN ? 'sel' : 'all'}">${FI.selMode && selN ? `Message ${selN} selected` : 'Message all FIs'}</button>
     <button class="btn btn-quiet btn-sm" data-act="fiaddgss">Add GSS</button>
+    <button class="btn btn-volt btn-sm" data-act="setupui">Feeder setup (one Excel)</button>
     <button class="btn btn-quiet btn-sm" data-act="fiimp">Import from Excel</button></div>
   <div class="btnrow" style="margin:-4px 0 12px"><button class="btn btn-quiet btn-sm" data-act="fivcf">Make broadcast list</button>
     <button class="btn btn-quiet btn-sm" data-act="fitpl">Edit messages</button></div>`;
@@ -5851,6 +5872,89 @@ async function fiImportDir(file, mode) {
     toast(`${gs.length} GSS, ${gs.reduce((n, g) => n + byG[g].length, 0)} feeders read`);
   } catch (e) { openSheet(`<p style="font-size:16px">${esc(e.message || String(e))}</p><div class="btnrow"><button class="btn btn-ink" data-act="closesheet">OK</button></div>`, 'Could not read'); }
 }
+/* ---------- Feeder setup in one Excel: GSS + 11 KV feeders (+ FI) on one sheet, DTC schedule on another ----------
+   Nothing is deleted: a GSS / feeder already in the app is updated, a new one is added. */
+const SETUP_XLSX_B64 = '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';
+function setupFormat() {
+  const bin = atob(SETUP_XLSX_B64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  deliver(u, 'JenBuddy_Feeder_Setup.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Feeder setup format');
+}
+function setupUI() {
+  openSheet(`<p class="hint" style="margin-top:0">All your GSS and 11 KV feeders, with their FI and DTC schedule, go into the app in one go.</p>
+    <ol class="hint" style="padding-left:18px;margin:6px 0 10px">
+      <li><b>Download the blank Excel format</b> (two sheets: Feeders and DTC schedule; the line at the top of each sheet says what to fill).</li>
+      <li><b>Feeders</b> sheet — one row per feeder: GSS, P/T MVA, feeder, feeder code, conductor, Rural / Urban, FI name and mobile.</li>
+      <li><b>DTC schedule</b> sheet — each feeder's transformer points from the tail end to the GSS, with distance and KVA. Needed for VR and TFR; can be added later.</li>
+      <li><b>Import</b> the filled file here. Nothing already in the app is deleted; import again whenever something changes.</li></ol>
+    <div class="btnrow"><button class="btn btn-ink" data-act="setupfmt">Download blank Excel format</button>
+      <label class="btn btn-volt">Import filled Excel<input type="file" accept=".xlsx,.xls,.csv" data-file="setupimp" hidden></label>
+      <button class="btn btn-quiet" data-act="closesheet">Close</button></div>`, 'Feeder setup (one Excel)', 'wide');
+}
+async function setupImport(file) {
+  try {
+    if (!FI.dir) await fiLoad();
+    if (!VR.list) await vrLoad();
+    const sheets = (await readTable(file)).filter(sh => !/how\s*to\s*fill/i.test(sh.name || ''));
+    const cell = x => String(x == null ? '' : x).trim();
+    let fdr = null, dtc = null;
+    for (const sh of sheets) for (let r = 0; r < Math.min(15, sh.rows.length); r++) {
+      const H = (sh.rows[r] || []).map(cell), at = (re, not) => H.findIndex(h => h && re.test(h) && !(not && not.test(h)));
+      if (!dtc && at(/dist/i) >= 0 && at(/kva/i) >= 0 && at(/dist/i) !== at(/kva/i)) { dtc = { sh, r, c: { f: at(/feeder/i), p: at(/point|location|dp|name/i, /feeder/i), d: at(/dist/i), k: at(/kva/i), b: at(/branch|tee/i) } }; break; }
+      if (!fdr && at(/feeder/i, /code|in.?charge|\bfi\b|mob/i) >= 0 && at(/gss|sub.?station|s\/s/i, /mva|capacity/i) >= 0 && at(/dist/i) < 0
+        && at(/feeder/i, /code|in.?charge|\bfi\b|mob/i) !== at(/gss|sub.?station|s\/s/i, /mva|capacity/i)) {
+        fdr = { sh, r, c: { g: at(/gss|sub.?station|s\/s/i, /mva|capacity/i), mva: at(/mva|capacity/i), f: at(/feeder/i, /code|in.?charge|\bfi\b|mob/i), code: at(/code/i),
+          cond: at(/conductor/i), area: at(/area|rural|urban/i), fi: at(/\bfi\b|in.?charge|lineman/i, /mob|phone|code/i), mob: at(/mob|phone|contact/i) } }; break; }
+    }
+    if (!fdr && !dtc) throw new Error('Could not find the "Feeders" or "DTC schedule" headings. Use the Excel format from this screen.');
+    const gName = g => cell(g).replace(/^(33\s*\/\s*11\s*kv\s*)?(gss|s\/s|sub.?station)\s*/i, '').trim();
+    const condOf = x => { const k = Object.keys(VR_COND).find(c => new RegExp('\\b' + c + '\\b', 'i').test(cell(x))); return k || ''; };
+    const areaOf = x => /urban/i.test(cell(x)) ? 'U' : /rural/i.test(cell(x)) ? 'R' : '';
+    const vrFind = n => VR.list.find(f => f.name.toLowerCase() === n.toLowerCase());
+    const rep = { gss: new Set(), fNew: 0, fUpd: 0, vrNew: 0, pts: 0, dtcF: 0, warn: [], pend: [] };
+    if (fdr) {
+      const c = fdr.c, get = (row, k) => c[k] >= 0 ? cell(row[c[k]]) : '';
+      fdr.sh.rows.slice(fdr.r + 1).forEach(row => {
+        const g = gName(get(row, 'g')), n = get(row, 'f'); if (!g || !n || /^total/i.test(g)) return;
+        rep.gss.add(g);
+        let grp = FI.dir.find(x => x.gss.toLowerCase() === g.toLowerCase()); if (!grp) FI.dir.push(grp = { gss: g, incharge: [], feeders: [] });
+        if (num(get(row, 'mva')) > 0) grp.mva = num(get(row, 'mva'));
+        const rec = { code: get(row, 'code'), fi: get(row, 'fi'), mob: get(row, 'mob').replace(/\D/g, '').slice(-10) };
+        const ex = grp.feeders.find(x => x.name.toLowerCase() === n.toLowerCase());
+        if (ex) { Object.assign(ex, { code: rec.code || ex.code, fi: rec.fi || ex.fi, mob: rec.mob || ex.mob }); rep.fUpd++; }
+        else { grp.feeders.push(Object.assign({ id: fiId(), name: n }, rec)); rep.fNew++; }
+        const cd = condOf(get(row, 'cond')), ar = areaOf(get(row, 'area'));
+        if (get(row, 'cond') && !cd) rep.warn.push(`${n}: conductor "${get(row, 'cond')}" not known — Rabbit taken`);
+        let v = vrFind(n); if (!v) { VR.list.push(v = { name: n, rows: [], kset: 'A', df: ar || vrDfOffice() }); rep.vrNew++; }
+        v.gss = g; if (cd) v.cond = cd; if (ar) v.df = ar;
+      });
+    }
+    if (dtc) {
+      const c = dtc.c, by = {};
+      dtc.sh.rows.slice(dtc.r + 1).forEach(row => { const d = num(row[c.d]), k = num(row[c.k]); if (!(d > 0) && !(k > 0)) return;
+        const n = (c.f >= 0 && cell(row[c.f])) || dtc.sh.name || 'Feeder';
+        (by[n] = by[n] || []).push(Object.assign({ d, k, n: c.p >= 0 ? cell(row[c.p]) : '' }, c.b >= 0 && /^(y|yes|1|branch)/i.test(cell(row[c.b])) ? { b: 1 } : {})); });
+      Object.keys(by).forEach(n => { let v = vrFind(n);
+        if (!v) { VR.list.push(v = { name: n, rows: [], kset: 'A', df: vrDfOffice() }); rep.vrNew++; if (fdr) rep.warn.push(`${n}: in the DTC schedule but not on the Feeders sheet`); }
+        if (v.rows && v.rows.length) { vrTouch(v); rep.pend.push(n); } else v.upd = fiToday();   // a schedule already there waits for "Confirm update"
+        v.rows = by[n]; rep.dtcF++; rep.pts += by[n].length; });
+    }
+    const noDtc = VR.list.filter(v => !v.rows || !v.rows.length).map(v => v.name);
+    await Store.set('fi', FI.dir); vrSave(); fillDatalists();
+    openSheet(`<div class="ostat"><div><b>${rep.gss.size}</b><span>GSS</span></div><div><b>${rep.fNew + rep.fUpd}</b><span>feeders (${rep.fNew} new)</span></div><div><b>${rep.pts}</b><span>DTC points, ${rep.dtcF} feeders</span></div></div>
+      ${noDtc.length ? `<p class="hint">No DTC schedule yet for: ${esc(noDtc.slice(0, 12).join(', '))}${noDtc.length > 12 ? ' and ' + (noDtc.length - 12) + ' more' : ''}. Fill them on the "DTC schedule" sheet and import again for VR and TFR.</p>` : ''}
+      ${rep.pend.length ? `<p class="hint">Already had a DTC schedule, so the new one waits for your OK — open the feeder in VR and TFR and tap Confirm update (or Discard): ${esc(rep.pend.join(', '))}.</p>` : ''}
+      ${rep.warn.length ? `<p class="hint" style="color:#B4461A">${esc(rep.warn.slice(0, 8).join(' · '))}</p>` : ''}
+      <div class="btnrow"><button class="btn btn-volt" data-act="closesheet">Done</button><button class="btn btn-quiet" data-go="fi">Open FI directory</button>${PROFILE.vr ? '<button class="btn btn-quiet" data-go="vr">Open VR and TFR</button>' : ''}</div>`, 'Feeders added');
+    if (App.view === 'fi' && typeof renderDir === 'function') renderDir(true);
+    if (App.view === 'vr') { VR.cur = null; renderVR(); }
+  } catch (e) { openSheet(`<p style="font-size:16px">${esc(e.message || String(e))}</p><div class="btnrow"><button class="btn btn-ink" data-act="closesheet">OK</button></div>`, 'Could not read'); }
+}
+function gssOf(f) {                                    // the FI directory GSS that holds this VR feeder
+  if (!f || !FI.dir) return null;
+  return FI.dir.find(g => f.gss && g.gss.toLowerCase() === String(f.gss).toLowerCase()) || FI.dir.find(g => g.feeders.some(x => x.name.toLowerCase() === f.name.toLowerCase())) || null;
+}
+FI_ACTS.setupui = () => setupUI();
+FI_ACTS.setupfmt = () => setupFormat();
 FI_ACTS.fiimp = () => openSheet(`<p class="hint">Any Excel, CSV or PDF with the headings GSS, Feeder, Feeder code, FI name and Mobile — the order does not matter.</p>
   <div class="btnrow"><label class="btn btn-volt">Add to my list<input type="file" accept=".xlsx,.xls,.csv,.pdf" data-file="fidir-merge" hidden></label>
   <label class="btn btn-quiet">Replace my list<input type="file" accept=".xlsx,.xls,.csv,.pdf" data-file="fidir-replace" hidden></label>
@@ -6425,13 +6529,13 @@ function sldInfo(e) {
   const ht = e.type === 'ht';
   const ug = i.htMode === 'UG' || (ht && num(i.cableLen) > 0);
   const ou = !ht && i.htMode === 'OU';
-  const ul = e.type === 'sis' ? (i.scheme === 'two' && ((i.ssAt || 'UL') !== 'L' || !num(i.nlHT))) : (i.htMode === 'UL' || (ht && !num(i.htDist)));
+  const ul = e.type === 'sis' ? ((i.scheme === 'two' || i.scheme === 'addl') && ((i.ssAt || 'UL') !== 'L' || !num(i.nlHT))) : (i.htMode === 'UL' || (ht && !num(i.htDist)));
   const ph = (e.type === 'sis' ? i.newPh : e.type === 'cm' ? i.phase : i.htPhase) === '1' ? '1' : '3';
   let kva = ht ? (i.withTF === true ? num(i.tfKVA) : 0) : (i.withSS !== false ? num(i.tfKVA) : 0), oldKVA = 0, oldPh = '';
   const sisSc = e.type === 'sis' ? (i.scheme || 'aug') : '';
   if (e.type === 'sis') { kva = num(i.newKVA); oldKVA = sisSc === 'aug' ? num(i.oldKVA) : 0; oldPh = i.oldPh === '1' ? '1' : '3'; }
   const mount = ph === '1' ? 'S' : ((e.type === 'sis' ? i.newMount : i.mount) === 'S' ? 'S' : 'D');
-  const htLen = ht ? (num(i.cableLen) || num(i.htDist)) : e.type === 'sis' ? (sisSc === 'two' && (i.ssAt || 'UL') !== 'L' ? 0 : num(i.nlHT)) : ug ? num(i.ugLen) : num(i.htDist);
+  const htLen = ht ? (num(i.cableLen) || num(i.htDist)) : e.type === 'sis' ? ((sisSc === 'two' || sisSc === 'addl') && (i.ssAt || 'UL') !== 'L' ? 0 : num(i.nlHT)) : ug ? num(i.ugLen) : num(i.htDist);
   const tk = e.type === 'sis' ? Object.assign({ turns: i.nlTurns, takeoff: i.nlTake }, ntaOf(i)) : Object.assign({ turns: i.turns, takeoff: i.takeoff }, taOf(i));
   const N = App.settings.norms;
   let info = e.info;
@@ -6439,7 +6543,7 @@ function sldInfo(e) {
     try { info = buildLineParts(Object.assign({ htDist: ug ? 0 : htLen, htPhase: ph, withSS: i.withSS !== false,
       tfKVA: kva, mount, ltDist: num(i.ltDist) || num(i.ltCable), ltPhase: i.ltPhase }, tk), N).info; } catch (er) { info = {}; }
   }
-  return { tot: sldTotals(e), nTF: e.type === 'sis' && (sisSc === 'ag') ? Math.max(1, Math.floor(num(i.agN) || 1)) : 0, ssNote: sisSc === 'two' ? '(SHIFTED FROM THE COMMON STRUCTURE)' : sisSc === 'ag' || sisSc === 'split' ? '(NEW, FOR AG CONNECTION)' : '',
+  return { tot: sldTotals(e), nTF: e.type === 'sis' && (sisSc === 'ag') ? Math.max(1, Math.floor(num(i.agN) || 1)) : 0, ssNote: sisSc === 'two' ? '(SHIFTED FROM THE COMMON STRUCTURE)' : sisSc === 'addl' ? '(ADDITIONAL, EXISTING T/F REMAINS)' : sisSc === 'ag' || sisSc === 'split' ? '(NEW, FOR AG CONNECTION)' : '',
     segs: e.type === 'sis' ? turnSegs(tk, htLen) : (!ug || ou || ht) ? turnSegs(i, num(i.htDist)) : null, loop: i.ugLoop == null || i.ugLoop === '' ? null : num(i.ugLoop), ugTap: i.ugTap !== false, takeoff: (e.type === 'sis' ? i.nlTake : i.takeoff) || 'P', toSS: i.ugToSS !== false,
     ug, ou, ul, jumper: num(i.jumper) || (ph === '1' ? 10 : 15), ph, kva, oldKVA, oldPh, mount, htLen, info, takeoff2: tk.takeoff, ltLen: num(i.ltDist) || num(i.ltCable), ltPh: i.ltPhase === '1' ? '1' : '3',
     cable: i.ugSize === '120' ? '3C x 120 sqmm' : '3C x 185 sqmm', out: i.ugOut == null ? 2 : num(i.ugOut), stj: num(i.ugStj), inn: num(i.ugIn),
@@ -6453,6 +6557,11 @@ function sldWork(e) {
   const s = sldInfo(e), p = [];
   if (e.type === 'sis' && (e.inp.scheme || 'aug') !== 'aug') {
     const i2 = e.inp, sc = i2.scheme, tf = `${s.kva} KVA ${s.ph === '1' ? '1-Phase' : '3-Phase'}`, pole = s.mount === 'D' ? 'double pole' : 'single pole';
+    if (sc === 'addl') {
+      if (!s.ul && num(i2.nlHT)) p.push(`Erection of ${num(i2.nlHT)} Mtr 11 KV ${s.ph === '1' ? 'single' : 'three'} phase line${s.poles ? ` on ${s.poles} Nos PCC poles` : ' (one span, straight on to the S/S)'}`);
+      p.push(`Additional ${tf} distribution transformer on separate ${pole} S/S ${s.ul ? 'under the existing 11 KV line' : 'at the end of the new line'}`);
+      if (num(i2.nlLT)) p.push(`Erection of ${num(i2.nlLT)} Mtr LT line to share the load`);
+      p.push('The existing transformer remains as it is'); return p; }
     if (sc === 'two') { p.push(`One of the two transformers on the common structure (${tf}) is shifted to its own ${pole} S/S ${s.ul ? 'under the existing 11 KV line' : `fed by ${num(i2.nlHT)} Mtr new 11 KV line${s.poles ? ` on ${s.poles} Nos PCC poles` : ''}`}`); return p; }
     const k = sc === 'split' ? 1 : Math.max(1, Math.floor(num(i2.agN) || 1));
     if (num(i2.nlHT)) p.push(`Erection of ${num(i2.nlHT)} Mtr 11 KV ${s.ph === '1' ? 'single' : 'three'} phase line${s.poles ? ` on ${s.poles} Nos PCC poles` : ' (one span, straight on to the S/S)'}${sc === 'ag' ? ' in place of the LT line' : ''}`);
@@ -6524,13 +6633,15 @@ function sldNotes(e, extra) {
   }
   if (e.type === 'sis' && (e.inp.scheme || 'aug') !== 'aug') {
     const i2 = e.inp, sc = i2.scheme, at = s.locality ? ' at ' + s.locality : '';
-    const first = sc === 'two' ? `Two distribution transformers${at} are mounted on one common structure, which is unsafe and hampers maintenance of either transformer.`
+    const first = sc === 'addl' ? `The existing transformer${at} is overloaded / not able to meet the connected load of the area.`
+      : sc === 'two' ? `Two distribution transformers${at} are mounted on one common structure, which is unsafe and hampers maintenance of either transformer.`
       : sc === 'ag' ? `Agriculture connections${at} are being fed through a long LT line, giving low voltage, high line losses and frequent faults.`
       : `The existing transformer${at} feeds two agriculture connections and is not able to give proper voltage to both of them.`;
-    const why = sc === 'two' ? 'One transformer is to be shifted to its own separate S/S.'
+    const why = sc === 'addl' ? 'An additional transformer is necessary to share the load; the existing transformer will remain as it is.'
+      : sc === 'two' ? 'One transformer is to be shifted to its own separate S/S.'
       : sc === 'ag' ? 'An 11 KV line in place of the LT line, with a separate transformer for each agriculture connection, is necessary.'
       : 'A separate transformer for the second agriculture connection is necessary.';
-    return [first, `11 KV ${s.feeder || '____'} feeder of 33/11 KV GSS ${s.gss || '____'} is a ${x.supply || (sc === 'two' ? '24 hour supply' : 'block hour supply')} feeder.`,
+    return [first, `11 KV ${s.feeder || '____'} feeder of 33/11 KV GSS ${s.gss || '____'} is a ${x.supply || (sc === 'two' || sc === 'addl' ? '24 hour supply' : 'block hour supply')} feeder.`,
       `The site has been inspected. ${x.reason || why}`, `Proposed work: ${w.join(', ')}.`, `Submitted for approval.`];
   }
   if (e.type === 'sis') return [
@@ -6643,7 +6754,7 @@ function sldTotals(e) {
     t.oh = (lm === 'OH' || lm === 'OU') ? num(i.htDist) : 0;
     Object.values(e.rows || {}).forEach(list => (list || []).forEach(r => { if (/^pole/.test(r.key)) t.poles += num(r.q); if (CAB.test(r.key)) t.cable += num(r.q); }));
   } else if (e.type === 'sis') {
-    t.oh = (i.scheme === 'two' && (i.ssAt || 'UL') !== 'L') ? 0 : num(i.nlHT); t.lt = num(i.nlLT);
+    t.oh = ((i.scheme === 'two' || i.scheme === 'addl') && (i.ssAt || 'UL') !== 'L') ? 0 : num(i.nlHT); t.lt = num(i.nlLT);
     (e.rows || []).forEach(r => { if (r.blk === 'A' && /^pole/.test(r.key)) t.poles += num(r.q); });
   } else {
     const m = i.htMode || 'OH'; t.oh = (m === 'OH' || m === 'OU') ? num(i.htDist) : 0; t.lt = num(i.ltDist);
@@ -7221,6 +7332,7 @@ function vrIndex(full) {
   const body = $('#vrlist');
   if (body && !full) { body.innerHTML = rowsHtml; return; }
   $('#vrbody').innerHTML = `<p class="lead">Every feeder's DTC schedule with its voltage regulation. Open one to add a proposed load and get the VR before and after, or to make the TFR.</p>
+    <div class="btnrow" style="margin-top:0"><button class="btn btn-volt btn-sm" data-act="tfrstart">Make a TFR</button><button class="btn btn-quiet btn-sm" data-act="setupui">Feeder setup (one Excel)</button></div>
     <input class="srch" id="vq" type="search" placeholder="Search feeder" value="${esc(VR.q)}" aria-label="Search feeder">
     <div class="btnrow" style="margin-bottom:10px"><button class="btn btn-quiet btn-sm" data-act="vradd">Add feeder</button><button class="btn btn-ink btn-sm" data-act="vrimp">Import from Excel</button><button class="btn btn-quiet btn-sm" data-act="vrfmt">Download format</button></div>
      <div class="grid2">${selv('Area (D.F.) for every feeder', 'vrDfAll', [['', VR.list.length ? `Now: ${VR.list.filter(f => vrDfKey(f) === 'R').length} rural, ${VR.list.filter(f => vrDfKey(f) === 'U').length} urban — change all` : 'Choose'], ['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], '', 'span2').replace('<select', '<select data-act="vrdfall"')}</div>
@@ -7375,6 +7487,7 @@ function vrOne() {
   const bar = () => f.pend
     ? `<div class="note" role="status"><b>Changes are not confirmed yet.</b> The figures below already use them. Confirm to make this the feeder's standing schedule.
         <button class="btn btn-volt btn-sm" data-act="vrok">Confirm update</button><button class="btn btn-quiet btn-sm" data-act="vrundo">Discard changes</button></div>`
+    : !f.rows.length ? `<p class="hint" style="margin:0 0 10px">No DTC schedule yet. Add the points below, or fill the "DTC schedule" sheet of the feeder setup Excel and import it again.</p>`
     : `<p class="hint" style="margin:0 0 10px">Standing schedule${f.upd ? ' · last updated ' + esc(f.upd) : ' as supplied with the app'}${f.tfr && f.tfr.date ? ' · TFR last made ' + esc(f.tfr.date) : ''}</p>`;
   $('#vrbody').innerHTML = `<div id="vrbar">${bar()}</div>` + `<div class="card"><div class="ostat">
       <div><b>${pct(c.vr)}</b><span>% Vr existing</span></div>
@@ -7467,7 +7580,7 @@ function tfrRows(e) {                                  // name of work | amount 
     const L = ladderConn(e.rows, e.opt, e.type), HD = { lt: 'LT line', ht: 'HT line', ss: 'S/S material', mn: 'Metering by Nigam', ma: 'Supervision', mt: 'Metering' };
     CONN[e.type].cols.forEach(([c]) => add(HD[c], L[c].GT, 'As per TCOS'));
   } else if (e.type === 'sh') add('Shifting work', ladderSH(e.rows, Object.assign({ tfShiftRate: App.settings.norms.tfShiftRate }, e.opt)).NET);
-  else if (e.type === 'sis') add('Capacity augmentation', ladderSIS(e.rows).NET, 'Nigam head');
+  else if (e.type === 'sis') add((e.inp || {}).scheme === 'addl' ? 'Additional T/F' : 'Capacity augmentation', ladderSIS(e.rows).NET, 'Nigam head');
   return out;
 }
 function tfrWork(e) {
@@ -7494,7 +7607,7 @@ function tfrWork(e) {
     add('Cost of shifting of 11 KV / LT line with credits and G.S.T.', L.NET);
   } else if (e.type === 'sis') {
     const L = ladderSIS(e.rows);
-    add(`Capacity augmentation of the sub-station${kva ? ' to ' + kva + ' KVA' : ''} after dismantling credits`, L.NET);
+    add(i.scheme === 'addl' ? `Additional ${num(i.newKVA)} KVA ${ph} T/F with S/S (existing T/F remains)` : `Capacity augmentation of the sub-station${kva ? ' to ' + kva + ' KVA' : ''} after dismantling credits`, L.NET);
   } else if (e.type === 'ma') {
     const L = ladderMA(e.rows, e.opt);
     add('Costing of material to be allotted', L.GT);
@@ -7646,6 +7759,60 @@ function tfrAuto() {
   const hn = $('#tfAmpHint');
   if (hn) hn.innerHTML = `Load adds <b>${(Math.round(add * 100) / 100).toFixed(2)} A</b> at 11 KV (pf ${TFR_PF}). The "after" boxes fill themselves from the "now" boxes; type in them to put your own figure.`;
 }
+/* ---------- TFR in three steps: estimate -> feeder -> load point, then the TFR form ---------- */
+const TW = { estId: '', fi: -1, at: 1, kva: '', mode: 'add', d: 0.1 };
+const twNorm = x => String(x || '').toLowerCase().replace(/\b(11|33)\s*kv\b|\bfeeder\b|\bcity\b/g, ' ').replace(/[^a-z0-9]+/g, '');
+function vrMatchFeeder(name) {                         // "11 KV Meerapur Crusher Feeder" -> Meerapur Crusher
+  const n = twNorm(name); if (!n || !VR.list) return -1;
+  let best = -1, bl = 0;
+  VR.list.forEach((f, i) => { const m = twNorm(f.name); if (m && (n.includes(m) || m.includes(n)) && m.length > bl) { best = i; bl = m.length; } });
+  return best;
+}
+function estKva(e) {                                   // the KVA this estimate puts on the feeder
+  const i = e.inp || {}, o = e.opt || {};
+  const kvaOf = s2 => { const m = /(\d+(?:\.\d+)?)\s*KVA/i.exec(String(s2 || '')); return m ? +m[1] : 0; };
+  if (e.type !== 'ht' && i.withSS !== false && num(i.tfKVA) > 0) return Math.max(0, num(i.tfKVA) - (o.oldTF ? kvaOf(o.oldTF.kvaLabel) : 0));
+  const lp = loadParse(e.head && e.head.load); if (!lp) return '';
+  return lp.u === 'KVA' ? lp.v : r3((lp.u === 'HP' ? lp.v * 0.746 : lp.v) / 0.9);
+}
+async function tfrStart(estId) {
+  if (!PROFILE.vr) { toast('Turn on "VR and TFR part" in My office details first'); return; }
+  if (!VR.list) { toast('Opening the feeders…'); await vrLoad(); }
+  const e = App.estimates.find(x => x.id === estId);
+  Object.assign(TW, { estId: e ? e.id : '', fi: e ? vrMatchFeeder(e.head.feeder) : -1, at: 1, kva: e ? estKva(e) : '', mode: 'add', d: 0.1 });
+  tfrStartUI();
+}
+function twGrab() { if ($('#twK')) TW.kva = $('#twK').value; if ($('#twAt')) TW.at = num($('#twAt').value) || 1; if ($('#twD')) TW.d = num($('#twD').value) || 0.1; }
+function twPreview() {
+  const f = VR.list[TW.fi], el = $('#twPrev'); if (!f || !el) return;
+  twGrab();
+  const c = vrCalc(f.rows, f), keep = VR.prop;
+  VR.prop = { kva: num(TW.kva), at: TW.at, mode: TW.mode, d: TW.d }; const a = vrAfter(f); VR.prop = keep;
+  el.innerHTML = `% Vr now <b>${pct(c.vr)}</b>${a ? ` → after this load <b>${pct(a.calc.vr)}</b>` : ''} (ACSR ${c.basis.cond}, ${VR_AREA[c.basis.area].name.toLowerCase()}).`;
+}
+function tfrStartUI() {
+  const ests = App.estimates.filter(e => ['nc', 'cm', 'mip', 'ht'].includes(e.type)).sort((x, y) => y.updated - x.updated).slice(0, 25);
+  const f = VR.list[TW.fi];
+  openSheet(`<p class="hint" style="margin-top:0">Three steps, then fill the Amps and make the PDF. VR before and after comes from the feeder's DTC schedule.</p>
+    <div class="h4">1. Estimate (optional)</div>
+    ${selv('Take the applicant, load and work from', 'twEst', [['', 'None — I will type them']].concat(ests.map(e => [e.id, (e.head.applicant || TYPE_NAME[e.type]) + (e.head.locality ? ' — ' + e.head.locality : '')])), TW.estId, 'span2').replace('<select', '<select data-act="twest"')}
+    <div class="h4">2. Feeder</div>
+    ${selv('Feeder', 'twFdr', [[-1, 'Choose the feeder']].concat(VR.list.map((x, i) => [i, x.name])), TW.fi, 'span2').replace('<select', '<select data-act="twfdr"')}
+    ${f ? '' : `<p class="hint">Feeder not in the list? Add it under VR and TFR → Add feeder, then come back here.</p>`}
+    ${f ? `<div class="h4">3. Where the new load comes</div>
+    <div class="grid2">${fldv('New load (KVA)', 'twK', TW.kva, '', 'number')}<div></div>
+      ${selv('Point on the feeder', 'twAt', f.rows.map((r, i) => [i + 1, `${i + 1}. ${r.k} KVA at ${r.d} KM${r.n ? ' - ' + r.n : ''}`]), TW.at, 'span2')}</div>
+    <div class="f"><span>How to take it</span><div class="seg3">
+      <button class="${TW.mode !== 'new' ? 'on' : ''}" data-act="twmode" data-m="add">Add into this point</button>
+      <button class="${TW.mode === 'new' ? 'on' : ''}" data-act="twmode" data-m="new">New point after it</button></div></div>
+    ${TW.mode === 'new' ? `<div class="grid2">${fldv('Distance from that point (KM)', 'twD', TW.d, '', 'number')}<div></div></div>` : ''}
+    <p class="hint" id="twPrev"></p>` : ''}
+    <div class="btnrow"><button class="btn btn-volt" data-act="twnext"${f ? '' : ' disabled'}>Next: fill the TFR</button>
+      <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Make a TFR', 'wide');
+  ['#twK', '#twD'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', twPreview); });
+  const at = $('#twAt'); if (at) at.addEventListener('change', twPreview);
+  twPreview();
+}
 function tfrUI() {
   const f = VR.cur, c = vrCalc(f.rows, f), a = vrAfter(f);
   if (!VR.tfr) VR.tfr = f.tfr ? Object.assign({}, f.tfr) : {};
@@ -7660,11 +7827,11 @@ function tfrUI() {
     ${selv('Take applicant details from an estimate', 'tfEst', [['', 'Type them below instead']].concat(ests.map(e => [e.id, (e.head.applicant || e.head.scope || TYPE_NAME[e.type]) + ' — ' + (e.head.locality || '')])), t.estId || '', 'span2').replace('<select', '<select data-act="tfrest"')}
     <div class="grid2">
       ${fldv('Name & address of applicant', 'tfWho', t.applicant, 'span2')}
-      ${fldv('Applied load with CD', 'tfLoad', t.load)}${fldv('33/11 KV GSS', 'tfGss', t.gss)}
+      ${fldv('Applied load with CD', 'tfLoad', t.load)}${fldv('33/11 KV GSS', 'tfGss', t.gss || (gssOf(f) ? '33/11 KV GSS ' + gssOf(f).gss : ''))}
       ${fldv('Load for the Amp figure', 'tfLdV', ldV, '', 'number')}${selv('Unit', 'tfLdU', [['HP', 'HP'], ['KW', 'KW'], ['KVA', 'KVA']], ldU)}
       ${fldv('Existing load (load extension)', 'tfExV', exV, '', 'number')}${selv('Unit', 'tfExU', [['KW', 'KW'], ['HP', 'HP'], ['KVA', 'KVA']], exU)}
       <p class="hint span2" id="tfAmpHint" style="margin:-4px 0 4px"></p>
-      ${fldv('Power transformer capacity (MVA)', 'tfMva', t.mva)}${fldv('Conductor', 'tfCond', t.conductor || 'ACSR ' + vrCond(f))}
+      ${fldv('Power transformer capacity (MVA)', 'tfMva', t.mva || ((gssOf(f) || {}).mva || ''))}${fldv('Conductor', 'tfCond', t.conductor || 'ACSR ' + vrCond(f))}
       ${fldv('Peak load on P/T now (Amp)', 'tfPtB', t.ptBefore, '', 'number')}${fldv('Peak load on P/T after (Amp)', 'tfPtA', t.ptAfter, '', 'number').replace('<input', `<input data-manual="${man(t.ptAfter, t.ptAfterMan) ? 1 : 0}"`)}
       ${fldv('Peak load on feeder now (Amp)', 'tfFdB', t.fdrBefore, '', 'number')}${fldv('Peak load on feeder after (Amp)', 'tfFdA', t.fdrAfter, '', 'number').replace('<input', `<input data-manual="${man(t.fdrAfter, t.fdrAfterMan) ? 1 : 0}"`)}
       <div class="btnrow span2" style="margin:-2px 0 6px"><button class="btn btn-quiet btn-sm" data-act="tfrauto">Work out the after Amps again</button></div>
@@ -7763,6 +7930,18 @@ const VR_ACTS = {
     if (e) { t.applicant = e.head.applicant || t.applicant; if (e.head.load) { t.load = e.head.load; t.ldV = ''; t.ldU = ''; } t.gss = e.head.gss || t.gss; t.work = tfrWork(e); }
     tfrUI();
   },
+  tfrstart: (t, d) => tfrStart(d && d.est),
+  twest: (t) => { twGrab(); const e = App.estimates.find(x => x.id === t.value); TW.estId = t.value;
+    if (e) { const fi = vrMatchFeeder(e.head.feeder); if (fi >= 0) { TW.fi = fi; TW.at = 1; } TW.kva = estKva(e); } tfrStartUI(); },
+  twfdr: (t) => { twGrab(); TW.fi = num(t.value); TW.at = 1; tfrStartUI(); },
+  twmode: (t, d) => { twGrab(); TW.mode = d.m === 'new' ? 'new' : 'add'; tfrStartUI(); },
+  twnext: () => { twGrab(); const f = VR.list[TW.fi]; if (!f) { toast('Choose the feeder'); return; }
+    VR.cur = f; VR.prop = num(TW.kva) > 0 ? { kva: num(TW.kva), at: TW.at, mode: TW.mode, d: TW.d } : null;
+    VR.tfr = f.tfr ? Object.assign({}, f.tfr) : {};
+    const e = App.estimates.find(x => x.id === TW.estId), t = VR.tfr;
+    if (e) { t.estId = e.id; t.applicant = e.head.applicant || t.applicant; if (e.head.load) { t.load = e.head.load; t.ldV = ''; t.ldU = ''; } t.gss = e.head.gss || t.gss; t.work = tfrWork(e); }
+    else { t.estId = ''; }
+    closeSheet(true); go('vr'); setTimeout(() => tfrUI(), 80); },
   tfrauto: () => { ['#tfPtA', '#tfFdA'].forEach(id => { const el = $(id); if (el) el.dataset.manual = '0'; }); tfrAuto(); },
   tfrmake: () => { tfrGrab(); tfrMake(); }
 };
@@ -7773,6 +7952,7 @@ function palActions() {
   const a = [];
   if (canCreate()) [['nc', 'New connection'], ['sh', 'Line shifting'], ['sis', 'SIS / augmentation'], ['cm', 'AG / SIP / PHED connection'], ['mip', 'MIP connection'], ['ma', 'Material allotment']]
     .forEach(([k, t]) => a.push({ g: 'Start', t, s: 'New estimate', run: () => startNew(k), kw: 'new estimate ' + t }));
+  if (PROFILE.vr && isJEn()) a.push({ g: 'Start', t: 'Make a TFR', s: 'Technical feasibility report', run: () => tfrStart(), kw: 'tfr technical feasibility report vr' });
   [['home', 'Home'], ['saved', 'Record book'], ['fi', 'Feeder in-charge'], ['vr', 'VR and TFR'], ['rates', 'Rate list'], ['tasks', 'Tasks'], ['more', 'Settings']]
     .filter(([k]) => (PROFILE.fi || !['fi', 'tasks'].includes(k)) && (PROFILE.vr || k !== 'vr'))
     .forEach(([k, t]) => a.push({ g: 'Go to', t, s: 'Screen', run: () => go(k), kw: 'open ' + t }));
