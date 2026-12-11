@@ -808,6 +808,23 @@ details.adv .grid2{margin:0}
 [data-theme="dark"] .support{background:#2A2410;color:#FFE9A3}[data-theme="dark"] .support .sp-t span{color:#E9D58A}
 .lg-help{display:block;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(242,183,5,.14);border:1.5px solid rgba(242,183,5,.6);color:#FFD23F;font-size:13.5px;line-height:1.45;text-decoration:none;text-align:center}
 .lg-help b{color:#fff}
+.lncard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:#EAF2FF;border:2px solid #9DB9E8;color:var(--ink)}
+.lncard .lnc-ic{flex:0 0 38px;height:38px;border-radius:50%;background:#1F5FD6;color:#fff;display:grid;place-items:center;font-size:18px}
+.lncard .lnc-t b{display:block;font-size:15px}.lncard .lnc-t span{display:block;font-size:13.5px;color:var(--muted)}
+.lncard .lnc-go{margin-left:auto;font:700 14px/1 var(--fh);background:#1F5FD6;color:#fff;border-radius:8px;padding:10px 12px;white-space:nowrap}
+[data-theme="dark"] .lncard{background:#14243A;border-color:#2D4E80}
+.ln-item{border:1.5px solid var(--rule);border-radius:12px;padding:12px;margin:0 0 12px;background:var(--sheet)}
+.ln-item.done{color:var(--ok);background:transparent}
+.ln-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.ln-h small{color:var(--muted);font-weight:600;white-space:nowrap}
+.ln-was,.ln-now{font-size:14px;line-height:1.45;padding:7px 9px;border-radius:8px;margin-bottom:6px}
+.ln-was{background:#FDF0EE}.ln-now{background:#EAF7EF}
+[data-theme="dark"] .ln-was{background:#3A1E1B}[data-theme="dark"] .ln-now{background:#16301F}
+.ln-was span,.ln-now span{display:block;font:700 11.5px/1.2 var(--fb);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:3px}
+.ln-was del{background:#F6C9C3;text-decoration:line-through;color:inherit}.ln-now ins{background:#BFE6CC;text-decoration:none;color:inherit}
+[data-theme="dark"] .ln-was del{background:#6B2B24}[data-theme="dark"] .ln-now ins{background:#245A36}
+.ln-q{font-weight:700;margin-top:4px}
+.ln-rules{display:grid;gap:6px;margin:6px 0}.ln-rule{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;font-size:14px}
+.ln-rule span{flex:1;min-width:0;overflow-wrap:anywhere}
 .newhere b{font-size:17px;display:block}.newhere span{font-size:13.5px;color:#BFD0E2}
 .newhere .btn{flex:none}
 
@@ -932,7 +949,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '11.12.2026 16:45';
+const APP_VERSION = '11.12.2026 22:15';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -3872,6 +3889,8 @@ async function loadAll(skipOffice) {
     Object.keys(T).forEach(k => { if (typeof T[k] === 'string') T[k] = T[k].split('J.En. (O&M), JVVNL Paota').join(sg).split('JEn (O&M) Paota').join(hd); }); }
   App.custom = (await Store.get('custom')) || [];
   App.estimates = (await Store.get('estimates')) || [];
+  App.learn = (await Store.get('learn')) || { rules: [], no: [] };
+  if (typeof lnReset === 'function') { lnReset(); lnScanSoon(2500); }
   App.signs.jen = await Store.get('sign:jen'); App.signs.aen = await Store.get('sign:aen'); App.signs.xen = await Store.get('sign:xen');
   rebuildCat();
 }
@@ -3893,7 +3912,8 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 function openSheet(html, label, size) { $('#sheetBody').innerHTML = html; $('.sheet').classList.toggle('wide', size === 'wide'); $('.sheet').setAttribute('aria-label', label || 'Details'); $('#ov').hidden = false; if (!App.sheetOpen) { history.pushState({ sheet: 1 }, ''); } App.sheetOpen = true; const f = $('#sheetBody input, #sheetBody button'); if (f && f.tagName === 'INPUT') setTimeout(() => f.focus(), 60); }
-function closeSheet(fromPop) { if (!App.sheetOpen || App.sheetLock) return; $('#ov').hidden = true; App.sheetOpen = false; if (App.askResolve) { const r = App.askResolve; App.askResolve = null; r(false); } if (!fromPop) { if (history.state && history.state.sheet) { App.ignorePop = true; history.back(); } } }
+function closeSheet(fromPop) { if (!App.sheetOpen || App.sheetLock) return; $('#ov').hidden = true; App.sheetOpen = false; if (App.askResolve) { const r = App.askResolve; App.askResolve = null; r(false); } if (!fromPop) { if (history.state && history.state.sheet) { App.ignorePop = true; history.back(); } }
+  if (App.afterSheet) { const f = App.afterSheet; App.afterSheet = null; if (Date.now() - (f.at || 0) < 180000) setTimeout(f, 400); } }
 function ask(msg, ok, danger) {
   return new Promise(res => {
     openSheet(`<p style="font-size:16px;margin:4px 0 16px">${esc(msg)}</p><div class="btnrow"><button class="btn ${danger ? 'btn-danger' : 'btn-ink'}" data-act="askok">${esc(ok || 'OK')}</button><button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Confirm');
@@ -4095,6 +4115,7 @@ function viewHome() {
   <div class="stats"><div><b>${month.length}</b><span>estimates this month</span></div>
     <div><b>${mVal >= 1e7 ? 'Rs. ' + (mVal / 1e7).toFixed(2) + ' Cr' : mVal >= 1e5 ? 'Rs. ' + (mVal / 1e5).toFixed(2) + ' L' : fmtRs(mVal)}</b><span>value this month</span></div>
     <div><b>${pend || appr}</b><span>${pend ? 'with A.En.' : 'approved'}</span></div></div>
+  <div id="lnHome">${typeof lnHomeCard === 'function' ? lnHomeCard() : ''}</div>
   ${canCreate() && !App.estimates.length ? `<div class="newhere"><div><b>New here? Make your first estimate</b><span>We'll show you each step — about a minute.</span></div><button class="btn btn-volt btn-sm" data-new="nc">Start</button></div>` : ''}
   ${canCreate() ? `<section class="blk"><div class="blk-h"><h2>Make an estimate</h2><span>${App.estimates.length} saved</span></div>
     <div class="tiles">${(App.estimates.length >= 3 ? estTiles.slice().sort((a, b) => App.estimates.filter(x => x.type === b[0]).length - App.estimates.filter(x => x.type === a[0]).length) : estTiles).map(([k, ic, t, s2]) => tile(`data-new="${k}"`, ic, t, s2)).join('')}</div></section>` : ''}
@@ -4818,7 +4839,7 @@ function pdfCard(e) {
     <div class="opts"><div><b>Site map page</b><p class="hint">Photo of your hand-drawn site map. It prints on a first page with the applicant details, before the estimate.</p></div>
     ${map ? `<img class="mapprev" src="${map}" alt="Site map preview"><div class="btnrow"><label class="btn btn-sm btn-quiet">Change photo<input type="file" accept="image/*" data-file="map" hidden></label><button class="btn btn-sm btn-danger" data-act="delmap">Remove</button></div>`
       : `<div class="btnrow" style="margin-top:0"><label class="btn btn-sm btn-ink">Add site map photo<input type="file" accept="image/*" data-file="map" hidden></label></div>`}
-    ${chk('Clean the photo like a scan (white paper, dark lines)', 'mapScan', e.mapScan !== false)}</div>
+    ${chk('Keep only the drawing (removes paper colour, ruled lines and shadows)', 'mapScan', e.mapScan !== false)}</div>
     ${REG_ON && ['nc', 'sh', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-quiet btn-sm" data-act="rg2sjo">Enter in SJO register</button></div>` : ''}
     ${PROFILE.vr && ['nc', 'cm', 'mip', 'ht'].includes(e.type) ? `<div class="btnrow" style="margin-top:10px"><button class="btn btn-ink btn-sm" data-act="tfrstart" data-est="${esc(e.id)}">Make TFR for this estimate</button></div>` : ''}`;
 }
@@ -5038,6 +5059,285 @@ function cleanMap(im, scan) {
   for (let i = 0; i < m.length; i++) { const v = m[i] ? Math.min(90, g[i] * 0.55) : 255; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; }
   ctx.putImageData(d, 0, 0); return c.toDataURL('image/jpeg', 0.8);
 }
+/* ---------- hand-drawn sketch clean-up ----------
+   Keeps only the pen work of a photo or scan of a sketch: the paper colour, shadows, ruled / squared / margin lines and
+   the table round the paper go; strokes come out crisp in black, blue or red on white; the picture is cropped to the
+   drawing, so it fills the space it is printed in. */
+function skPrep(c) {
+  const w = c.width, h = c.height, N = w * h, px = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const R = new Uint8Array(N), G = new Uint8Array(N), B = new Uint8Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) { R[i] = px[j]; G[i] = px[j + 1]; B[i] = px[j + 2]; }
+  // paper colour of every block: the bright end of each channel (ink never fills a whole block)
+  const bs = Math.max(6, Math.round(Math.max(w, h) / 48)), gw = Math.ceil(w / bs), gh = Math.ceil(h / bs), gn = gw * gh;
+  const gr = [new Float32Array(gn), new Float32Array(gn), new Float32Array(gn)], hist = new Uint32Array(768), st = bs > 20 ? 2 : 1;
+  for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+    hist.fill(0); let cnt = 0;
+    const x0 = bx * bs, y0 = by * bs, x1 = Math.min(w, x0 + bs), y1 = Math.min(h, y0 + bs);
+    for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const i = y * w + x; hist[R[i]]++; hist[256 + G[i]]++; hist[512 + B[i]]++; cnt++; }
+    const tg = cnt * 0.9;
+    for (let ch = 0; ch < 3; ch++) { let s = 0, v = 0; for (; v < 255; v++) { s += hist[ch * 256 + v]; if (s >= tg) break; } gr[ch][by * gw + bx] = Math.max(v, 8); }
+  }
+  const med = [];
+  for (let ch = 0; ch < 3; ch++) {                       // smooth: 3x3 median, then 3x3 mean
+    const a = gr[ch], m = new Float32Array(gn), o = new Float32Array(gn), nb = [];
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      nb.length = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) nb.push(a[Y * gw + X]); }
+      nb.sort((p, q) => p - q); m[y * gw + x] = nb[nb.length >> 1];
+    }
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) { s += m[Y * gw + X]; n++; } }
+      o[y * gw + x] = s / n;
+    }
+    gr[ch] = o; med.push(m);
+  }
+  // which blocks are paper: grown out from the brightest blocks for as long as the brightness only changes gently
+  // (a shadow fades slowly across the paper; the step from paper to the table is sudden)
+  const lum = new Float32Array(gn); for (let i = 0; i < gn; i++) lum[i] = 0.299 * med[0][i] + 0.587 * med[1][i] + 0.114 * med[2][i];
+  const srt = Array.from(lum).sort((p, q) => p - q), top = srt[Math.floor(gn * 0.95)] || 255;
+  const comp = new Uint8Array(gn), q0 = [];
+  for (let i = 0; i < gn; i++) if (lum[i] >= 0.9 * top) { comp[i] = 1; q0.push(i); }
+  while (q0.length) { const k = q0.pop(), x = k % gw, y = (k / gw) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, j = Y * gw + X;
+      if (X >= 0 && Y >= 0 && X < gw && Y < gh && !comp[j] && lum[j] >= 0.85 * lum[k] && lum[j] >= 0.25 * top) { comp[j] = 1; q0.push(j); } } }
+  let bestN = 0; for (let i = 0; i < gn; i++) bestN += comp[i];
+  const best = 1;
+  const paperB = new Uint8Array(gn);
+  if (bestN < gn * 0.15) paperB.fill(1);
+  else {
+    for (let i = 0; i < gn; i++) paperB[i] = comp[i] === best ? 1 : 0;
+    const out = new Uint8Array(gn), q = [];                // fill holes: dark blocks closed in by paper are paper too
+    for (let x = 0; x < gw; x++) { [x, (gh - 1) * gw + x].forEach(k => { if (!paperB[k] && !out[k]) { out[k] = 1; q.push(k); } }); }
+    for (let y = 0; y < gh; y++) { [y * gw, y * gw + gw - 1].forEach(k => { if (!paperB[k] && !out[k]) { out[k] = 1; q.push(k); } }); }
+    while (q.length) { const k = q.pop(), x = k % gw, y = (k / gw) | 0;
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const X = x + dx, Y = y + dy, j = Y * gw + X; if (X >= 0 && Y >= 0 && X < gw && Y < gh && !paperB[j] && !out[j]) { out[j] = 1; q.push(j); } }); }
+    for (let i = 0; i < gn; i++) if (!out[i]) paperB[i] = 1;
+  }
+  // the exact edge of the paper: near the paper/table boundary each pixel is judged on its own brightness, and the table
+  // is what joins up with the table further out (so pen marks close to the edge stay with the paper)
+  const use = new Uint8Array(N).fill(1);
+  let anyT = false; for (let i = 0; i < gn; i++) if (!paperB[i]) { anyT = true; break; }
+  if (anyT) {
+    const zone = new Uint8Array(gn);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = y * gw + x;
+      for (let dy = -1; dy <= 1 && !zone[i]; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh && paperB[Y * gw + X] !== paperB[i]) { zone[i] = 1; break; } } }
+    const thr = new Float32Array(gn);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = y * gw + x; if (!zone[i]) continue;
+      let ps = 0, pn = 0, ts = 0, tn = 0;
+      for (let r = 2; r <= 4 && (!pn || !tn); r++) { ps = pn = ts = tn = 0;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const X = x + dx, Y = y + dy, j = Y * gw + X; if (X < 0 || Y < 0 || X >= gw || Y >= gh || zone[j]) continue; if (paperB[j]) { ps += lum[j]; pn++; } else { ts += lum[j]; tn++; } } }
+      const pl = pn ? ps / pn : top, tl = tn ? ts / tn : 0;
+      thr[i] = pl - tl > 0.15 * pl ? (pl + tl) / 2 : -1; }
+    const tab = new Uint8Array(N), q = [];
+    for (let y = 0; y < h; y++) { const by = (y / bs) | 0; for (let x = 0; x < w; x++) { const b = by * gw + ((x / bs) | 0), i = y * w + x;
+      if (!paperB[b] && !zone[b]) { tab[i] = 1; q.push(i); } } }
+    const cand = i => { const b = ((((i / w) | 0) / bs) | 0) * gw + (((i % w) / bs) | 0); return zone[b] && thr[b] > 0 && (0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i]) < thr[b]; };
+    while (q.length) { const i = q.pop(), x = i % w;
+      if (x > 0 && !tab[i - 1] && cand(i - 1)) { tab[i - 1] = 1; q.push(i - 1); }
+      if (x < w - 1 && !tab[i + 1] && cand(i + 1)) { tab[i + 1] = 1; q.push(i + 1); }
+      if (i >= w && !tab[i - w] && cand(i - w)) { tab[i - w] = 1; q.push(i - w); }
+      if (i + w < N && !tab[i + w] && cand(i + w)) { tab[i + w] = 1; q.push(i + w); } }
+    const rr = Math.max(2, Math.round(Math.max(w, h) / 450));          // and a thin strip along the edge (its shadow)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!tab[y * w + x]) continue;
+      if ((x > 0 && !tab[y * w + x - 1]) || (x < w - 1 && !tab[y * w + x + 1]) || (y > 0 && !tab[(y - 1) * w + x]) || (y < h - 1 && !tab[(y + 1) * w + x])) {
+        for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) use[Y * w + X] = 0; } } }
+    for (let i = 0; i < N; i++) if (tab[i]) use[i] = 0;
+  }
+  // every pixel against its own paper colour (bilinear between block centres)
+  const nR = new Uint8Array(N), nG = new Uint8Array(N), nB = new Uint8Array(N), d = new Uint8Array(N);
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / bs - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / bs - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+      const a = y0 * gw + x0, b = y0 * gw + x1, cc = y1 * gw + x0, dd = y1 * gw + x1, i = y * w + x;
+      const w00 = (1 - tx) * (1 - ty), w01 = tx * (1 - ty), w10 = (1 - tx) * ty, w11 = tx * ty;
+      const br = gr[0][a] * w00 + gr[0][b] * w01 + gr[0][cc] * w10 + gr[0][dd] * w11;
+      const bg = gr[1][a] * w00 + gr[1][b] * w01 + gr[1][cc] * w10 + gr[1][dd] * w11;
+      const bb = gr[2][a] * w00 + gr[2][b] * w01 + gr[2][cc] * w10 + gr[2][dd] * w11;
+      const r = Math.min(1, R[i] / br), g = Math.min(1, G[i] / bg), bl = Math.min(1, B[i] / bb);
+      nR[i] = r * 255; nG[i] = g * 255; nB[i] = bl * 255;
+      d[i] = Math.round((1 - (0.299 * r + 0.587 * g + 0.114 * bl)) * 255);
+    }
+  }
+  return { w, h, N, nR, nG, nB, d, use };
+}
+/* tilt of the paper lines / writing, from the sharpest row profile (degrees) */
+function skAngle(P) {
+  const { w, h, d, use } = P, xs = [], ys = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (use[i] && d[i] > 28) { xs.push(x - w / 2); ys.push(y); } }
+  if (xs.length < 200) return 0;
+  const step = Math.max(1, Math.floor(xs.length / 80000)), pad = Math.ceil(w * 0.12) + 2, L = h + 2 * pad, H = new Float64Array(L);
+  const score = a => { const t = Math.tan(a * Math.PI / 180); H.fill(0); for (let k = 0; k < xs.length; k += step) { const r = Math.round(ys[k] - xs[k] * t) + pad; if (r >= 0 && r < L) H[r]++; } let s = 0; for (let r = 0; r < L; r++) s += H[r] * H[r]; return s; };
+  const s0 = score(0); let bestA = 0, bestS = s0;
+  for (let a = -6; a <= 6.001; a += 0.25) { const s = score(a); if (s > bestS) { bestS = s; bestA = a; } }
+  for (let a = bestA - 0.2; a <= bestA + 0.201; a += 0.05) { const s = score(a); if (s > bestS) { bestS = s; bestA = a; } }
+  return Math.abs(bestA) >= 0.3 && bestS > s0 * 1.08 ? bestA : 0;
+}
+/* label 8-connected pixels of a mask; returns labels (0 = none) and the count */
+function skLabel(m, w, h) {
+  const lab = new Int32Array(w * h), par = [0];
+  const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) { if (a < b) par[b] = a; else par[a] = b; } };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!m[i]) continue;
+    const nbs = [];
+    if (x > 0 && lab[i - 1]) nbs.push(lab[i - 1]);
+    if (y > 0) { const u = i - w; if (lab[u]) nbs.push(lab[u]); if (x > 0 && lab[u - 1]) nbs.push(lab[u - 1]); if (x < w - 1 && lab[u + 1]) nbs.push(lab[u + 1]); }
+    if (!nbs.length) { const l = par.length; par.push(l); lab[i] = l; }
+    else { let mn = nbs[0]; for (const v of nbs) if (v < mn) mn = v; lab[i] = mn; for (const v of nbs) if (v !== mn) uni(mn, v); }
+  }
+  const map = new Int32Array(par.length); let n = 0;
+  for (let l = 1; l < par.length; l++) { const r = find(l); if (!map[r]) map[r] = ++n; map[l] = map[r]; }
+  for (let i = 0; i < lab.length; i++) if (lab[i]) lab[i] = map[lab[i]];
+  return { lab, n };
+}
+/* long thin lines running along x (horiz) or y: the ruled / squared / margin lines of the paper */
+function skLines(P, ML, horiz) {
+  const { w, h, d } = P, A = horiz ? w : h, Bn = horiz ? h : w, at = (a, b) => horiz ? b * w + a : a * w + b;
+  const Lmin = Math.max(30, Math.round(A * 0.05)), gap = Math.max(3, Math.round(A / 450)), C = new Uint8Array(P.N);
+  for (let b = 0; b < Bn; b++) {
+    let run0 = -1, last = -1;
+    const close = () => { if (run0 >= 0 && last - run0 + 1 >= Lmin) for (let a = run0; a <= last; a++) { const i = at(a, b); if (ML[i]) C[i] = 1; } };
+    for (let a = 0; a < A; a++) {
+      let on = 0; for (let k = -2; k <= 2 && !on; k++) { const bb = b + k; if (bb >= 0 && bb < Bn && ML[at(a, bb)]) on = 1; }
+      if (on) { if (run0 < 0 || a - last > gap) { close(); run0 = a; } last = a; }
+    }
+    close();
+  }
+  return C;
+}
+/* the size the sketch is worked at: about 3 megapixels, at most 2800 px on the long side */
+function skSide(im) { const iw = im.naturalWidth, ih = im.naturalHeight; return Math.round(Math.min(2800, Math.max(iw, ih) * Math.min(1, Math.sqrt(3.2e6 / (iw * ih))))); }
+/* a copy at that size, kept for the session so clean on/off and rotate need no new photo (the camera picture itself is let go) */
+function skKeep(im) { const c = toCanvas(im, skSide(im)); c.naturalWidth = c.width; c.naturalHeight = c.height; return c; }
+function cleanSketch(im) {
+  // 1. straighten: the tilt is found on a small copy
+  const side = skSide(im);
+  let c = toCanvas(im, side);
+  const sm = toCanvas(im, 700), ang = skAngle(skPrep(sm));
+  if (ang) { const r = document.createElement('canvas'); r.width = c.width; r.height = c.height; const g = r.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, r.width, r.height); g.translate(r.width / 2, r.height / 2);   // the corners turned in are dark, so they read as table, not paper
+     g.rotate(-ang * Math.PI / 180); g.drawImage(c, -c.width / 2, -c.height / 2); c = r; }
+  const P = skPrep(c), { w, h, N, d, use, nR, nG, nB } = P;
+  // 2. anything darker than the paper
+  const ML = new Uint8Array(N); for (let i = 0; i < N; i++) ML[i] = use[i] && d[i] > 26 ? 1 : 0;
+  // 3. paper lines
+  const HC = skLines(P, ML, true), VC = skLines(P, ML, false);
+  const ink = []; for (let i = 0; i < N; i += 3) if (ML[i] && !HC[i] && !VC[i]) ink.push(d[i]);   // pen: what is not on a long line
+  ink.sort((p, q) => p - q);
+  const inkDark = ink.length > 50 ? Math.max(90, ink[Math.floor(ink.length * 0.9)]) : 160;
+  const T = Math.max(36, Math.min(78, Math.round(inkDark * 0.4))), Tl = Math.max(T * 1.2, inkDark * 0.72);   // paper lines are lighter than the pen
+  let sx0 = w, sx1 = 0, sy0 = h, sy1 = 0;                  // extent of the usable paper
+  for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) if (use[y * w + x]) { if (x < sx0) sx0 = x; if (x > sx1) sx1 = x; if (y < sy0) sy0 = y; if (y > sy1) sy1 = y; }
+  const pw = Math.max(1, sx1 - sx0), ph = Math.max(1, sy1 - sy0);
+  const erase = new Uint8Array(N);
+  const doLines = (C, horiz) => {
+    const { lab, n } = skLabel(C, w, h); if (!n) return;
+    const S = []; for (let k = 0; k <= n; k++) S.push({ x0: w, x1: -1, y0: h, y1: -1, n: 0, red: 0 });
+    for (let i = 0; i < N; i++) { const l = lab[i]; if (!l) continue; const s = S[l], x = i % w, y = (i / w) | 0; s.n++;
+      if (x < s.x0) s.x0 = x; if (x > s.x1) s.x1 = x; if (y < s.y0) s.y0 = y; if (y > s.y1) s.y1 = y; s.red += nR[i] - (nG[i] + nB[i]) / 2; }
+    // core darkness: the darkest pixel across the line, averaged along it
+    const core = new Float64Array(n + 1), cn = new Float64Array(n + 1), mx = new Map();
+    for (let i = 0; i < N; i++) { const l = lab[i]; if (!l) continue; const pos = horiz ? i % w : (i / w) | 0, k = l * 100003 + pos; const v = mx.get(k) || 0; if (d[i] > v) mx.set(k, d[i]); }
+    const per = []; mx.forEach((v, k) => { const l = Math.floor(k / 100003); (per[l] || (per[l] = [])).push(v); });
+    per.forEach((a, l) => { if (!a) return; a.sort((p, q) => p - q); core[l] = a[Math.floor(a.length * 0.3)]; cn[l] = 1; });   // a pen line merged with a paper line still reads as the paper line
+    const len = s => horiz ? s.x1 - s.x0 + 1 : s.y1 - s.y0 + 1, thick = s => horiz ? s.y1 - s.y0 + 1 : s.x1 - s.x0 + 1, span = horiz ? pw : ph;
+    const longs = []; for (let l = 1; l <= n; l++) { const s = S[l]; s.core = cn[l] ? core[l] / cn[l] : 0; if (len(s) >= 0.5 * span && thick(s) <= 0.03 * (horiz ? h : w)) longs.push(s); }
+    const ruled = longs.length >= 4, ref = ruled ? longs.map(s => s.core).sort((p, q) => p - q)[longs.length >> 1] : 0;
+    const kill = new Uint8Array(n + 1);
+    for (let l = 1; l <= n; l++) {
+      const s = S[l]; if (len(s) < 0.3 * span || thick(s) > 0.03 * (horiz ? h : w)) continue;
+      const light = s.core <= 0.85 * inkDark;
+      if (ruled && light && s.core <= ref * 1.3) kill[l] = 1;
+      else if (s.core <= 0.5 * inkDark && len(s) >= 0.5 * span) kill[l] = 1;
+      else if (!horiz && len(s) >= 0.55 * span && light && (s.x0 - sx0 < 0.25 * pw || sx1 - s.x1 < 0.25 * pw) && (s.red / s.n > 25 || s.core <= 0.7 * inkDark)) kill[l] = 1;   // margin line
+    }
+    // take the line out; the pen is darker than any paper line, so where a stroke crosses or touches a line it stays
+    for (let i = 0; i < N; i++) { const l = lab[i]; if (l && kill[l] && d[i] < Tl) erase[i] = 1; }
+  };
+  doLines(HC, true); doLines(VC, false);
+  // 4. the pen work, without specks, smudges and the edges of the photo
+  // faint parts of a stroke stay when the stroke has dark parts too (a light hand, a thin pen)
+  const Tw = Math.max(24, Math.round(T * 0.6));
+  const MI = new Uint8Array(N); for (let i = 0; i < N; i++) MI[i] = use[i] && !erase[i] && d[i] >= Tw ? 1 : 0;
+  const { lab, n } = skLabel(MI, w, h);
+  const S = []; for (let k = 0; k <= n; k++) S.push({ x0: w, x1: -1, y0: h, y1: -1, n: 0, sd: 0, st: 0 });
+  for (let i = 0; i < N; i++) { const l = lab[i]; if (!l) continue; const s = S[l], x = i % w, y = (i / w) | 0; s.n++; s.sd += d[i]; if (d[i] >= T) s.st++;
+    if (x < s.x0) s.x0 = x; if (x > s.x1) s.x1 = x; if (y < s.y0) s.y0 = y; if (y > s.y1) s.y1 = y; }
+  const Amin = Math.max(5, Math.round(N * 1.6e-6)), keep = new Uint8Array(n + 1);
+  let tot = 0;
+  for (let l = 1; l <= n; l++) {
+    const s = S[l], bw = s.x1 - s.x0 + 1, bh = s.y1 - s.y0 + 1, mean = s.sd / s.n;
+    if (s.n < Amin || s.st < 3) continue;
+    if (s.st < 0.12 * s.n && s.n < 40 * Amin) continue;                 // a faint smudge
+    if ((s.x0 <= 1 || s.y0 <= 1 || s.x1 >= w - 2 || s.y1 >= h - 2) && s.n > 150 && s.n / (bw * bh) > 0.3) continue;   // a dark patch at the edge of the photo
+    if ((s.x0 <= 1 || s.y0 <= 1 || s.x1 >= w - 2 || s.y1 >= h - 2) && (bw > 0.25 * w || bh > 0.25 * h) && s.n / (bw * bh) < 0.08 && mean < 0.6 * inkDark) continue;   // edge of the photo
+    if (Math.min(bw, bh) >= Math.max(24, 0.02 * Math.max(w, h)) && s.n / (bw * bh) > 0.45) continue;   // a solid patch is shadow or table, not pen
+    keep[l] = 1; tot += s.n;
+  }
+  if (!tot) return null;
+  // 5. crop to the drawing; a small mark far away from it is dropped
+  let cx0 = w, cx1 = 0, cy0 = h, cy1 = 0;
+  for (let l = 1; l <= n; l++) if (keep[l] && S[l].n >= tot * 0.004) { const s = S[l]; cx0 = Math.min(cx0, s.x0); cx1 = Math.max(cx1, s.x1); cy0 = Math.min(cy0, s.y0); cy1 = Math.max(cy1, s.y1); }
+  if (cx1 < cx0) { cx0 = 0; cx1 = w - 1; cy0 = 0; cy1 = h - 1; }
+  const grow = 0.3 * Math.max(cx1 - cx0, cy1 - cy0);
+  let X0 = w, X1 = 0, Y0 = h, Y1 = 0;
+  for (let l = 1; l <= n; l++) {
+    if (!keep[l]) continue; const s = S[l];
+    const far = s.x1 < cx0 - grow || s.x0 > cx1 + grow || s.y1 < cy0 - grow || s.y0 > cy1 + grow;
+    if (far && s.n < tot * 0.02) { keep[l] = 0; continue; }
+    X0 = Math.min(X0, s.x0); X1 = Math.max(X1, s.x1); Y0 = Math.min(Y0, s.y0); Y1 = Math.max(Y1, s.y1);
+  }
+  const pad = Math.round(0.03 * Math.max(X1 - X0, Y1 - Y0)) + 8;
+  X0 = Math.max(0, X0 - pad); Y0 = Math.max(0, Y0 - pad); X1 = Math.min(w - 1, X1 + pad); Y1 = Math.min(h - 1, Y1 + pad);
+  const ow = X1 - X0 + 1, oh = Y1 - Y0 + 1;
+  // 6. draw: soft edges, one clean colour per pen (red, blue or black)
+  const K = new Uint8Array(ow * oh);
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const i = (y + Y0) * w + x + X0; if (keep[lab[i]]) K[y * ow + x] = 1; }
+  const KD = new Uint8Array(ow * oh);
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { let on = 0; for (let dy = -1; dy <= 1 && !on; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < ow && Y < oh && K[Y * ow + X]) { on = 1; break; } } KD[y * ow + x] = on; }
+  const W1 = ow + 1, iR = new Float64Array(W1 * (oh + 1)), iB = new Float64Array(W1 * (oh + 1)), iD = new Float64Array(W1 * (oh + 1));
+  for (let y = 0; y < oh; y++) { let r = 0, b = 0, dd = 0;
+    for (let x = 0; x < ow; x++) { const i = (y + Y0) * w + x + X0, k = y * ow + x;
+      if (K[k]) { const ar = 255 - nR[i], ag = 255 - nG[i], ab = 255 - nB[i]; r += (ag + ab) / 2 - ar; b += (ar + ag) / 2 - ab; dd += d[i]; }
+      const o = (y + 1) * W1 + x + 1; iR[o] = iR[o - W1] + r; iB[o] = iB[o - W1] + b; iD[o] = iD[o - W1] + dd; } }
+  const box = (I, x, y, r) => { const xa = Math.max(0, x - r), ya = Math.max(0, y - r), xb = Math.min(ow, x + r + 1), yb = Math.min(oh, y + r + 1); return I[yb * W1 + xb] - I[ya * W1 + xb] - I[yb * W1 + xa] + I[ya * W1 + xa]; };
+  const out = document.createElement('canvas'); out.width = ow; out.height = oh;
+  const og = out.getContext('2d'), od = og.createImageData(ow, oh), o = od.data;
+  const lo = T * 0.5, hi = Math.max(T * 1.7, Math.min(inkDark * 0.85, 200)), PEN = { k: [24, 24, 30], b: [22, 48, 150], r: [200, 30, 30] };
+  const gB = iB[oh * W1 + ow] / (iD[oh * W1 + ow] || 1), bT = gB > 0.15 ? 0.07 : 0.15;   // a sketch drawn mostly in blue: thin, pale strokes are blue too
+  const AL = new Float32Array(ow * oh);
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const k = y * ow + x; if (KD[k]) { const i = (y + Y0) * w + x + X0; AL[k] = Math.max(0, Math.min(1, (d[i] - lo) / (hi - lo))); } }
+  // a big sketch prints small: a pen line gets a touch bolder so it still reads like ink on paper
+  const bold = Math.max(ow, oh) > 900;
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+    const k = y * ow + x, j = k * 4; let a = AL[k];
+    if (bold) { const nb = Math.max(x > 0 ? AL[k - 1] : 0, x < ow - 1 ? AL[k + 1] : 0, y > 0 ? AL[k - ow] : 0, y < oh - 1 ? AL[k + ow] : 0); if (nb * 0.8 > a) a = nb * 0.8; }
+    let col = PEN.k;
+    if (a > 0) { const sd = box(iD, x, y, 3) || 1, rr = box(iR, x, y, 3) / sd, bb = box(iB, x, y, 3) / sd; col = rr > 0.22 ? PEN.r : bb > bT ? PEN.b : PEN.k; }
+    a = Math.round(a * 12) / 12;                       // a few ink shades are enough, and the picture packs much smaller
+    o[j] = 255 - a * (255 - col[0]); o[j + 1] = 255 - a * (255 - col[1]); o[j + 2] = 255 - a * (255 - col[2]); o[j + 3] = 255;
+  }
+  og.putImageData(od, 0, 0);
+  // about 200 dpi where it is printed is plenty; a smaller picture saves space on the phone and in the cloud
+  const MAXO = 1500; if (Math.max(ow, oh) <= MAXO) return out;
+  const f = MAXO / Math.max(ow, oh), sm2 = document.createElement('canvas'); sm2.width = Math.round(ow * f); sm2.height = Math.round(oh * f);
+  const g2 = sm2.getContext('2d'); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(out, 0, 0, sm2.width, sm2.height);
+  return sm2;
+}
+/* the photo as it is, or cleaned; PNG keeps the clean lines sharp */
+function sketchUrl(im, clean) {
+  if (clean) { try { const c = cleanSketch(im); if (c) return c.toDataURL('image/png'); } catch (er) { console.warn('sketch', er); } }
+  return toCanvas(im, 1600).toDataURL('image/jpeg', 0.85);
+}
+/* rotate a stored picture a quarter turn (clockwise, or anticlockwise with left) */
+function rotUrl(u, left) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalHeight; c.height = im.naturalWidth; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); if (left) { g.translate(0, c.height); g.rotate(-Math.PI / 2); } else { g.translate(c.width, 0); g.rotate(Math.PI / 2); } g.drawImage(im, 0, 0); res(u.startsWith('data:image/png') ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85)); }; im.onerror = () => rej(new Error('Could not read the picture')); im.src = u; }); }
+async function sldPhoto(e, im) {
+  const x = e.sld || (e.sld = {});
+  toast(x.scan !== false ? 'Cleaning the sketch…' : 'Adding the photo…'); await new Promise(r => setTimeout(r, 60));
+  let u = sketchUrl(im, x.scan !== false);
+  for (let k = 0; k < (num(x.rot) % 4); k++) u = await rotUrl(u);
+  App.slds[e.id] = u; x.img = true; x.mode = 'photo'; await Store.set('sld:' + e.id, u); touch();
+}
 async function onFile(t) {
   const file = t.files && t.files[0]; if (!file) return; const kind = t.dataset.file; t.value = '';
   try {
@@ -5050,12 +5350,12 @@ async function onFile(t) {
     if (kind === 'backup') { await restoreBackup(file); return; }
     const im = await readImage(file);
     if (kind === 'map') {
-      const e = App.est; const u = cleanMap(im, e.mapScan !== false);
+      const e = App.est; if (e.mapScan !== false) { toast('Cleaning the sketch…'); await new Promise(r => setTimeout(r, 60)); } const u = sketchUrl(im, e.mapScan !== false);
       App.maps[e.id] = u; e.hasMap = true; await Store.set('map:' + e.id, u); touch(); const pc = $('#pdfCard'); if (pc) pc.innerHTML = pdfCard(e); toast('Site map added');
     } else if (kind === 'sldimg') {
-      const e = App.est; const u = cleanMap(im, (e.sld || {}).scan !== false);
-      App.slds[e.id] = u; (e.sld || (e.sld = {})).img = true; e.sld.mode = 'photo'; await Store.set('sld:' + e.id, u); touch();
-      sldSheetUI(e); toast('Hand-drawn SLD added');
+      const e = App.est; (App.sldRaw || (App.sldRaw = {}))[e.id] = skKeep(im); (e.sld || (e.sld = {})).rot = 0;
+      await sldPhoto(e, im); sldSheetUI(e);
+      toast(e.sld.scan === false ? 'Hand-drawn SLD added' : /^data:image\/png/.test(App.slds[e.id] || '') ? 'Sketch added — only your drawing is kept' : 'No pen drawing found in the photo — it is kept as it is');
     } else if (kind === 'sign-jen' || kind === 'sign-aen') {
       const role = kind.slice(5); const u = cleanSignature(im); App.signs[role] = u; await Store.set('sign:' + role, u); render(); toast('Signature saved');
     }
@@ -5138,6 +5438,7 @@ function estMenu(id) {
 async function dupEst(id) {
   const e = App.estimates.find(x => x.id === id); if (!e) return;
   const c = clone(e); c.id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); c.created = c.updated = Date.now();
+  c.dupOf = id; if (c.sld) { delete c.sld.notesAuto; delete c.sld.lnAll; }
   App.estimates.unshift(c); const map = App.maps[id] !== undefined ? App.maps[id] : await Store.get('map:' + id);
   if (map) { App.maps[c.id] = map; await Store.set('map:' + c.id, map); }
   const sd = App.slds[id] !== undefined ? App.slds[id] : await Store.get('sld:' + id);
@@ -5216,6 +5517,7 @@ function viewMore() {
   <h1 class="h2">Settings and tools</h1><div class="hint" style="margin:-4px 0 10px">JenBuddy version ${APP_VERSION}</div>
   ${supportCard()}
   ${typeof cloudCard === 'function' ? cloudCard() : ''}
+  ${typeof lnSettingsCard === 'function' ? lnSettingsCard() : ''}
   <div class="card"><div class="h3">Directory</div><div class="reg" style="margin:0"><button class="reg-row" data-go="fi"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder in-charge list</span><span class="reg-d">Tap to call or WhatsApp</span></button><button class="reg-row" data-act="setupui"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder setup (one Excel)</span><span class="reg-d">GSS, 11 KV feeders, FI and DTC schedule in one file</span></button>${REG_ON ? `<button class="reg-row" data-go="regs"><span class="reg-ic">${I.saved2}</span><span class="reg-t">Office registers</span><span class="reg-d">Applications, SCO, SJO, indent, T/F burnt, DC, tripping, PTW, complaints, dak</span></button>` : ''}</div></div>
   <div class="card"><div class="h3">Signatures</div><p class="hint">Sign on plain white paper with a dark pen and take a photo. The background is removed automatically.</p>${sig('jen', 'J.En. (mine)')}${sig('aen', 'A.En.')}</div>
   <div class="card"><div class="h3">Printed on every estimate</div><div class="grid2">${sf('Office line', 'office')}${sf('X.En. signature label', 'xen')}${sf('A.En. signature label', 'aen')}${sf('J.En. signature label', 'jen')}${sf('Rate list line', 'sirLabel')}</div></div>
@@ -5242,7 +5544,7 @@ async function doBackup() {
   const maps = {}; for (const e of App.estimates) { const m = App.maps[e.id] !== undefined ? App.maps[e.id] : await Store.get('map:' + e.id); if (m) maps[e.id] = m; }
   const data = { app: 'jen-paota-estimates', ver: 1, exported: new Date().toISOString(), settings: App.settings, overrides: App.overrides, custom: App.custom, estimates: App.estimates, maps, fi: FI.dir, fiAlias: FI.alias,
     office: PROFILE.key, offices: (typeof OFF === 'object' ? OFF.list.filter(o => !o.built) : []),
-    vr: (typeof VR === 'object' ? VR.list : null), tasks: (typeof U === 'object' ? U.tasks : []) };
+    vr: (typeof VR === 'object' ? VR.list : null), tasks: (typeof U === 'object' ? U.tasks : []), learn: App.learn || null };
   const inc = $('#bkSigns'); if (inc && inc.checked) data.signs = App.signs;
   try { data.regs = await rgBackupData(); } catch (e) { }
   deliver(new TextEncoder().encode(JSON.stringify(data)), `JEn_Paota_backup_${fmtDate(new Date()).replace(/\./g, '-')}.json`, 'application/json', 'Backup');
@@ -5271,6 +5573,12 @@ async function restoreBackup(file) {
     await Store.set('offices', OFF.list.filter(x => !x.built));
   }
   if (d.fiAlias) { FI.alias = Object.assign(FI.alias || {}, d.fiAlias); await Store.set('fiAlias', FI.alias); }
+  if (d.learn && Array.isArray(d.learn.rules) && typeof lnData === 'function') {   // saved note sheet changes: the backup's are added to the ones here
+    const L = lnData(), have = new Set(L.rules.map(r => r.key));
+    d.learn.rules.forEach(r => { if (r && r.key && !have.has(r.key)) L.rules.push(r); });
+    (d.learn.no || []).forEach(k => { if (!L.no.includes(k)) L.no.push(k); });
+    await lnSave();
+  }
   if (d.signs) { for (const r of ['jen', 'aen']) { if (d.signs[r]) { App.signs[r] = d.signs[r]; await Store.set('sign:' + r, d.signs[r]); } } }
   rebuildCat(); render(); toast(`Restored ${n} estimates`);
 }
@@ -7216,13 +7524,17 @@ function sldNotes(e, extra) {
 function supNorm(v) { const t = String(v || ''); return /block/i.test(t) ? 'block hour supply' : /rural/i.test(t) ? 'rural supply' : /24/.test(t) ? '24 hour supply' : ''; }
 function sldSupplyDef(e) {
   const h = supNorm((e.head || {}).supply); if (h) return h;
+  const l = typeof lnField === 'function' ? supNorm(lnField(e, 'supply')) : ''; if (l) return l;   // his saved choice for this feeder
+  return sldSupplyBase(e);
+}
+function sldSupplyBase(e) {
   const i = e.inp || {};
   if (e.type === 'cm') return ['drip', 'self', 'phed'].includes((e.opt || {}).preset) ? 'block hour supply' : '24 hour supply';
   if (e.type === 'sis' && sisModel(i).forAG && sisN(sisModel(i))) return 'block hour supply';
   return '24 hour supply';
 }
 function sldSheetUI(e) {
-  const s = sldInfo(e), x = e.sld || (e.sld = { supply: sldSupplyDef(e), applied: '', reason: '', subdiv: PROFILE.subdiv, loadKW: '', draw: s.canDraw });
+  const s = sldInfo(e), x = e.sld || (e.sld = { supply: sldSupplyDef(e), applied: '', reason: lnField(e, 'reason') || '', subdiv: lnField(e, 'subdiv') || PROFILE.subdiv, loadKW: '', draw: s.canDraw });
   if (!x.mode) x.mode = App.slds[e.id] ? 'photo' : (x.draw === false ? 'blank' : (s.canDraw ? 'auto' : 'blank'));
   if (!x.supplyMan || !supNorm(x.supply)) x.supply = sldSupplyDef(e);      // follows the estimate until changed here
   const photo = App.slds[e.id];
@@ -7244,11 +7556,11 @@ function sldSheetUI(e) {
         <button class="${x.mode === 'auto' ? 'on' : ''}${s.canDraw ? '' : ' off'}" data-act="sldmode" data-m="auto">Draw it for me</button>
         <button class="${x.mode === 'photo' ? 'on' : ''}" data-act="sldmode" data-m="photo">Photo of my sketch</button>
         <button class="${x.mode === 'blank' ? 'on' : ''}" data-act="sldmode" data-m="blank">Leave blank</button></div></div>
-    ${x.mode === 'photo' ? `<div class="sldpv">${photo ? `<img src="${photo}" alt="Hand-drawn SLD">` : '<span>Draw the SLD on a plain sheet with a dark pen and scan it with the camera — or upload a photo or scan already on the phone (JPG/PNG). The paper is cleaned up and it prints in the diagram space.</span>'}</div>
+    ${x.mode === 'photo' ? `<div class="sldpv">${photo ? `<img src="${photo}" alt="Hand-drawn SLD">` : '<span>Draw the SLD with a pen on any paper — plain, ruled or squared — and scan it with the camera, or upload a photo already on the phone (JPG/PNG). Only your drawing and writing are kept: paper colour, ruled lines, shadows and the table go, and the sketch is fitted to the diagram space.</span>'}</div>
       <div class="btnrow"><label class="btn btn-sm ${photo ? 'btn-quiet' : 'btn-ink'}">${photo ? 'Scan again' : 'Scan with camera'}<input type="file" accept="image/*" capture="environment" data-file="sldimg" hidden></label>
         <label class="btn btn-sm btn-quiet">Upload from phone<input type="file" accept="image/*" data-file="sldimg" hidden></label>
-        ${photo ? '<button class="btn btn-sm btn-danger" data-act="sldimgdel">Remove</button>' : ''}
-        <label class="chk" style="margin:0"><input type="checkbox" data-act="sldscan"${x.scan !== false ? ' checked' : ''}><span>Clean the paper (white paper, dark lines)</span></label></div>`
+        ${photo ? '<button class="btn btn-sm btn-quiet" data-act="sldrot" data-dir="l" aria-label="Rotate left">⟲ Rotate</button><button class="btn btn-sm btn-quiet" data-act="sldrot" aria-label="Rotate right">Rotate ⟳</button><button class="btn btn-sm btn-danger" data-act="sldimgdel">Remove</button>' : ''}
+        <label class="chk" style="margin:0"><input type="checkbox" data-act="sldscan"${x.scan !== false ? ' checked' : ''}><span>Keep only the drawing (removes paper, lines and shadows)</span></label></div>`
       : x.mode === 'auto' && !s.canDraw ? '<p class="hint">This estimate has no line or S/S to draw from — use a photo or leave the space blank.</p>' : ''}
     ${e.type === 'sh' && x.mode === 'auto' ? `<div class="f"><span>New route</span><div class="seg3">
         <button class="${x.route !== 'V' ? 'on' : ''}" data-act="sldroute" data-r="U">Round the plot (3 sides)</button>
@@ -7262,10 +7574,12 @@ function sldSheetUI(e) {
 function sldNotesUI() {
   const e = App.est, x = e.sld || {};
   sldGrab();
-  const pts = x.notes && x.notes.length ? x.notes : sldNotes(e, x);
-  openSheet(`<p class="hint">Change the wording if you want. One point per line.</p>
+  const pts = x.notes && x.notes.length ? x.notes : myNotes(e, x);
+  const older = lnRules(e, true).length > lnRules(e).length;
+  openSheet(`<p class="hint">Change the wording if you want. One point per line. If you make the same change in ${LEARN_N} note sheets, JenBuddy offers to do it for you.</p>
     <textarea id="sdNotes" class="ta" rows="12">${esc(pts.join('\n'))}</textarea>
     <div class="btnrow"><button class="btn btn-volt" data-act="sldmake2">Make PDF</button>
+      ${older ? '<button class="btn btn-ink" data-act="lnapply">Use my saved changes</button>' : ''}
       <button class="btn btn-quiet" data-act="sldreset">Back to the automatic words</button>
       <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Note sheet', 'wide');
 }
@@ -7275,7 +7589,9 @@ function sldGrab() {
     if ($('#sdSup').value !== x.supply) { x.supply = $('#sdSup').value; x.supplyMan = 1; } }
   if ($('#sdSides')) x.sides = $('#sdSides').value;
   if ($('#sdTap')) { x.tapNo = $('#sdTap').value.trim(); x.gpsS = $('#sdGpsS').value.trim(); x.gpsT = $('#sdGpsT').value.trim(); }
-  if ($('#sdNotes')) x.notes = $('#sdNotes').value.split('\n').map(t => t.trim()).filter(Boolean);
+  if ($('#sdNotes')) { x.notes = $('#sdNotes').value.split('\n').map(t => t.trim()).filter(Boolean);
+    // keep what the app itself wrote, so the changes made by hand can be learned
+    try { const base = sldNotes(e, x); if (base.join('\n') !== x.notes.join('\n')) x.notesAuto = base; else delete x.notesAuto; } catch (er) { } }
   touch();
 }
 
@@ -7285,19 +7601,18 @@ function sldGrab() {
 /* an overhead run with its L turns: down, sideways, down ... each stretch marked with its own length and its poles.
    dir -1: the turns go to the left. Returns the end point. */
 function pdfRun(page, x, y, segs, o) {
-  const red = o.color || PDFLib.rgb(0.80, 0.10, 0.08), span = o.span || 50;
-  const vSum = segs.filter((_, k) => k % 2 === 0).reduce((a, b) => a + b, 0) || 1, hSum = segs.filter((_, k) => k % 2).reduce((a, b) => a + b, 0) || 1;
+  const red = o.color || PDFLib.rgb(0.80, 0.10, 0.08), span = o.span || 50, sc = o.sc || runScale(segs, o.vBudget, o.hBudget);
   const ln = (a, b, c, d) => page.drawLine({ start: { x: a, y: b }, end: { x: c, y: d }, thickness: 1.4, color: red, dashArray: PDF_DOT });
   const cr = (cx, cy, r) => { page.drawLine({ start: { x: cx - r, y: cy - r }, end: { x: cx + r, y: cy + r }, thickness: 1, color: red }); page.drawLine({ start: { x: cx - r, y: cy + r }, end: { x: cx + r, y: cy - r }, thickness: 1, color: red }); };
   const tx = (t, xx, yy, sz, f) => page.drawText(pdfSafe(t), { x: xx, y: yy, size: sz, font: f, color: red });
   let px = x, py = y;
   segs.forEach((len, k) => {
-    const vert = k % 2 === 0, L = vert ? Math.max(16, o.vBudget * len / vSum) : Math.max(28, o.hBudget * len / hSum);
+    const vert = k % 2 === 0, L = segPx(len, k, sc);
     const nx = vert ? px : px + o.dir * L, ny = vert ? py - L : py;
     ln(px, py, nx, ny);
     const show = Math.min(Math.max(1, Math.ceil(len / span - 1e-9)) - 1, poleFit(L));
     for (let q = 1; q <= show; q++) { const t = q / (show + 1); cr(px + (nx - px) * t, py + (ny - py) * t, Math.max(2.4, Math.min(3.6, L / (show + 1) * 0.34))); }
-    if (k < segs.length - 1) { cr(nx, ny, 4.8); tx('L' + (k + 1), nx + (vert ? (o.dir < 0 ? 6 : -16) : 4), ny + (vert ? -10 : 5), 6.5, o.FB); }
+    if (k < segs.length - 1) { cr(nx, ny, 4.8); tx('L' + (k + 1), nx + (vert ? (o.dir < 0 ? 6 : -16) : (o.dir < 0 ? -15 : 6)), ny + (vert ? -10 : 5), 6.5, o.FB); }
     const lab = pdfSafe(`${len} M`), wd = o.FB.widthOfTextAtSize(lab, 7.5);
     if (vert) tx(lab, px - 6 - wd, (py + ny) / 2 - 3, 7.5, o.FB); else tx(lab, (px + nx) / 2 - wd / 2, py + 5, 7.5, o.FB);
     px = nx; py = ny;
@@ -7443,10 +7758,15 @@ function pdfGssMark(page, F, x, y, gss, toRight) {
 }
 /* how many pole marks fit on a stretch without running into each other */
 function poleFit(px) { return Math.max(0, Math.floor(px / 6) - 1); }
-function runWidth(segs, hBudget) {
-  const hSum = segs.filter((_, k) => k % 2).reduce((a, b) => a + b, 0) || 1;
-  return segs.reduce((s2, len, k) => s2 + (k % 2 ? Math.max(28, hBudget * len / hSum) : 0), 0);
+/* one scale (points per metre) for every stretch of a run with L turns, down or across, so a 200 m stretch is drawn
+   twice as long as a 100 m one; the largest scale that keeps the down part within vBudget and the across part within hMax */
+function runScale(segs, vBudget, hMax) {
+  const vSum = segs.filter((_, k) => k % 2 === 0).reduce((a, b) => a + num(b), 0), hSum = segs.filter((_, k) => k % 2).reduce((a, b) => a + num(b), 0);
+  const sc = Math.min(vSum > 0 ? vBudget / vSum : Infinity, hSum > 0 ? hMax / hSum : Infinity);
+  return isFinite(sc) && sc > 0 ? sc : 1;
 }
+function segPx(len, k, sc) { return Math.max(k % 2 ? 28 : 16, num(len) * sc); }   // a very short stretch still gets room for its marks
+function runWidth(segs, sc) { return segs.reduce((s2, len, k) => s2 + (k % 2 ? segPx(len, k, sc) : 0), 0); }
 function pdfCoil(page, x1, y1, x2, y2, o) {
   o = o || {}; const ink = PDFLib.rgb(0, 0, 0);
   const L = Math.hypot(x2 - x1, y2 - y1); if (L < 2) return;
@@ -7479,7 +7799,11 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
   // the existing 11 KV line along the top, as it runs past the site
   const lineEnd = x0 + w * 0.68;
   line(x0 + 6, feedY, lineEnd, feedY, 1.4);
-  const tS = ohLen ? turnSegs(i, ohLen) : null, tapX0 = tS && tS.length > 1 ? feedX + runWidth(tS, Math.min(80, w * 0.15)) : feedX;
+  // the run with L turns is drawn to scale: its height is the drop from the line to the DP set (or to the cut point), its width what that scale needs
+  const tS = ohLen ? turnSegs(i, ohLen) : null, hMaxT = Math.min(w * 0.38, 200);
+  const runGap = lm === 'OU' ? (feedY - dpTop) * (ohLen + ugLen > 0 ? Math.min(0.5, Math.max(0.32, ohLen / (ohLen + ugLen))) : 0.45) - 6.5 : feedY - dpTop;
+  const runSc = tS && tS.length > 1 ? runScale(tS, tS.length % 2 === 0 ? runGap * 0.6 : runGap, hMaxT) : 1;
+  const tapX0 = tS && tS.length > 1 ? feedX + runWidth(tS, runSc) : feedX;
   [tapX0 + 70, tapX0 + 150, tapX0 + 230].filter(px => px < lineEnd - 10).forEach(px => cross(px, feedY, 4.5));
   const ring = (x, y) => page.drawCircle({ x, y, size: 3.1, borderColor: ink, borderWidth: 0.9 });
   const vCable = (ya, yb) => pdfCoil(page, feedX, ya, feedX, yb, { color: red });
@@ -7492,10 +7816,10 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
   };
   const ringPole = (y) => { page.drawCircle({ x: feedX, y, size: 6.5, borderColor: red, borderWidth: 1.1 }); cross(feedX, y, 3.8, red); };
   let tapWord = '';
-  const segs = ohLen ? turnSegs(i, ohLen) : null, turned = segs && segs.length > 1, hB = Math.min(80, w * 0.15);
-  const tapX = turned ? feedX + runWidth(segs, hB) : feedX;
+  const segs = tS, turned = segs && segs.length > 1;
+  const tapX = tapX0;
   const turnRun = (yTop, yBot) => {                    // the overhead stretch with its L turns, ending above the DP column
-    const lastH = segs.length % 2 === 0, end = pdfRun(page, tapX, yTop, segs, { vBudget: lastH ? (yTop - yBot) * 0.6 : (yTop - yBot), hBudget: hB, dir: -1, FB, span: App.settings.norms.span });
+    const lastH = segs.length % 2 === 0, end = pdfRun(page, tapX, yTop, segs, { sc: runSc, dir: -1, FB, span: App.settings.norms.span });
     if (lastH) line(end.x, end.y, end.x, yBot, 1.4, true, red);
     else if (end.y > yBot) line(end.x, end.y, end.x, yBot, 1.4, true, red);
   };
@@ -7514,14 +7838,14 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
     if (turned) turnRun(feedY, midY + 6.5); else vLine(feedY, midY + 6.5, linePoles);
     ringPole(midY); txt('CUT POINT', feedX + 22, midY - 2.5, 6.5, FB);
     vCable(midY - 6.5, dpTop);
-    if (turned) [`${ohLen} MTR O/H LINE`, `${linePoles} NOS PCC POLE, ${segs.length - 1} L TURN${segs.length > 2 ? 'S' : ''}`].forEach((t, k2) => txt(t, tapX + 12, (feedY + midY) / 2 + 2 - k2 * 9, k2 ? 7 : 8.5, k2 ? F : FB));
+    if (turned) [`${ohLen} MTR O/H LINE`, `${linePoles} NOS PCC POLE, ${segs.length - 1} L TURN${segs.length > 2 ? 'S' : ''}`].forEach((t, k2) => txt(t, tapX + 22, (feedY + midY) / 2 + 2 - k2 * 9, k2 ? 7 : 8.5, k2 ? F : FB));
     else dim(feedY - 6, midY + 6, [`${ohLen} MTR O/H LINE`, `${linePoles} NOS PCC POLE${dpn ? ' + ' + dpn + ' DP' : ''}`]);
     dim(midY - 8, dpTop, [`${ugLen} MTR U/G CABLE`, `11 KV ${cableName}`, loop ? `+ ${loop} MTR LOOP` : '']);
   } else {                                             // overhead line from the tapping
     cross(tapX, feedY, 5); tapWord = i.takeoff === 'N' ? 'NEW TAPPING POINT' : 'TAPPING POLE (CUT POINT)';
     if (turned) {
       turnRun(feedY, dpTop);
-      [`${ohLen} MTR O/H LINE`, '11 KV 3-PH', `${linePoles} NOS PCC POLE${dpn ? ' + ' + dpn + ' DP' : ''}, ${segs.length - 1} L TURN${segs.length > 2 ? 'S' : ''}`].forEach((t, k2) => txt(t, tapX + 12, (feedY + dpTop) / 2 + 8 - k2 * 9, k2 ? 7 : 8.5, k2 ? F : FB));
+      [`${ohLen} MTR O/H LINE`, '11 KV 3-PH', `${linePoles} NOS PCC POLE${dpn ? ' + ' + dpn + ' DP' : ''}, ${segs.length - 1} L TURN${segs.length > 2 ? 'S' : ''}`].forEach((t, k2) => txt(t, tapX + 22, (feedY + dpTop) / 2 + 8 - k2 * 9, k2 ? 7 : 8.5, k2 ? F : FB));
     } else {
       vLine(feedY, dpTop, linePoles);
       dim(feedY - 6, dpTop, [`${ohLen || '___'} MTR O/H LINE`, '11 KV 3-PH', `${linePoles} NOS PCC POLE${dpn ? ' + ' + dpn + ' DP' : ''}`]);
@@ -7862,7 +8186,15 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
     page.drawText(s2, { x: al === 'c' ? x - wd / 2 : al === 'r' ? x - wd : x, y, size: sz || 8, font: ff, color: ink }); };
   const cross = (x, y, r, col) => { line(x - r, y - r, x + r, y + r, 1, false, col); line(x - r, y + r, x + r, y - r, 1, false, col); };
   const k = Math.min(1, h / 250);                            // squeeze the sketch when space is short
-  let cx = x0 + w * 0.42;                                    // the take-off pole sits left of centre (moves along an L turn)
+  const drop = 46 * k;
+  // a line with L turns is drawn to one scale; when its side stretches are long the take-off pole moves right,
+  // so the S/S at the end of the run keeps the same room on its left as before
+  let runSc = 0, runW = 0;
+  if (!s.ug && s.htLen && Array.isArray(s.segs) && s.segs.length > 1) {
+    const lastH = s.segs.length % 2 === 0, extra = Math.max(0, h - 250);
+    runSc = runScale(s.segs, (s.ou ? drop * 1.1 - (lastH ? 10 : 0) : drop * 2 - (lastH ? 12 : 0)) + extra, Math.min(w * 0.3, 150)); runW = runWidth(s.segs, runSc);
+  }
+  let cx = x0 + w * 0.42 + Math.min(w * 0.18, Math.max(0, runW - w * 0.15));   // the take-off pole sits left of centre (moves along an L turn)
   const fy = y0 + h - 26 * k;                                // existing feeder line
   line(x0 + 14, fy, x0 + w - 14, fy, 1.3);
   for (let x = x0 + 40; x < x0 + w - 30; x += 62) if (Math.abs(x - cx) > 20 && x > x0 + 135) cross(x, fy, 4);
@@ -7876,7 +8208,6 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
   const loopWord = s.loop == null ? ' (INCL. 30 MTR LOOP)' : s.loop ? ` + ${s.loop} MTR LOOP` : '';
   const coil = (yy, len) => { pdfCoil(page, cx, yy, cx, yy - len, { color: red }); return yy - len; };
   let y = fy;
-  const drop = 46 * k;
   if (s.ug) {
     const top = fy - (s.ugTap ? 6.5 : 0);
     y = coil(top, 90 * k);
@@ -7890,7 +8221,7 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
   } else if (s.ou && s.htLen) {                        // overhead line first, then the U/G cable
     let bot = y - drop * 1.1, partOU = false; const ohPoles = Math.max(0, s.poles - 1), x00 = cx;
     if (s.segs && s.segs.length > 1) {                    // the overhead part turns where the L turns are
-      const lastH = s.segs.length % 2 === 0, end = pdfRun(page, cx, y, s.segs, { vBudget: drop * 1.1 - (lastH ? 10 : 0), hBudget: Math.min(80, w * 0.15), dir: -1, FB, span: App.settings.norms.span });
+      const lastH = s.segs.length % 2 === 0, end = pdfRun(page, cx, y, s.segs, { sc: runSc, dir: -1, FB, span: App.settings.norms.span });
       cx = end.x; bot = end.y; if (lastH) { line(cx, bot, cx, bot - 10, 1.4, true, red); bot -= 10; }
     } else {
       line(cx, y, cx, bot - 0.5, 1.4, true, red);
@@ -7905,7 +8236,7 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
     y = cBot;
   } else if (s.htLen && s.segs && s.segs.length > 1) {    // overhead line with its L turns, at the given distances
     const lastH = s.segs.length % 2 === 0, x00 = cx;
-    const end = pdfRun(page, cx, y, s.segs, { vBudget: drop * 2 - (lastH ? 12 : 0), hBudget: Math.min(80, w * 0.15), dir: -1, FB, span: App.settings.norms.span });
+    const end = pdfRun(page, cx, y, s.segs, { sc: runSc, dir: -1, FB, span: App.settings.norms.span });
     const lab2 = `11 KV ${s.ph === '1' ? '1-PH' : '3-PH'}, ${s.poles} NOS PCC POLE${s.dp ? ' + ' + s.dp + ' DP SET' : ''}, ${s.segs.length - 1} L TURN${s.segs.length > 2 ? 'S' : ''}`;
     [`${s.htLen} MTR O/H LINE`, lab2].forEach((t, i) => txt(t, x00 + 16, y - 28 - i * 11, i ? 8 : 9, i ? F : FB));
     cx = end.x; y = end.y;
@@ -7998,7 +8329,7 @@ async function sldMake() {
       ['11 KV Feeder', h.feeder], ['Name of GSS', h.gss ? '33/11 KV GSS ' + h.gss : ''], ['Sub-Division', x.subdiv]];
     if (e.type === 'sis') { const tt = sisTFText(e); rowsD.splice(2, 0, ['Existing T/F', tt[0]], ['Proposed T/F', tt[1]]); }
     if (gS || gT) rowsD.push(['GPS location', [gS ? 'Site: ' + gpsNE(gS) : '', gT ? 'Tapping pole: ' + gpsNE(gT) : '', gc ? `(${gc.d} Mtr apart)` : ''].filter(Boolean).join('; ')]);
-    const ptsD = (x.notes && x.notes.length ? x.notes : sldNotes(e, x));
+    const ptsD = (x.notes && x.notes.length ? x.notes : myNotes(e, x));
     const SIGN_H = 52, lw0 = 150, vw0 = W - 2 * M - lw0 - (QW ? QW + 10 : 0);
     let ds = 9.5, ns = 10, dh = 250;                       // details size, note size, diagram height
     const fits = (ds2, ns2, dh2) => {
@@ -8008,8 +8339,24 @@ async function sldMake() {
       ptsD.forEach(q => { t += wrapText(pdfSafe(q), F, ns2, W - 2 * M - 22).length * (ns2 * 1.3) + 7; });
       return t + SIGN_H + M <= H - M;
     };
+    // a sketch photo gets the height its shape needs at full width (taller sketches print bigger, wide ones leave room for the notes)
+    let pIm = null; const pSrc = x.mode === 'photo' ? App.slds[e.id] : null;
+    if (pSrc) { try { pIm = pSrc.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(pSrc)) : await pdf.embedJpg(dataUrlBytes(pSrc)); } catch (er) { pIm = null; } }
+    const DH = [250, 230, 210, 190, 170, 150, 130, 115];
+    let dhs = DH;
+    if (pIm) { const need = Math.round(Math.max(115, Math.min(470, (W - 2 * M) * pIm.height / pIm.width)));
+      dhs = [need]; for (let c = need - 20; c > 115; c -= 20) dhs.push(c); dhs.push(115); }
+    else if (x.mode === 'auto' && s.canDraw && Array.isArray(s.segs) && s.segs.length > 1 && ['nc', 'mip', 'cm', 'ht'].includes(e.type)) {
+      // a line with L turns is drawn to scale: when its down stretches are long next to its side stretches it wants more
+      // height than the usual diagram; it gets that only where the page has room (fonts are never made smaller for it)
+      const sg = s.segs, lastH = sg.length % 2 === 0, vS = sg.filter((_, k) => k % 2 === 0).reduce((a, b) => a + num(b), 0), hS = sg.filter((_, k) => k % 2).reduce((a, b) => a + num(b), 0);
+      const ht = e.type === 'ht', hMax = ht ? Math.min((W - 2 * M) * 0.38, 200) : Math.min((W - 2 * M) * 0.3, 150);
+      const vBase = ht ? (((e.inp || {}).lineMode === 'OU') ? 0.45 * 126 - 6.5 : 126) * (lastH ? 0.6 : 1) : (s.ou ? 50.6 - (lastH ? 10 : 0) : 92 - (lastH ? 12 : 0));
+      const want = hS > 0 ? vS * hMax / hS : Infinity, more = (want - vBase) / (ht ? 0.68 : 1);
+      if (more > 10) { const top = Math.min(330, 250 + Math.ceil(more / 20) * 20); dhs = []; for (let c = top; c > 250; c -= 20) dhs.push(c); dhs = dhs.concat(DH); }
+    }
     outer: for (const a of [9.5, 9, 8.5, 8]) for (const b of [10, 9.5, 9, 8.5, 8, 7.5]) {
-      for (const c of [250, 230, 210, 190, 170, 150, 130, 115]) if (fits(a, b, c)) { ds = a; ns = b; dh = c; break outer; }
+      for (const c of dhs) if (fits(a, b, c)) { ds = a; ns = b; dh = c; break outer; }
     }
     const page = pdf.addPage([W, H]);
     let y = H - M;
@@ -8040,7 +8387,7 @@ async function sldMake() {
     if (x.mode !== 'blank' && e.type === 'ht' && !photo) sldDraw._ht = 1;
     if (x.mode === 'photo' && photo) {
       try {
-        const im = photo.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(photo)) : await pdf.embedJpg(dataUrlBytes(photo));
+        const im = pIm || (photo.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(photo)) : await pdf.embedJpg(dataUrlBytes(photo)));
         const sc = Math.min(dw / im.width, dh / im.height), iw = im.width * sc, ih = im.height * sc;
         page.drawImage(im, { x: M + (dw - iw) / 2, y: y - dh + (dh - ih) / 2, width: iw, height: ih });
       } catch (er) { }
@@ -8070,14 +8417,20 @@ async function sldMake() {
     const bytes = await pdf.save();
     closeSheet();
     deliver(bytes, 'SLD_' + (h.applicant || h.locality || 'note_sheet').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'SLD and note sheet');
+    try { lnAfterMake(e); } catch (er) { }
   } catch (err) { console.error(err); toast('Could not make the sheet: ' + err.message); }
 }
 const SLD_ACTS = {
   sld: () => sldSheetUI(App.est),
   sldmode: (t, d) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).mode = d.m; touch(); sldSheetUI(e); },
   sldroute: (t, d) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).route = d.r; touch(); sldSheetUI(e); },
-  sldscan: (t) => { const e = App.est; (e.sld || (e.sld = {})).scan = t.checked; touch(); toast(t.checked ? 'The photo will be cleaned up' : 'The photo will print as it is'); },
-  sldimgdel: async () => { const e = App.est; delete App.slds[e.id]; await Store.del('sld:' + e.id); if (e.sld) e.sld.img = false; touch(); sldSheetUI(e); },
+  sldscan: async (t) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).scan = t.checked; touch();
+    const raw = App.sldRaw && App.sldRaw[e.id];
+    if (raw) { await sldPhoto(e, raw); sldSheetUI(e); toast(t.checked ? 'Only the drawing is kept' : 'The photo will print as it is'); }
+    else toast(App.slds[e.id] ? 'Scan or upload the photo again to apply this' : (t.checked ? 'The photo will be cleaned up' : 'The photo will print as it is')); },
+  sldrot: async (t, d) => { const e = App.est, u = App.slds[e.id]; if (!u) return; sldGrab(); const left = (d || {}).dir === 'l';
+    try { const r = await rotUrl(u, left); App.slds[e.id] = r; e.sld.rot = (num(e.sld.rot) + (left ? 3 : 1)) % 4; await Store.set('sld:' + e.id, r); touch(); sldSheetUI(e); } catch (er) { toast(er.message); } },
+  sldimgdel: async () => { const e = App.est; delete App.slds[e.id]; if (App.sldRaw) delete App.sldRaw[e.id]; await Store.del('sld:' + e.id); if (e.sld) e.sld.img = false; touch(); sldSheetUI(e); },
   sldnotes: () => sldNotesUI(),
   sldreset: () => { const e = App.est; if (e.sld) delete e.sld.notes; sldNotesUI(); },
   sldgps: (t, d) => { const e = App.est; sldGrab();
@@ -8091,6 +8444,290 @@ const SLD_ACTS = {
   sldmake: () => sldMake(),
   sldmake2: () => sldMake()
 };
+/* ================= LEARN: note sheet changes a J.En. keeps making =================
+   The app compares what it wrote in a note sheet (kept as sld.notesAuto when the words are changed by hand) with
+   what the J.En. printed. When the same change shows in LEARN_N of his note sheets it asks him once whether to do it
+   automatically. Rules live in Store 'learn' (his account, synced), apply only to estimates made after the rule was
+   saved (older ones only when he taps "Use my saved changes"), and can be removed from Settings. */
+const LEARN_N = 3, LN_SINCE = Date.UTC(2026, 11, 11, 16, 0);   // Sub-Division learned only from estimates made from this build on
+const LN = { cache: {}, cands: null, shown: new Set(), list: [], timer: null };
+function lnData() { const L = App.learn || (App.learn = {}); if (!Array.isArray(L.rules)) L.rules = []; if (!Array.isArray(L.no)) L.no = []; return L; }
+async function lnSave() { await Store.set('learn', lnData()); }
+const lnNorm = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+const lnLow = t => lnNorm(t).toLowerCase();
+function lnTok(t) { const out = [], re = /[A-Za-z0-9]+(?:['’][A-Za-z]+)?|[^\sA-Za-z0-9]/g; let m; t = String(t || ''); while ((m = re.exec(t))) out.push({ w: m[0], l: m[0].toLowerCase(), s: m.index, e: m.index + m[0].length }); return out; }
+function lnFam(e) { const i = e.inp || {}; return e.type === 'cm' ? 'cm:' + (((e.opt || {}).preset) || '') : e.type === 'ht' ? (typeof htChg === 'function' && htChg(i) ? 'htchg' : 'ht') : e.type; }
+function lnFamName(f) {
+  const [t, p] = String(f).split(':');
+  if (t === 'cm') return ({ drip: 'AG / drip', sip: 'SIP', self: '1-Ph self', phed: 'PHED' })[p] || 'AG / SIP / PHED';
+  if (t === 'htchg') return 'HT load change';
+  return TYPE_NAME[t] || t;
+}
+function lnSit(e) { if (!['nc', 'mip', 'cm'].includes(e.type)) return ''; try { const s = sldInfo(e); return s.ul ? 'ul' : s.kva ? 'ss' : 'line'; } catch (er) { return ''; } }
+const LN_SIT = { ul: 'S/S under the line', ss: 'new S/S', line: 'line only' };
+/* words that belong to this one case (names), so a change touching them is never learned */
+function lnVars(e) {
+  const h = e.head || {}, x = e.sld || {}, v = new Set();
+  [h.applicant, h.address, h.locality, h.feeder, h.gss, h.load, h.estNo, x.applied, x.loadKW].forEach(t => lnTok(t).forEach(k => { if (k.l.length > 2 && !LN_COMMON.has(k.l)) v.add(k.l); }));
+  return v;
+}
+const LN_COMMON = new Set(['the', 'and', 'for', 'village', 'gram', 'road', 'feeder', 'gss', 'kva', 'kw', 'hp', 'phase', 'single', 'three', 'shri', 'smt', 'm/s', 'ltd', 'pvt', 'near', 'nos', 'mtr', 'rural', 'urban', 'city', 'new', 'old', 'line', 'connection', 'load', 'domestic', 'agriculture', 'nds', 'mip', 'sip', 'self', 'with', 'from']);
+/* longest common subsequence of two token lists */
+function lnLCS(a, b) {
+  const n = a.length, m = b.length, L = []; for (let i = 0; i <= n; i++) L.push(new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i].l === b[j].l ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  return L;
+}
+function lnOps(a, b) {
+  const L = lnLCS(a, b), n = a.length, m = b.length, ops = [];
+  let i = 0, j = 0, si = 0, sj = 0;
+  const flush = (i2, j2) => { if (i2 > si || j2 > sj) ops.push([si, i2, sj, j2]); };
+  while (i < n && j < m) {
+    if (a[i].l === b[j].l) { flush(i, j); i++; j++; si = i; sj = j; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  i = n; j = m; flush(i, j);
+  return ops;
+}
+function lnSim(a, b) { if (!a.length && !b.length) return 1; const L = lnLCS(a, b); return 2 * L[0][0] / (a.length + b.length); }
+/* line up the app's points with the printed ones (in order, similar lines only) */
+function lnAlign(A, B) {
+  const n = A.length, m = B.length, S = A.map(a => B.map(b => lnSim(a, b)));
+  const D = []; for (let i = 0; i <= n; i++) D.push(new Float64Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = Math.max(D[i + 1][j], D[i][j + 1], S[i][j] >= 0.45 ? S[i][j] + D[i + 1][j + 1] : -1);
+  const pairs = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (S[i][j] >= 0.45 && D[i][j] === S[i][j] + D[i + 1][j + 1]) { pairs.push([i, j]); i++; j++; }
+    else if (D[i][j] === D[i + 1][j]) i++; else j++;
+  }
+  return pairs;
+}
+/* the first words of a point, up to its first case-specific word — how a point is recognised again */
+function lnSig(toks, vars) { const out = []; for (const k of toks) { if (vars.has(k.l) || out.length >= 6) break; out.push(k.l); } return out.length >= 3 ? out : null; }
+function lnStarts(p, sig) { const t = lnTok(p); return sig.length <= t.length && sig.every((w, k) => t[k].l === w); }
+function lnNoteChanges(e, auto, done) {
+  const vars = lnVars(e), fam = lnFam(e), out = [];
+  const A = auto.map(lnTok), B = done.map(lnTok), pairs = lnAlign(A, B);
+  pairs.forEach(([i, j]) => {
+    const a = A[i], b = B[j], sa = auto[i], sb = done[j];
+    if (lnLow(sa) === lnLow(sb)) return;
+    if (!a.some(k => vars.has(k.l)) && !b.some(k => vars.has(k.l))) {   // a line with nothing of this case in it: learn the whole line
+      out.push({ key: ['fix', lnLow(sa), lnLow(sb)].join('|'), rule: { k: 'fix', old: lnNorm(sa), text: lnNorm(sb) }, ex: { a: sa, b: sb } }); return; }
+    lnOps(a, b).forEach(([i1, i2, j1, j2]) => {
+      if (a.slice(i1, i2).some(k => vars.has(k.l)) || b.slice(j1, j2).some(k => vars.has(k.l))) return;
+      const k = i2 - i1 >= 3 ? 1 : 2, pre = [], post = [];
+      for (let q = i1 - 1, c = j1 - 1; q >= 0 && c >= 0 && pre.length < k && a[q].l === b[c].l && !vars.has(a[q].l); q--, c--) pre.unshift(a[q].l);
+      for (let q = i2, c = j2; q < a.length && c < b.length && post.length < k && a[q].l === b[c].l && !vars.has(a[q].l); q++, c++) post.push(a[q].l);
+      const old = a.slice(i1, i2).map(t => t.l);
+      if (pre.length + old.length + post.length < 3 || (!pre.length && !post.length && old.length < 3)) return;
+      const LA = i1 > 0 ? a[i1 - 1].e : 0, RA = i2 < a.length ? a[i2].s : sa.length, LB = j1 > 0 ? b[j1 - 1].e : 0, RB = j2 < b.length ? b[j2].s : sb.length;
+      const midA = sa.slice(LA, RA), midB = sb.slice(LB, RB);
+      if (lnLow(midA) === lnLow(midB)) return;
+      out.push({ key: ['rep', pre.join(' '), old.join(' '), post.join(' '), lnLow(midB)].join('|'),
+        rule: { k: 'rep', pre, old, post, midA, midB, exA: lnSnip(sa, LA, RA), exB: lnSnip(sb, LB, RB) }, ex: { a: sa, b: sb, LA, RA, LB, RB } });
+    });
+  });
+  // whole lines: added, removed, or one line swapped for another between the same neighbours
+  const usedA = new Set(pairs.map(p => p[0])), usedB = new Set(pairs.map(p => p[1]));
+  const gaps = []; let pi = -1, pj = -1;
+  [...pairs, [A.length, B.length]].forEach(([i, j]) => { gaps.push({ ai: [...Array(i - pi - 1).keys()].map(q => pi + 1 + q), bj: [...Array(j - pj - 1).keys()].map(q => pj + 1 + q), after: pi }); pi = i; pj = j; });
+  gaps.forEach(g => {
+    const n = Math.min(g.ai.length, g.bj.length);
+    for (let q = 0; q < g.ai.length; q++) {
+      const sig = lnSig(A[g.ai[q]], vars); if (!sig) continue;
+      if (q < n) {
+        const t = done[g.bj[q]]; if (lnTok(t).some(k => vars.has(k.l))) continue;
+        out.push({ key: ['swap', fam, sig.join(' '), lnLow(t)].join('|'), rule: { k: 'swap', fam, sig, text: lnNorm(t) }, ex: { a: auto[g.ai[q]], b: t } });
+      } else out.push({ key: ['del', fam, sig.join(' ')].join('|'), rule: { k: 'del', fam, sig }, ex: { a: auto[g.ai[q]] } });
+    }
+    for (let q = n; q < g.bj.length; q++) {
+      const t = done[g.bj[q]]; if (lnTok(t).some(k => vars.has(k.l))) continue;
+      const prev = g.after >= 0 ? lnSig(A[g.after], vars) : null;
+      out.push({ key: ['add', fam, lnLow(t)].join('|'), rule: { k: 'add', fam, text: lnNorm(t), after: prev, pos: g.after + 1 }, ex: { b: t } });
+    }
+  });
+  return out;
+}
+/* every learnable change in one estimate's note sheet (cached until the estimate changes) */
+function lnChanges(e) {
+  const x = e && e.sld; if (!x) return [];
+  const ck = e.id + ':' + num(e.updated);
+  if (LN.cache[e.id] && LN.cache[e.id].ck === ck) return LN.cache[e.id].list;
+  const out = [];
+  try {
+    const fam = lnFam(e), copy = !!e.dupOf;          // a copy carries the original's fields; only a fresh note edit counts
+    if (!copy && x.supplyMan && supNorm(x.supply) && supNorm(x.supply) !== sldSupplyDef(e)) {
+      const f = lnLow((e.head || {}).feeder), v = supNorm(x.supply);
+      out.push(f ? { key: ['fld', 'supply', 'fdr', f, v].join('|'), rule: { k: 'fld', f: 'supply', fdr: f, fdrName: lnNorm(e.head.feeder), v } }
+        : { key: ['fld', 'supply', 'fam', fam, v].join('|'), rule: { k: 'fld', f: 'supply', fam, v } });
+    }
+    const sd = lnNorm(x.subdiv);
+    if (!copy && num(e.created) >= LN_SINCE && sd && sd.toLowerCase() !== lnLow(lnField(e, 'subdiv') || PROFILE.subdiv)) out.push({ key: ['fld', 'subdiv', sd.toLowerCase()].join('|'), rule: { k: 'fld', f: 'subdiv', v: sd } });
+    const why = lnNorm(x.reason);
+    if (!copy && why && why.toLowerCase() !== lnLow(lnField(e, 'reason'))) { const sit = lnSit(e); out.push({ key: ['fld', 'reason', fam, sit, why.toLowerCase()].join('|'), rule: { k: 'fld', f: 'reason', fam, sit, v: why } }); }
+    if (Array.isArray(x.notes) && x.notes.length && Array.isArray(x.notesAuto) && x.notesAuto.length) out.push(...lnNoteChanges(e, x.notesAuto, x.notes));
+  } catch (er) { console.warn('learn', er); }
+  LN.cache[e.id] = { ck, list: out };
+  return out;
+}
+/* changes seen in LEARN_N or more estimates that he has not answered yet */
+function lnCands() {
+  const L = lnData(), have = new Set(L.rules.map(r => r.key)), no = new Set(L.no), by = {};
+  const live = App.est, list = (App.estimates || []).filter(x => !live || x.id !== live.id);   // the one on screen is newer than its saved copy
+  if (live) { delete LN.cache[live.id]; list.push(live); }
+  list.forEach(e => lnChanges(e).forEach(c => {
+    if (have.has(c.key) || no.has(c.key)) return;
+    const b = by[c.key] || (by[c.key] = { c, ids: new Set(), last: -1 });
+    b.ids.add(e.id); if (num(e.updated) >= b.last) { b.last = num(e.updated); b.c = c; }
+  }));
+  return Object.values(by).filter(b => b.ids.size >= LEARN_N).sort((p, q) => q.last - p.last).map(b => Object.assign({}, b.c, { n: b.ids.size }));
+}
+function lnReset() { LN.cache = {}; LN.cands = null; LN.shown.clear(); LN.list = []; }
+function lnScanSoon(ms) { clearTimeout(LN.timer); LN.timer = setTimeout(() => { try { LN.cands = lnCands(); } catch (er) { LN.cands = []; } const el = $('#lnHome'); if (el) el.innerHTML = lnHomeCard(); }, ms == null ? 1200 : ms); }
+
+/* ---------- using the saved rules ---------- */
+function lnRules(e, force) { return lnData().rules.filter(r => force || num(e && e.created) >= num(r.at) || (e && e.sld && e.sld.lnAll)); }
+function lnField(e, f) {
+  const rs = lnRules(e).filter(r => r.k === 'fld' && r.f === f); if (!rs.length) return '';
+  if (f === 'supply') { const fd = lnLow((e.head || {}).feeder), fam = lnFam(e);
+    const r = rs.filter(r => r.fdr ? r.fdr === fd : r.fam === fam).sort((p, q) => (q.fdr ? 1 : 0) - (p.fdr ? 1 : 0) || q.at - p.at)[0]; return r ? r.v : ''; }
+  if (f === 'reason') { const fam = lnFam(e), sit = lnSit(e); const r = rs.filter(r => r.fam === fam && (r.sit || '') === sit).sort((p, q) => q.at - p.at)[0]; return r ? r.v : ''; }
+  return rs.sort((p, q) => q.at - p.at)[0].v;
+}
+function lnRep(p, r) {
+  const t = lnTok(p), need = [...r.pre, ...r.old, ...r.post];
+  for (let s = 0; s + need.length <= t.length; s++) {
+    if (!need.every((w, k) => t[s + k].l === w)) continue;
+    const i1 = s + r.pre.length, i2 = i1 + r.old.length;
+    const L = i1 > 0 ? t[i1 - 1].e : 0, R = i2 < t.length ? t[i2].s : p.length;
+    if (lnLow(p.slice(L, R)) !== lnLow(r.midA)) continue;
+    return p.slice(0, L) + r.midB + p.slice(R);
+  }
+  return p;
+}
+function lnApply(e, pts, force) {
+  const rs = lnRules(e, force); if (!rs.length || !Array.isArray(pts)) return pts;
+  const fam = lnFam(e); let out = pts.slice();
+  rs.forEach(r => {
+    if ((r.k === 'del' || r.k === 'swap') && r.fam === fam) { const i = out.findIndex(p => lnStarts(p, r.sig)); if (i >= 0) { if (r.k === 'del') out.splice(i, 1); else out[i] = r.text; } }
+  });
+  rs.forEach(r => { if (r.k === 'fix') out = out.map(p => lnLow(p) === lnLow(r.old) ? r.text : p); });
+  rs.forEach(r => { if (r.k === 'rep') out = out.map(p => lnRep(p, r)); });
+  rs.forEach(r => {
+    if (r.k !== 'add' || r.fam !== fam || out.some(p => lnLow(p) === lnLow(r.text))) return;
+    const i = r.after ? out.findIndex(p => lnStarts(p, r.after)) : -1;
+    out.splice(i >= 0 ? i + 1 : Math.min(num(r.pos), out.length), 0, r.text);
+  });
+  return out;
+}
+/* the note sheet as the app writes it for this J.En.: its own words with his saved changes */
+function myNotes(e, x) { return lnApply(e, sldNotes(e, x)); }
+
+/* ---------- asking ---------- */
+function lnSpan(t, L, R, n) {
+  let a = Math.max(0, L - n), b = Math.min(t.length, R + n);
+  if (a > 0) { const k = t.indexOf(' ', a); a = k >= 0 && k < L ? k + 1 : a; }
+  if (b < t.length) { const k = t.lastIndexOf(' ', b); b = k > R ? k : b; }
+  return [a, b];
+}
+function lnSnip(t, L, R) { const [a, b] = lnSpan(t, L, R, 22); return (a > 0 ? '…' : '') + t.slice(a, b).trim() + (b < t.length ? '…' : ''); }
+function lnCut(t, L, R, tag) {
+  const [a, b] = lnSpan(t, L, R, 55);
+  return (a > 0 ? '…' : '') + esc(t.slice(a, L)) + `<${tag}>${esc(t.slice(L, R)) || '&nbsp;'}</${tag}>` + esc(t.slice(R, b)) + (b < t.length ? '…' : '');
+}
+function lnMark(a, b) {
+  const A = lnTok(a), B = lnTok(b), ops = lnOps(A, B); let out = '', at = 0;
+  ops.forEach(([i1, i2, j1, j2]) => { if (j2 <= j1) return; const L = B[j1].s, R = B[j2 - 1].e; out += esc(b.slice(at, L)) + '<ins>' + esc(b.slice(L, R)) + '</ins>'; at = R; });
+  return out + esc(b.slice(at));
+}
+function lnDesc(c) {
+  const r = c.rule, ex = c.ex || {}, fam = r.fam ? lnFamName(r.fam) : '';
+  const q = t => `<div class="ln-q">${esc(t)}</div>`;
+  if (r.k === 'rep') return { t: 'Same words changed', b: `<div class="ln-was"><span>App wrote</span>${lnCut(ex.a, ex.LA, ex.RA, 'del')}</div><div class="ln-now"><span>You made it</span>${lnCut(ex.b, ex.LB, ex.RB, 'ins')}</div>` };
+  if (r.k === 'fix') return { t: 'Line changed', b: `<div class="ln-was"><span>App wrote</span>${esc(ex.a)}</div><div class="ln-now"><span>You made it</span>${lnMark(ex.a, ex.b)}</div>` };
+  if (r.k === 'swap') return { t: `Line replaced (${fam})`, b: `<div class="ln-was"><span>App wrote</span><del>${esc(ex.a)}</del></div><div class="ln-now"><span>You wrote</span><ins>${esc(r.text)}</ins></div>` };
+  if (r.k === 'del') return { t: `Line removed (${fam})`, b: `<div class="ln-was"><span>You removed</span><del>${esc(ex.a)}</del></div>` };
+  if (r.k === 'add') return { t: `Line added (${fam})`, b: `<div class="ln-now"><span>You added</span><ins>${esc(r.text)}</ins></div>` };
+  if (r.f === 'supply') return { t: 'Feeder supply', b: `${r.fdr ? esc(r.fdrName || r.fdr) + ' feeder' : esc(lnFamName(r.fam)) + ' note sheets'}: you chose ${q(r.v)}` };
+  if (r.f === 'subdiv') return { t: 'Sub-Division', b: `You wrote the Sub-Division as ${q(r.v)}` };
+  return { t: `Why the work is needed (${fam}${r.sit ? ', ' + LN_SIT[r.sit] : ''})`, b: `You wrote ${q(r.v)}` };
+}
+function lnLabel(r) {
+  const fam = r.fam ? lnFamName(r.fam) : '';
+  if (r.k === 'rep') return r.exA ? `“${r.exA}” → “${r.exB}”` : `“${lnNorm(r.midA) || '…'}” → “${lnNorm(r.midB) || '(removed)'}”`;
+  if (r.k === 'fix') return `“${r.old}” → “${r.text}”`;
+  if (r.k === 'swap') return `${fam}: line “${r.sig.join(' ')}…” → “${r.text}”`;
+  if (r.k === 'del') return `${fam}: remove the line “${r.sig.join(' ')}…”`;
+  if (r.k === 'add') return `${fam}: add the line “${r.text}”`;
+  if (r.f === 'supply') return `${r.fdr ? (r.fdrName || r.fdr) + ' feeder' : lnFamName(r.fam)}: ${r.v}`;
+  if (r.f === 'subdiv') return `Sub-Division: ${r.v}`;
+  return `${fam}${r.sit ? ' (' + LN_SIT[r.sit] + ')' : ''} — point 3: “${r.v}”`;
+}
+function lnReview(list) {
+  LN.list = (list || LN.cands || []).slice(); if (!LN.list.length) { toast('Nothing new to review'); return; }
+  LN.list.forEach(c => LN.shown.add(c.key));
+  openSheet(`<p class="hint" style="margin-top:0">You made ${LN.list.length > 1 ? 'these changes' : 'this change'} in your note sheets again and again. Should JenBuddy do ${LN.list.length > 1 ? 'them' : 'it'} for you from now on? Estimates you have already saved will not change.</p>
+    <div id="lnList">${LN.list.map((c, k) => lnItem(c, k)).join('')}</div>
+    <div class="btnrow"><button class="btn btn-quiet" data-act="closesheet">Ask me later</button></div>`, 'Repeated changes', 'wide');
+}
+function lnItem(c, k) {
+  const d = lnDesc(c);
+  return `<div class="ln-item" id="ln${k}"><div class="ln-h"><b>${esc(d.t)}</b><small>in ${c.n} note sheets</small></div>${d.b}
+    <div class="btnrow"><button class="btn btn-sm btn-volt" data-act="lnyes" data-k="${k}">Yes, do it from now on</button><button class="btn btn-sm btn-quiet" data-act="lnno" data-k="${k}">No</button></div></div>`;
+}
+function lnSlot(r) {
+  if (r.k === 'rep') return ['rep', r.pre.join(' '), r.old.join(' '), r.post.join(' ')].join('|');
+  if (r.k === 'add') return ['add', r.fam, lnLow(r.text)].join('|');
+  if (r.k === 'fix') return ['fix', lnLow(r.old)].join('|');
+  if (r.k === 'del' || r.k === 'swap') return ['line', r.fam, r.sig.join(' ')].join('|');
+  if (r.f === 'supply') return ['supply', r.fdr || '', r.fam || ''].join('|');
+  if (r.f === 'reason') return ['reason', r.fam, r.sit || ''].join('|');
+  return r.f;
+}
+async function lnAnswer(k, yes) {
+  const c = LN.list[+k]; if (!c) return; const L = lnData();
+  if (yes) { const r = Object.assign({}, c.rule, { key: c.key, at: Date.now() }); r.label = lnLabel(r);
+    L.rules = L.rules.filter(x => lnSlot(x) !== lnSlot(r)); L.rules.push(r); }
+  else if (!L.no.includes(c.key)) L.no.push(c.key);
+  await lnSave();
+  LN.cands = (LN.cands || []).filter(x => x.key !== c.key);
+  const el = $('#ln' + k); if (el) el.outerHTML = `<div class="ln-item done"><b>${yes ? 'Saved' : 'Okay'}</b> — ${yes ? 'new note sheets will have this.' : 'JenBuddy will not ask about this again.'}</div>`;
+  const h = $('#lnHome'); if (h) h.innerHTML = lnHomeCard();
+  if (!$('#lnList .ln-item:not(.done)')) setTimeout(() => { if (App.sheetOpen && $('#lnList')) closeSheet(); if (App.view === 'more') render(); toast(yes ? 'Saved. See Settings > My saved changes' : 'Done'); }, 900);
+}
+/* after a note sheet is printed: anything that just reached LEARN_N gets asked once */
+function lnAfterMake(e) {
+  if (!e) return; delete LN.cache[e.id];
+  let c = []; try { c = lnCands(); } catch (er) { return; }
+  LN.cands = c;
+  const fresh = c.filter(x => !LN.shown.has(x.key)); if (!fresh.length) return;
+  const show = () => lnReview(fresh);
+  show.at = Date.now();
+  if (App.sheetOpen) App.afterSheet = show; else setTimeout(show, 400);
+}
+function lnHomeCard() {
+  const n = (LN.cands || []).length; if (!n) return '';
+  return `<button class="lncard" data-act="lnreview"><span class="lnc-ic">${I.sparkle || '✦'}</span><span class="lnc-t"><b>${n} change${n > 1 ? 's' : ''} you keep making in note sheets</b><span>Review once and JenBuddy will do ${n > 1 ? 'them' : 'it'} for you</span></span><span class="lnc-go">Review</span></button>`;
+}
+function lnSettingsCard() {
+  const L = lnData();
+  return `<div class="card"><div class="h3">My saved changes</div>
+    <p class="hint" style="margin-top:2px">When you make the same change in ${LEARN_N} note sheets, JenBuddy asks once and then does it for you in new note sheets.</p>
+    ${L.rules.length ? `<div class="ln-rules">${L.rules.map(r => `<div class="ln-rule"><span>${esc(r.label || lnLabel(r))}</span><button class="btn btn-sm btn-quiet" data-act="lndel" data-k="${esc(r.key)}">Remove</button></div>`).join('')}</div>` : '<p class="empty" style="margin:6px 0">Nothing saved yet.</p>'}
+    ${(LN.cands || []).length ? `<div class="btnrow"><button class="btn btn-sm btn-ink" data-act="lnreview">Review ${LN.cands.length} new</button></div>` : ''}
+    ${L.no.length ? `<div class="btnrow"><button class="btn btn-sm btn-quiet" data-act="lnreask">Ask again about the ${L.no.length} I said No to</button></div>` : ''}</div>`;
+}
+Object.assign(SLD_ACTS, {
+  lnreview: () => lnReview(LN.cands),
+  lnyes: (t, d) => lnAnswer(d.k, true),
+  lnno: (t, d) => lnAnswer(d.k, false),
+  lndel: async (t, d) => { const L = lnData(); L.rules = L.rules.filter(r => r.key !== d.k); if (!L.no.includes(d.k)) L.no.push(d.k); await lnSave(); lnScanSoon(0); render(); toast('Removed. New note sheets will use the app\'s words here.'); },
+  lnreask: async () => { lnData().no = []; await lnSave(); LN.shown.clear(); lnScanSoon(0); setTimeout(render, 60); toast('JenBuddy will ask again'); },
+  lnapply: () => { const e = App.est, ta = $('#sdNotes'); if (!e || !ta) return;
+    const before = ta.value.split('\n').map(t => t.trim()).filter(Boolean), after = lnApply(e, before, true);
+    if (after.join('\n') === before.join('\n')) { toast('Your saved changes are already in'); return; }
+    ta.value = after.join('\n'); (e.sld || (e.sld = {})).lnAll = true; touch(); toast('Your saved changes are put in'); }
+});
 
 /* ================= VR (voltage regulation) and TFR =================
    As per JVVNL Chairman Discoms office order dt. 15.07.2014, Annexure-1 (11 KV line, pf 0.8):
