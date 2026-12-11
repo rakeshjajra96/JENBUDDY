@@ -874,6 +874,23 @@ html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
 .tl-b.rg-alarm{background:#C6392C;color:#fff}
 [data-theme="dark"] .rg-row{background:var(--sheet);border-color:var(--rule);color:var(--ink)}
 [data-theme="dark"] .rg-fill{background:#2F2A12 !important}
+/* dropdowns: yellow, with an arrow at the end, so anyone new sees that they open */
+.f select,select.vin{-webkit-appearance:none;appearance:none;background-color:#FFF4C7 !important;border-color:#E0AE2E !important;color:#3B2C00;font-weight:600;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5 7 7.5 13 1.5' fill='none' stroke='%236B4D00' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:14px 9px !important;padding-right:36px !important}
+.f select:hover,select.vin:hover{background-color:#FFEBA3 !important}
+/* the same look for every other dropdown, and for the fields that offer a list to pick from (feeder, GSS, village) */
+select,input[list]{-webkit-appearance:none;appearance:none;background-color:#FFF4C7 !important;border-color:#E0AE2E !important;color:#3B2C00;font-weight:600;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5 7 7.5 13 1.5' fill='none' stroke='%236B4D00' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;background-position:right 10px center !important;background-size:12px 8px !important;padding-right:30px !important}
+input[list]{cursor:text}
+.mf select{padding-left:6px;padding-right:24px !important;background-position:right 7px center !important;background-size:11px 7px !important}
+input[list]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer}
+select:hover,input[list]:hover{background-color:#FFEBA3 !important}
+[data-theme="dark"] select,[data-theme="dark"] input[list]{background-color:#3B3112 !important;border-color:#8F6E14 !important;color:#FFE8A3;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5 7 7.5 13 1.5' fill='none' stroke='%23F2C94C' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important}
+[data-theme="dark"] .f select,[data-theme="dark"] select.vin{background-color:#3B3112 !important;border-color:#8F6E14 !important;color:#FFE8A3;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5 7 7.5 13 1.5' fill='none' stroke='%23F2C94C' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important}
 </style>
 </head>
 <body class="booting">
@@ -907,7 +924,7 @@ html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '11.12.2026 04:00';
+const APP_VERSION = '11.12.2026 11:00';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2198,6 +2215,7 @@ function svcName(k, cat) { const it = (cat || App.cat).byKey[k] || {}, g = SVC_R
 function svcOptions() { return svcList().map(x => { const g = SVC_RX.exec(x.name); return [x.key, `${g[2]}C x ${g[3]} sqmm ${g[1].toUpperCase()}  (${fmtRs(x.rate)}/Mtr)`]; }); }
 function mBy(e, f) {                                  // 'n' Nigam · 'a' applicant · for the meter box also 'x' not taken
   const i = e.inp || {}, v = i[f], noSup = e.type === 'cm' && !cmSupOK(e.opt);
+  if (noSup) return 'n';                                // AG, 1-Ph self, PHED: no supervision, so no choice — all by the Nigam
   if (f === 'boxBy') return ['n', 'a', 'x'].includes(v) ? v : (e.type === 'mip' && i.mipBox === false) ? 'x' : noSup ? 'n' : 'a';
   if (v === 'n' || v === 'a') return v;
   return f === 'svcBy' || noSup ? 'n' : 'a';
@@ -2874,7 +2892,7 @@ const CM_NOSUP = ['drip', 'self', 'phed'];               // AG, 1-Ph self and PH
 function cmSupOK(opt) { return !CM_NOSUP.includes((opt || {}).preset); }
 function cmSup(opt) { return !!(opt && opt.supHT) && cmSupOK(opt); }
 function ladderConn(rows, opt, kind) {
-  opt = opt || {}; const old = opt.oldTF && num(opt.oldTF.rate) > 0 ? num(opt.oldTF.rate) : 0; const out = {};
+  opt = opt || {}; const old = kind !== 'cm' && opt.oldTF && num(opt.oldTF.rate) > 0 ? num(opt.oldTF.rate) : 0; const out = {};
   const cols = CONN[kind].cols.map(x => x[0]);
   cols.forEach(c => {
     const A = r3(rows.reduce((s, r) => s + r3(num(r.q[c]) * num(r.rate)), 0));
@@ -2901,13 +2919,12 @@ function specConn(est, cfg, kind) {
   const headOf = c => c === 'ma' ? (kind === 'mip' && !maItems.includes('service cable') ? 'METERING provided by Applicant' : 'PROVIDED BY APPLICANT (supervision)')
     : (CONN[kind].cols.find(x => x[0] === c) || [c, c])[1];
   const L = ladderConn(rows, opt, kind);
-  const aenOffice = (cfg.office || '').replace(/Junior Engineer/i, 'Assistant Engineer');
-  let titles;
+  let titles;                                          // every estimate is headed with the J.En. office
   if (kind === 'mip') {
-    titles = headerTitles(est, cfg); titles[0] = Object.assign({}, titles[0], { t: aenOffice });
+    titles = headerTitles(est, cfg);
     titles.forEach(t => { if (t.t && /^LOCALITY|11 KV FEEDER/.test(t.t) && h.supply) t.t += ' (' + h.supply + ')'; if (t.r) t.r = t.r.replace('ESTIMATE AS PER', 'UPDATED AS PER'); });
   } else {
-    titles = [{ t: opt.office === 'jen' ? cfg.office : aenOffice, size: 13, b: true, al: 'c' },
+    titles = [{ t: cfg.office, size: 13, b: true, al: 'c' },
       { t: (opt.revised ? 'REVISED ' : '') + (h.title || '') + (h.applicant ? ' In Favour OF ' + h.applicant : '') + (h.load ? ' ' + h.load : ''), size: 11, b: true, al: 'c' }];
     if (h.scope) titles.push({ t: '(' + h.scope + ')', size: 9.5, al: 'c' });
     const loc = []; if (h.locality) loc.push('LOCALITY - ' + h.locality); if (h.feeder) loc.push('11KV FEEDER - ' + h.feeder + (h.supply ? ' ( ' + h.supply + ' )' : ''));
@@ -2925,7 +2942,7 @@ function specConn(est, cfg, kind) {
       cells.push(q ? Nn(q, 'qty') : S(''), q ? Nn(r3(q * num(r.rate)), 'amt', f) : S('', { f, fEmpty: true })); });
     R.push({ kind: 'item', id: 'i' + i, cells });
   });
-  const n = rows.length, ugH = L.ht.ug, old = opt.oldTF && num(opt.oldTF.rate) > 0 ? opt.oldTF : null;
+  const n = rows.length, ugH = L.ht.ug, old = kind !== 'cm' && opt.oldTF && num(opt.oldTF.rate) > 0 ? opt.oldTF : null;
   const lad = (id, label, fn, b) => { const cells = [S(label, { cs: 5, al: 'l', b: !!b })]; cols.forEach((c, j) => { cells.push(S('')); cells.push(fn(AC[j], c)); }); R.push({ kind: 'lad', id, cells }); };
   lad('A', 'Total (A)', (ac, c) => Nn(L[c].A, 'amt', n ? `SUM({${ac}:i0}:{${ac}:i${n - 1}})` : '0', { b: true }), true);
   lad('B', 'Labour Ch @10% (B)' + (ugH ? ` (U/G: only ${ugH.lp} Mtr loop cable + joints)` : ''), (ac, c) => Nn(L[c].B, 'amt', c === 'ht' && ugH ? `ROUND(({${ac}:A}-${ugH.cab}+${ugH.cab30})*10%,3)` : `ROUND({${ac}:A}*10%,3)`));
@@ -2945,7 +2962,7 @@ function specConn(est, cfg, kind) {
   lad('GT', 'GRAND TOTAL', (ac, c) => Nn(L[c].GT, 'amt',
     (c === 'ma' || num(L[c].SUP)) && supRows && connSupCol(kind, c, opt) ? `SUM({${ac}:SUP},{${ac}:GSTS})`
       : c === 'ma' ? '0' : `{${ac}:T}-SUM({${ac}:LESS})`, { b: true }), true);
-  if (kind === 'cm' && (opt.remLine || opt.remSS)) {
+  if (kind === 'cm' && opt.preset !== 'drip' && (opt.remLine || opt.remSS)) {   // AG: charges as per the AG policy, said in the note sheet only
     const rem = c => c === 'lt' || c === 'ht' ? (opt.remLine || '') : c === 'ss' ? (opt.remSS || '') : '';
     R.push({ kind: 'lad', id: 'REM', cells: [S('REMARK', { cs: 5, al: 'l', b: true })].concat(cols.map(c => S(rem(c), { cs: 2, al: 'c', wrap: true, size: 7 }))) });
   }
@@ -4322,16 +4339,16 @@ function remarkOpts(cur) {
   return o;
 }
 const CM_PRESETS = {
-  drip: { label: 'Drip / AG', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', office: 'jen' },
-  sip: { label: 'SIP', phase: '3', tfKVA: 25, supply: '24 HOURS SUPPLY', rem: REMARKS[1][0], remSS: 'AS PER TCOS', office: 'aen' },
-  self: { label: '1-Ph self', phase: '1', tfKVA: 10, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '', office: 'aen' },
-  phed: { label: 'PHED VWSC', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', applicant: 'PHED VWSC ()', load: '12.5 HP', rem: REMARKS[1][0], remSS: REMARKS[1][0], office: 'aen' },
-  other: { label: 'Other', phase: '3', tfKVA: 25, supply: '', rem: '', remSS: '', office: 'aen' }
+  drip: { label: 'Drip / AG', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '' },
+  sip: { label: 'SIP', phase: '3', tfKVA: 25, supply: '24 HOURS SUPPLY', rem: REMARKS[1][0], remSS: 'AS PER TCOS' },
+  self: { label: '1-Ph self', phase: '1', tfKVA: 10, supply: 'BLOCK HOURS SUPPLY', rem: '', remSS: '' },
+  phed: { label: 'PHED VWSC', phase: '3', tfKVA: 16, supply: 'BLOCK HOURS SUPPLY', applicant: 'PHED VWSC ()', load: '12.5 HP', rem: REMARKS[1][0], remSS: REMARKS[1][0] },
+  other: { label: 'Other', phase: '3', tfKVA: 25, supply: '', rem: '', remSS: '' }
 };
 function applyPreset(e, k) {
   const p = CM_PRESETS[k]; if (!p) return;
   e.opt.preset = k; e.inp.phase = p.phase; e.inp.ltPhase = p.phase; e.inp.tfKVA = p.tfKVA; e.head.supply = p.supply;
-  e.opt.office = p.office || 'aen'; e.opt.remLine = p.rem || ''; e.opt.remSS = p.remSS || '';
+  e.opt.remLine = p.rem || ''; e.opt.remSS = p.remSS || '';
   if (CM_NOSUP.includes(k)) e.opt.supHT = false;
   if (p.applicant && !e.head.applicant) e.head.applicant = p.applicant; if (p.load && !e.head.load) e.head.load = p.load;
   e.inp.tfMan = false; tfAuto(e); e.inp.ltctNeed = !!(meterInfo(e) || {}).ltct;
@@ -4388,15 +4405,16 @@ function svcBlock(e) {
   const i = e.inp, k = e.type, f = k === 'mip' ? 'ltCable' : 'svcLen', len = i[f], amps = loadAmps(e);
   return `<div class="grid2">${fld(k === 'mip' ? 'LT armoured cable, T/F to MIP box (metre)' : 'Service cable, armoured (metre)', 'inp.' + f, len, { n: 1, ph: k === 'mip' ? 'e.g. 30' : '0 if none' })}
     <div></div>${sel('Cable size', 'inp.svcKey', svcPick(i.svcKey, k), svcOptions(), 'span2')}
-    ${num(len) ? seg('Service cable provided by', 'inp.svcBy', mBy(e, 'svcBy'), BY2, 'span2') : ''}</div>
+    ${num(len) && !byFixed(e) ? seg('Service cable provided by', 'inp.svcBy', mBy(e, 'svcBy'), BY2, 'span2') : ''}</div>
     ${amps ? `<p class="hint">Load ${esc(amps.show)} draws about ${amps.a} A at ${amps.v} V — the cable must carry it.</p>` : ''}`;
 }
+function byFixed(e) { return e.type === 'cm' && !cmSupOK(e.opt); }
 function ctBlock(e) {
-  const i = e.inp, mip = e.type === 'mip';
-  return `${mip ? chk('LT TVM meter 0.5s — provided by the Nigam', 'inp.lttvm', i.lttvm !== false) : '<p class="hint" style="margin:2px 0 8px">LT TVM meter 0.5s — always provided by the Nigam.</p>'}
+  const i = e.inp, mip = e.type === 'mip', fx = byFixed(e);
+  return `${mip ? chk('LT TVM meter 0.5s — provided by the Nigam', 'inp.lttvm', i.lttvm !== false) : `<p class="hint" style="margin:2px 0 8px">${fx ? 'LT TVM meter, LT CTs and MIP meter box — all provided by the Nigam.' : 'LT TVM meter 0.5s — always provided by the Nigam.'}</p>`}
     <div class="grid2">${sel('LT CT as per load', 'inp.ltctKey', ltctPick(i.ltctKey), ltctOptions(), 'span2')}${fld('LT CT (Nos)', 'inp.ct', mip ? i.ct : (num(i.ct) || 4), { n: 1, ph: 'e.g. 4' })}<div></div>
-    ${seg('LT CT provided by', 'inp.ctBy', mBy(e, 'ctBy'), BY2, 'span2')}
-    ${seg('MIP meter box provided by', 'inp.boxBy', mBy(e, 'boxBy'), [['n', 'Nigam'], ['a', 'Applicant'], ['x', 'Not taken']], 'span2')}</div>`;
+    ${fx ? '</div>' : `${seg('LT CT provided by', 'inp.ctBy', mBy(e, 'ctBy'), BY2, 'span2')}
+    ${seg('MIP meter box provided by', 'inp.boxBy', mBy(e, 'boxBy'), [['n', 'Nigam'], ['a', 'Applicant'], ['x', 'Not taken']], 'span2')}</div>`}`;
 }
 function meterCard(e) {                               // service cable + metering, the same card in New connection, AG / SIP / PHED and MIP
   const i = e.inp, k = e.type, need = k === 'mip' || !!i.ltctNeed, noSup = k === 'cm' && !cmSupOK(e.opt);
@@ -4406,8 +4424,7 @@ function meterCard(e) {                               // service cable + meterin
   else if (need) m = `<div class="h4" style="margin-top:12px">LT CT metering — load above 18.65 KW</div>
     ${chk('LT CT metering in this estimate', 'inp.meter', k === 'nc' ? i.meter !== false : !!i.meter)}${on ? ctBlock(e) : ''}`;
   else if (k === 'cm') m = `<div style="margin-top:8px">${chk('Energy meter by Nigam in the METERING column', 'inp.meter', !!i.meter)}</div>`;
-  const note = anyApp ? `<p class="hint">${noSup ? 'No supervision is taken in this type of estimate, so the applicant\'s items carry no charge; they are listed in the "Provided by applicant" column.'
-    : 'What the applicant provides goes in its own column: only supervision @5% + GST @18% is charged on it.'}</p>` : '';
+  const note = anyApp && !noSup ? '<p class="hint">What the applicant provides goes in its own column: only supervision @5% + GST @18% is charged on it.</p>' : '';
   return `<div class="card" id="meterCard"><div class="h3">${k === 'mip' ? 'Service cable and metering' : need ? 'Service cable and LT CT metering' : k === 'cm' ? 'Service cable and meter' : 'Service cable'}</div>
     ${svcBlock(e)}${m}${note}</div>`;
 }
@@ -4416,11 +4433,14 @@ function cardCM(e) {
   const kvas = TF_KVA[i.phase === '1' ? '1' : '3'].map(k => [k, k + ' KVA']);
   return `<div class="card"><div class="h3">Connection type</div>
     <div class="chips">${Object.entries(CM_PRESETS).map(([k, p]) => `<button class="chip${o.preset === k ? ' on' : ''}" data-preset="${k}">${p.label}</button>`).join('')}</div>
-    <p class="hint" style="margin-top:6px">Sets the usual phase, T/F, supply line, office heading and remarks for that type. Change anything after.</p>
-    <div class="grid2" style="margin-top:6px">${seg('Estimate heading', 'opt.office', o.office === 'jen' ? 'jen' : 'aen', [['aen', 'A.En. office'], ['jen', 'J.En. office']], 'span2')}
-      ${sel('Remark under LT / HT columns', 'opt.remLine', o.remLine || '', remarkOpts(o.remLine), 'span2')}
-      ${sel('Remark under S/S column', 'opt.remSS', o.remSS || '', remarkOpts(o.remSS), 'span2')}</div></div>
-  <div class="card"><div class="h3">11 KV line</div>${htBlock(e, false)}</div>
+    ${o.preset === 'drip' ? '<p class="hint" style="margin-top:6px">AG connection: charges are fixed as per the AG policy. The note sheet says so; nothing to choose here.</p>'
+      : o.preset === 'phed' ? '<p class="hint" style="margin-top:6px">PHED: phase, T/F, supply line and remarks are set for you. Change the T/F or lines below if the site needs it.</p>'
+      : `<p class="hint" style="margin-top:6px">Sets the usual phase, T/F, supply line and remarks for that type. Change anything after.</p>
+    <div class="grid2" style="margin-top:6px">${sel('Remark under LT / HT columns', 'opt.remLine', o.remLine || '', remarkOpts(o.remLine), 'span2')}
+      ${sel('Remark under S/S column', 'opt.remSS', o.remSS || '', remarkOpts(o.remSS), 'span2')}</div>`}</div>
+  <div class="card"><div class="h3">11 KV line</div>${htBlock(e, false)}
+    ${cmSupOK(o) ? `${chk('HT line built by the applicant — only supervision @5% + GST on the HT column', 'opt.supHT', !!o.supHT)}
+    <p class="hint">As per circular dt. 28.08.2018 B(b): when the applicant builds the line himself, he pays only the 5% supervision (with GST).</p>` : ''}</div>
   <div class="card"><div class="h3">Transformer S/S</div>
     ${chk('New transformer S/S', 'inp.withSS', i.withSS !== false)}
     ${i.withSS !== false ? tfHint(e) : ''}${i.withSS !== false ? `<div class="grid2" style="margin-top:6px">${sel('Transformer', 'inp.tfKVA', i.tfKVA, kvas)}${i.phase === '1' ? '<div class="f"><span>Mounting</span><div class="hint" style="padding-top:12px">Single pole S/S</div></div>' : seg('Mounting', 'inp.mount', i.mount || 'D', [['D', 'Double pole'], ['S', 'Single pole']])}</div>` : ''}</div>
@@ -4428,11 +4448,7 @@ function cardCM(e) {
     ${fld('LT AB cable (metre)', 'inp.ltDist', i.ltDist, { n: 1, ph: '0 if none' })}${seg('LT phase', 'inp.ltPhase', i.ltPhase === '1' ? '1' : '3', [['3', '3-Ph'], ['1', '1-Ph']])}
     ${seg('AB cable fittings', 'inp.ltFit', i.ltFit === 'bracket' ? 'bracket' : 'clamp', [['clamp', 'Suspension + dead-end clamp'], ['bracket', 'Bracket + shackle']], 'span2')}</div>
     <p class="hint">Clamps as in your office sheets: a suspension clamp on every LT pole except the last, and one dead-end clamp.</p></div>
-  ${meterCard(e)}
-  <div class="card"><div class="h3">Old transformer</div>
-    ${sel('Less 50% cost of old T/F (S/S column)', 'opt.oldTFKey', o.oldTF ? o.oldTF.key : '', tfOptions(), 'span2')}
-    ${cmSupOK(o) ? `${chk('HT line built by the applicant — only supervision @5% + GST on the HT column', 'opt.supHT', !!o.supHT)}
-    <p class="hint">As per circular dt. 28.08.2018 B(b): when the applicant builds the line himself, he pays only the 5% supervision (with GST); the HT estimate is shown as its base.</p>` : ''}</div>`;
+  ${meterCard(e)}`;
 }
 function cardMIP(e) {
   const i = e.inp;
@@ -4521,6 +4537,22 @@ function turnBoxesK(i, tKey, d, pre) {
     + (sg ? `<p class="hint span2">Stretches: ${sg.map(v => v + ' m').join(' + ')}. Poles are counted stretch by stretch.</p>` : '');
 }
 /* System improvement screen: the existing T/F and what happens to it, new T/Fs, and the lines — only those that are needed */
+const SIS_WHY = [                                   // reasons the J.En. saw at site; they go into note sheet point 3
+  ['ovl', 'Overloaded', 'The existing transformer is overloaded.'],
+  ['lv', 'Low voltage complaints', 'Consumers are complaining of low voltage.'],
+  ['fail', 'T/F failing again and again', ''],
+  ['loss', 'Long LT line, high losses', 'The LT line is long, giving high line losses and frequent faults.'],
+  ['unsafe', 'S/S structure unsafe', 'The existing S/S structure is in bad condition and is unsafe.'],
+  ['road', 'Road widening / construction', 'The S/S is coming in the way of road widening / construction work.'],
+  ['req', 'Request of consumers', 'The consumers of the area have requested for this work.']];
+function sisWhyText(i, first) {
+  const on = Array.isArray(i.why) ? i.why : [], out = [];
+  SIS_WHY.forEach(([k, , t]) => { if (!on.includes(k)) return;
+    if (k === 'fail') { const n = Math.round(num(i.failN)); out.push(n ? `The transformer has failed ${n === 1 ? 'once' : n + ' times'} in the last one year.` : 'The transformer has been failing again and again.'); return; }
+    if ((k === 'ovl' && /overloaded/i.test(first)) || (k === 'lv' && /low voltage/i.test(first)) || (k === 'loss' && /line losses/i.test(first))) return;   // point 1 already says it
+    out.push(t); });
+  return out.join(' ');
+}
 const SIS_QUICK = [['5 → 10 KVA 1-Ph', { oldPh: '1', oldKVA: 5, newPh: '1', newKVA: 10 }], ['16 → 25 KVA 3-Ph', { oldPh: '3', oldKVA: 16, newPh: '3', newKVA: 25 }],
   ['40 → 25 KVA 3-Ph', { oldPh: '3', oldKVA: 40, newPh: '3', newKVA: 25 }], ['25 → 40 KVA 3-Ph', { oldPh: '3', oldKVA: 25, newPh: '3', newKVA: 40 }]];
 const SIS_X = {                                       // the optional line sections and the fields each one owns
@@ -4584,7 +4616,12 @@ function cardSIS(e) {
     ${addBtns ? `<div class="btnrow" style="margin-top:${parts.length ? 10 : 0}px">${addBtns}</div>` : ''}
     <p class="hint">Dismantled items go in block B: 10% dismantling charge and 25% credit. Poles, stays, earthing and nut &amp; bolt are never taken back.</p></div>`;
   const c0 = fate !== 'replace' && !n ? `<div class="card"><div class="grid2">${loadF}</div></div>` : '';
-  return c1 + c2 + c3 + c0;
+  const wy = Array.isArray(i.why) ? i.why : [];
+  const c4 = `<div class="card"><div class="h3">4. Reason seen at site (note sheet)</div>
+    <div class="chips">${SIS_WHY.map(([k, t]) => `<button class="chip${wy.includes(k) ? ' on' : ''}" data-act="siswhy" data-k="${k}" aria-pressed="${wy.includes(k)}">${esc(t)}</button>`).join('')}</div>
+    ${wy.includes('fail') ? `<div class="grid2" style="margin-top:8px">${fld('T/F failed in the last 1 year (times)', 'inp.failN', i.failN, { n: 1, ph: 'e.g. 3' })}</div>` : ''}
+    <p class="hint" style="margin-top:6px">Tap all that apply; note sheet point 3 is written from them. Leave all off to keep the usual wording.</p></div>`;
+  return c1 + c2 + c3 + c0 + c4;
 }
 const HT_BLK = [['cable', 'U/G cable work'], ['ss', 'S/S material'], ['mn', 'Metering by the Nigam'], ['ma', 'Metering on supervision']];
 function matCardHT(e) {
@@ -5213,6 +5250,8 @@ function onClick(ev) {
   if (d.act === 'sisquick') { const e = App.est, q = SIS_QUICK[+d.k]; if (!q) return; Object.assign(e.inp, q[1], { fate: 'replace', tfMan: true });
     if (e.inp.oldPh === '1') { e.inp.oldMount = 'S'; e.inp.newMount = 'S'; }
     if (e.head.titleAuto !== false) e.head.title = sisTitle(e.inp); if (e.built) e.stale = true; touch(); rerenderKeepScroll(); return; }
+  if (d.act === 'siswhy') { const e = App.est, a = Array.isArray(e.inp.why) ? e.inp.why.slice() : [], j = a.indexOf(d.k);
+    if (j >= 0) a.splice(j, 1); else a.push(d.k); e.inp.why = a; touch(); rerenderKeepScroll(); return; }
   if (d.act === 'sisx') { const e = App.est; e.inp['x_' + d.x] = 1; touch(); rerenderKeepScroll(); return; }
   if (d.act === 'sisxoff') { const e = App.est, X = SIS_X[d.x]; if (!X) return; X.f.forEach(f => { e.inp[f] = f.startsWith('nta') ? '' : 0; }); delete e.inp['x_' + d.x];
     if (e.head.titleAuto !== false) e.head.title = sisTitle(e.inp); if (e.built) e.stale = true; touch(); rerenderKeepScroll(); return; }
@@ -7017,7 +7056,7 @@ function sldNotes(e, extra) {
       first,
       `11 KV ${s.feeder || '____'} feeder of 33/11 KV GSS ${s.gss || '____'} is a ${x.supply || sldSupplyDef(e)} feeder.`,
       `The site has been inspected. ${x.reason || 'Supply at the applicant premises is not possible from the existing network, therefore the work proposed below is necessary.'}${tfWhy(e)}`,
-      `Proposed work: ${w.length ? w.join(', ') + '.' : '____'}${meterWhy(e)}${meterSentence(e)} ${sup ? 'The 11 KV line is to be built by the applicant, on which only supervision charges @5% with GST are taken; the rest of the work is chargeable to the applicant and the material will be provided by the Nigam.' : 'The cost is chargeable to the applicant and the material will be provided by the Nigam.'}`,
+      `Proposed work: ${w.length ? w.join(', ') + '.' : '____'}${meterWhy(e)}${meterSentence(e)} ${s.preset === 'drip' ? 'Charges as per AG policy.' : sup ? 'The 11 KV line is to be built by the applicant, on which only supervision charges @5% with GST are taken; the rest of the work is chargeable to the applicant and the material will be provided by the Nigam.' : 'The cost is chargeable to the applicant and the material will be provided by the Nigam.'}`,
       `Submitted for approval and issue of demand note.`];
   }
   if (e.type === 'sis') {
@@ -7058,8 +7097,12 @@ function sldNotes(e, extra) {
       if (n && byLoad) why.push(`As per the load, a ${tr.kva} KVA transformer is proposed${tr.by80 ? `, which keeps its loading at ${tr.pct}% (within the 80% limit)` : ''}.`);
       if (fate === 'remove') why.push(`The existing ${num(m.oldKVA)} KVA transformer is to be taken out.`);
     }
+    const seen = sisWhyText(m, first);
+    const gone = e.built && (e.rows || []).length ? (e.rows || []).some(r => r.blk === 'B' && num(r.q) > 0)
+      : (fate === 'replace' && !(oPh === nPh && num(m.oldKVA) === num(m.newKVA))) || fate === 'remove' || (fate === 'shift' && m.dSS && !m.common) || num(m.dlHT) > 0 || num(m.dlLT) > 0;
     return [first, `11 KV ${s.feeder || '____'} feeder of 33/11 KV GSS ${s.gss || '____'} is a ${x.supply || sldSupplyDef(e)} feeder.`,
-      `The site has been inspected. ${x.reason || why.join(' ')}`, `Proposed work: ${w.join(', ')}.`, `Submitted for approval.`];
+      `The site has been inspected. ${x.reason || [seen, why.join(' ')].filter(Boolean).join(' ')}`,
+      `Proposed work: ${w.map((t, j) => (j && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)).join(', ')}.${gone ? ' The dismantled material will be deposited in the store.' : ''}`, `Submitted for approval.`];
   }
   if (e.type === 'sh') {
     const i2 = e.inp || {}, dLen = num(i2.dDist), dLt = num(i2.dLtDist), nLt = num(i2.ltDist);
@@ -7578,139 +7621,144 @@ function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
 }
 /* System improvement: existing work in black, proposed in red, anything taken out struck through.
    Shows the old and the new transformer, the line or jumper, the LT network it feeds, and AG connections one by one. */
+/* System improvement SLD in two panels: EXISTING (left, with what goes marked) and PROPOSED (right, new work in red) */
+function sisTFText(e) {                               // the two T/F lines for the details block
+  const m = sisModel(e.inp), fate = m.fate || 'replace', n = sisN(m);
+  const ph = p => (p === '1' ? '1-Ph' : '3-Ph'), mt = (p, x) => (p === '1' || x === 'S' ? 'single pole' : 'double pole');
+  const oPh = m.oldPh === '1' ? '1' : '3', old = `${num(m.oldKVA)} KVA ${ph(oPh)} on ${mt(oPh, m.oldMount)} S/S`;
+  const ex = (fate === 'shift' && m.common) ? `${num(m.oldKVA)} KVA ${ph(oPh)}, one of two T/F on a common structure` : old;
+  const pr = [];
+  if (fate === 'keep') pr.push(`${num(m.oldKVA)} KVA ${ph(oPh)} (remains as it is)`);
+  if (fate === 'replace') { const nPh = m.newPh === '1' ? '1' : '3'; pr.push(num(m.newKVA) === num(m.oldKVA) && nPh === oPh ? `${num(m.newKVA)} KVA ${ph(nPh)} re-erected on ${mt(nPh, m.newMount)} S/S` : `${num(m.newKVA)} KVA ${ph(nPh)} on ${mt(nPh, m.newMount)} S/S in place of ${num(m.oldKVA)} KVA`); }
+  if (fate === 'shift') pr.push(`${num(m.oldKVA)} KVA ${ph(oPh)} shifted to a new ${mt(oPh, m.newMount)} S/S`);
+  if (fate === 'remove') pr.push(`${num(m.oldKVA)} KVA taken out`);
+  if (n) { const aPh = m.addPh === '1' ? '1' : '3'; pr.push(`${n > 1 ? n + ' Nos ' : ''}${num(m.addKVA)} KVA ${ph(aPh)} on separate ${mt(aPh, m.addMount)} S/S${m.forAG ? ' for AG connection' + (n > 1 ? 's' : '') : ' (additional)'}`); }
+  return [ex, pr.join(' + ')];
+}
 function sisMap(page, F, FB, x0, y0, w, h, s, e) {
-  const { rgb } = PDFLib, ink = rgb(0, 0, 0), red = rgb(0.80, 0.10, 0.08), volt = rgb(0.95, 0.72, 0.02);
-  const i = sisView(e), sc = i.scheme || 'aug', k = Math.min(1, h / 250);
+  const { rgb, degrees } = PDFLib, ink = rgb(0, 0, 0), red = rgb(0.80, 0.10, 0.08), volt = rgb(0.95, 0.72, 0.02), grey = rgb(0.5, 0.5, 0.5);
+  const m = sisModel(e.inp), fate = m.fate || 'replace', n = sisN(m), lands = sisLands(m), k = Math.min(1, h / 250);
   const line = (a, b, c, d, t, dash, col) => page.drawLine(Object.assign({ start: { x: a, y: b }, end: { x: c, y: d }, thickness: t || 1, color: col || ink }, dash ? { dashArray: PDF_DOT } : {}));
   const txt = (t, xx, yy, sz, f, al, col) => { const s2 = pdfSafe(t), ff = f || F, wd = ff.widthOfTextAtSize(s2, sz || 7.5);
     page.drawText(s2, { x: al === 'c' ? xx - wd / 2 : al === 'r' ? xx - wd : xx, y: yy, size: sz || 7.5, font: ff, color: col || ink }); return wd; };
+  const vtxt = (t, xx, yy, sz, col) => page.drawText(pdfSafe(t), { x: xx, y: yy, size: sz, font: F, color: col || ink, rotate: degrees(90) });
+  const fit = (t, sz, f, max) => { let z = sz; while (z > 5.6 && (f || F).widthOfTextAtSize(pdfSafe(t), z) > max) z -= 0.3; return z; };
   const cross = (xx, yy, r, col) => { line(xx - r, yy - r, xx + r, yy + r, 1, false, col); line(xx - r, yy + r, xx + r, yy - r, 1, false, col); };
-  const strike = (xa, ya, xb, yb) => { line(xa, ya, xb, yb, 1.2); const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.floor(L / 22));
-    for (let q = 1; q <= n; q++) { const t = q / (n + 1), mx = xa + (xb - xa) * t, my = ya + (yb - ya) * t; line(mx - 2.5, my + 4.5, mx + 2.5, my - 4.5, 1.1, false, red); } };
-  const arrowTo = (xa, ya, xb, yb, col) => { line(xa, ya, xb, yb, 0.8, false, col); const an = Math.atan2(yb - ya, xb - xa);
-    [0.45, -0.45].forEach(d2 => line(xb, yb, xb - 6 * Math.cos(an + d2), yb - 6 * Math.sin(an + d2), 0.8, false, col)); };
-  const H = Math.max(60, h - 26 * k - 36), fy = y0 + h - 26 * k, floorY = y0 + 36;
-  const bh = Math.min(36, Math.max(24, 0.24 * H)), bw = 78;
-  const tfBox = (cx, top, wd, l1, l2, col, gone, dash) => {
-    page.drawRectangle(Object.assign({ x: cx - wd / 2, y: top - bh, width: wd, height: bh, borderColor: col, borderWidth: 1.3 }, dash ? { borderDashArray: [3, 2] } : {}));
-    txt(l1, cx, top - bh * 0.42, wd < 60 ? 8 : 9, FB, 'c', col); if (l2) txt(l2, cx, top - bh + 4, wd < 60 ? 6.3 : 7, F, 'c', col);
-    if (gone) { line(cx - wd / 2, top - bh, cx + wd / 2, top, 1, false, red); line(cx - wd / 2, top, cx + wd / 2, top - bh, 1, false, red); }
-    return top - bh; };
-  const kva = `${s.kva} KVA`, phT = s.ph === '1' ? '1-PHASE T/F' : '3-PHASE T/F', poleS = s.mount === 'D' ? 'DOUBLE POLE S/S' : 'SINGLE POLE S/S', ssP = s.mount === 'D' ? 2 : 1;
-  const vRed = (xx, ya, yb, np, lab) => { line(xx, ya, xx, yb, 1.4, true, red); const m = Math.max(0, Math.min(np, poleFit(ya - yb)));
-    for (let q = 1; q <= m; q++) cross(xx, ya - (ya - yb) * q / (m + 1), Math.max(2.4, Math.min(4, (ya - yb) / (m + 1) * 0.34)), red);
-    (lab || []).forEach((t, j) => txt(t + (j === 1 && m < np ? ' (SHOWN IN PART)' : ''), xx + 9, (ya + yb) / 2 + 4 - j * 9.5, j ? 7 : 8, j ? F : FB)); };
-  const lineLab = (len, np, dp) => [`${len} MTR O/H LINE`, `11 KV ${s.ph === '1' ? '1-PH' : '3-PH'}, ${np} NOS PCC POLE${dp ? ' + ' + dp + ' DP' : ''}`];
-  const tapLab = xx => txt(s.tapNo ? `TAPPING POLE NO. ${s.tapNo}` : 'TAPPING POLE', xx + 8, fy - 12, 7.5, FB);
-  const net = (xa, xb, yy) => { line(xa, yy, xb, yy, 1.2); for (let xx = xa + 16; xx < xb - 4; xx += 30) line(xx, yy, xx, yy - 5, 0.8); };
-  const taps = [];
-  // the existing feeder along the top, with its GSS end
-  const feeder = () => { line(x0 + 14, fy, x0 + w - 14, fy, 1.3);
-    for (let xx = x0 + 44; xx < x0 + w - 30; xx += 62) if (taps.every(t => Math.abs(xx - t) > 20) && xx > x0 + 135) cross(xx, fy, 4);
-    taps.forEach(t => cross(t, fy, 5)); txt(`11 KV ${s.feeder || ''} FEEDER`.trim(), x0 + w / 2, fy + 10, 9, FB, 'c'); pdfGssMark(page, F, x0 + 14, fy + 6, s.gss, false); };
+  const strike = (xa, ya, xb, yb) => { line(xa, ya, xb, yb, 1.2); const L = Math.hypot(xb - xa, yb - ya), q0 = Math.max(1, Math.floor(L / 20));
+    for (let q = 1; q <= q0; q++) { const t = q / (q0 + 1), mx = xa + (xb - xa) * t, my = ya + (yb - ya) * t; line(mx - 2.5, my + 4.5, mx + 2.5, my - 4.5, 1.1, false, red); } };
+  const ph = p => (p === '1' ? '1-PH' : '3-PH'), mnt = (p, x) => (p === '1' || x === 'S' ? 'S/P' : 'D/P');
+  const headY = y0 + h - 9, fy = y0 + h - 32 * Math.max(0.85, k), floorY = y0 + 34, H = Math.max(50, fy - floorY);
+  const bh = Math.min(30, Math.max(20, 0.2 * H)), top = fy - Math.max(30, 0.36 * H), busY = fy - (fy - top) * 0.5;
+  const netY = Math.max(floorY + 12, top - bh - Math.max(20, 0.3 * H));
+  const lw = Math.round(w * 0.38), lx0 = x0, lx1 = x0 + lw, mid = lx1 + 8, rx0 = lx1 + 16, rx1 = x0 + w;
+  const tfBox = (cx, wd, l1, l2, col, gone, dash) => {
+    page.drawRectangle(Object.assign({ x: cx - wd / 2, y: top - bh, width: wd, height: bh, borderColor: col, borderWidth: 1.3, color: rgb(1, 1, 1) }, dash ? { borderDashArray: [3, 2] } : {}));
+    txt(l1, cx, top - bh * 0.45, fit(l1, 8.5, FB, wd - 4), FB, 'c', col); if (l2) txt(l2, cx, top - bh + 4, fit(l2, 6.5, F, wd - 4), F, 'c', col);
+    if (gone) { line(cx - wd / 2, top - bh, cx + wd / 2, top, 1, false, red); line(cx - wd / 2, top, cx + wd / 2, top - bh, 1, false, red); } };
+  const feeder = (xa, xb, taps, gss) => { line(xa, fy, xb, fy, 1.3);
+    for (let xx = xa + (gss ? 104 : 26); xx < xb - 10; xx += 44) if (taps.every(t => Math.abs(xx - t) > 16)) cross(xx, fy, 3.4);
+    taps.forEach(t => cross(t, fy, 4.6)); if (gss) pdfGssMark(page, F, xa, fy + 5, s.gss, false);
+    const fl = `11 KV ${s.feeder || ''} FEEDER`.replace(/\s+/g, ' '); txt(fl, xb, fy + 5, fit(fl, 7, FB, gss ? xb - xa - 110 : xb - xa - 8), FB, 'r'); };
+  const heading = (t, xa, xb) => { const wd = txt(t, (xa + xb) / 2, headY, 8.5, FB, 'c'); line((xa + xb) / 2 - wd / 2, headY - 2, (xa + xb) / 2 + wd / 2, headY - 2, 0.8); };
+  const net = (xa, xb, yy, col, dash) => { line(xa, yy, xb, yy, 1.2, dash, col); for (let xx = xa + 14; xx < xb - 4; xx += 26) line(xx, yy, xx, yy - 5, 0.8, false, col || ink); };
+  const agC = (xx, yy, t) => { page.drawCircle({ x: xx, y: yy, size: 8.5, borderColor: ink, borderWidth: 1.1, color: rgb(1, 1, 1) });
+    page.drawCircle({ x: xx, y: yy, size: 8.5, borderColor: ink, borderWidth: 1.1, color: volt, opacity: 0.25 }); txt(t, xx, yy - 2.4, 6, FB, 'c'); };
   const leg = [{ s: 'line', t: 'EXISTING' }];
-  if (sc === 'ag' || sc === 'split') {
-    const n = sc === 'split' ? 1 : Math.max(1, Math.floor(num(i.agN) || 1));
-    const exX = x0 + w * 0.12, tapX = x0 + w * 0.30, top = fy - Math.max(44, 0.30 * H), busY = top + 10, agY = Math.max(floorY + 10, top - bh - Math.max(20, 0.22 * H));
-    const xA = tapX + 70, xB = x0 + w - 46, step = n > 1 ? (xB - xA) / (n - 1) : 0, xs = [...Array(n)].map((_, j) => n > 1 ? xA + j * step : (xA + xB) / 2);
-    const bwk = Math.min(bw, n > 1 ? step - 10 : bw);
-    taps.push(exX); if (num(i.nlHT)) taps.push(tapX); feeder();
-    // the existing transformer and the LT line it runs to the AG connections
-    const gone = i.oldKeep === 'remove' && num(i.oldKVA);
-    line(exX, fy, exX, top, 1.2);
-    const exB = tfBox(exX, top, bw, gone ? `${num(i.oldKVA)} KVA` : 'EXISTING', 'T/F', ink, !!gone);
-    txt(gone ? 'TO BE REMOVED' : 'REMAINS', exX, exB - 9, 6.8, FB, 'c');
-    const firstAG = sc === 'split' ? exX : xs[0], lastAG = xs[n - 1];
-    line(exX, exB - 12, exX, agY, 1.2);
-    const lx = exX + (sc === 'split' ? 14 : 6);
-    if (num(i.dlLT)) { strike(exX, agY, lastAG, agY); txt(`LT LINE ${num(i.dlLT)} MTR - TO BE DISMANTLED`, lx, agY + 7, 6.8); leg.push({ s: 'strike', t: `DISMANTLE: ${num(i.dlLT)} MTR LT` }); }
-    else { line(exX, agY, lastAG, agY, 1.2); txt('EXISTING LT LINE', lx, agY + 7, 6.8); }
-    // the new 11 KV line: down from the tapping pole, then along to each new S/S
-    if (num(i.nlHT)) {
-      line(tapX, fy, tapX, busY, 1.4, true, red); line(tapX, busY, xs[n - 1], busY, 1.4, true, red);
-      const path = (fy - busY) + (xs[n - 1] - tapX), np = s.poles, m = Math.max(0, Math.min(np, poleFit(path)));
-      for (let q = 1; q <= m; q++) { const d = path * q / (m + 1); const px = d <= fy - busY ? tapX : tapX + d - (fy - busY), py = d <= fy - busY ? fy - d : busY;
-        if (py === busY && xs.some(xx => Math.abs(px - xx) < 7)) continue; cross(px, py, 3.2, red); }
-      txt(`${num(i.nlHT)} MTR 11 KV ${s.ph === '1' ? '1-PH' : '3-PH'} O/H LINE, ${np} NOS PCC POLE${s.dp ? ' + ' + s.dp + ' DP' : ''}${m < np ? ' (SHOWN IN PART)' : ''}`, tapX + 8, busY + 14, 7.5, FB);
-      tapLab(tapX);
-    }
-    xs.forEach((xx, j) => {
-      line(xx, busY, xx, top, 1.4, true, red);
-      const b = tfBox(xx, top, bwk, kva, n > 3 ? 'T/F' : phT, red);
-      line(xx, b, xx, agY + 9, 1.3, false, red);
-    });
-    txt(`${n > 1 ? n + ' NOS ' : ''}NEW ${poleS} WITH ${kva} T/F (${ssP} NOS POLE${n > 1 ? ' EACH' : ''})`, tapX + 8, busY + 5, 6.8, F, null, red);
-    const agList = sc === 'split' ? [[exX, 'AG-1'], [xs[0], 'AG-2']] : xs.map((xx, j) => [xx, 'AG-' + (j + 1)]);
-    agList.forEach(([xx, t]) => { page.drawCircle({ x: xx, y: agY, size: 9, borderColor: ink, borderWidth: 1.1, color: rgb(1, 1, 1) });
-      page.drawCircle({ x: xx, y: agY, size: 9, borderColor: ink, borderWidth: 1.1, color: volt, opacity: 0.25 }); txt(t, xx, agY - 2.5, 6.5, FB, 'c'); });
-  } else if (sc === 'none') {
-    // no new transformer: the existing S/S stays or goes, and only the lines change
-    const top = fy - Math.max(24, 0.30 * H), netY = Math.max(floorY + 6, top - bh - Math.max(24, 0.30 * H));
-    const exX = x0 + w * 0.26, lnX = x0 + w * 0.64, gone = i.fate === 'remove';
-    taps.push(exX); if (num(i.nlHT)) taps.push(lnX); feeder();
-    line(exX, fy, exX, top, 1.2);
-    tfBox(exX, top, bw, `${num(i.oldKVA)} KVA`, i.oldPh === '1' ? '1-PHASE T/F' : '3-PHASE T/F', ink, gone);
-    txt(gone ? 'TO BE REMOVED' : 'REMAINS AS IT IS', exX, top - bh - 9, 6.8, FB, 'c');
-    if (gone) leg.push({ s: 'strike', t: 'OLD T/F OUT', opt: 1 });
-    line(exX, top - bh - 12, exX, netY, 1.2); net(exX - 60, x0 + w - 40, netY); txt('EXISTING LT NETWORK (CONSUMERS)', x0 + w - 40, netY - 12, 6.8, F, 'r');
-    if (num(i.nlHT)) { vRed(lnX, fy, netY + 22, s.poles, lineLab(num(i.nlHT), s.poles, s.dp)); tapLab(lnX); }
-    if (num(i.nlLT)) { const ly = (top - bh + netY) / 2; line(exX + 2, ly, exX + 150, ly, 1.3, true, red); txt(`NEW LT ${i.nlLTPh === '1' ? '1-PH' : '3-PH'} AB CABLE ${num(i.nlLT)} MTR`, exX + 8, ly + 4, 6.8, F, null, red); }
-    if (num(i.dlLT)) { strike(exX + 20, netY, lnX - 20, netY); txt(`LT ${num(i.dlLT)} MTR - TO BE DISMANTLED`, (exX + lnX) / 2, netY + 7, 6.8, F, 'c'); leg.push({ s: 'strike', t: `DISMANTLE: ${num(i.dlLT)} MTR LT` }); }
-  } else {
-    // aug / addl / two: one place on the line, the existing S/S at left, the new one in the middle
-    const top = fy - Math.max(24, 0.30 * H), netY = Math.max(floorY + 6, top - bh - Math.max(24, 0.30 * H));
-    const exX = x0 + w * (sc === 'aug' ? 0.20 : 0.20), nwX = x0 + w * (sc === 'aug' ? 0.50 : 0.56);
-    const hv = sc === 'aug' ? num(i.nlHT) > 0 : !s.ul && num(i.nlHT) > 0;
-    if (sc !== 'aug') taps.push(exX);
-    taps.push(nwX); feeder();
-    if (sc === 'aug') {
-      const same = num(s.oldKVA) === num(s.kva) && s.oldPh === s.ph, bi = e.info || {}, newStr = bi.oldBand && bi.newBand ? bi.oldBand !== bi.newBand : true;
-      const oM = s.oldPh === '1' ? 'S' : (i.oldMount === 'S' ? 'S' : 'D');
-      if (hv) { vRed(nwX, fy, top, s.poles, lineLab(num(i.nlHT), s.poles, s.dp)); tapLab(nwX); }
-      else { line(nwX, fy, nwX, top, 1.2); txt('EXISTING JUMPER', nwX + 7, (fy + top) / 2 - 3, 6.8); }
-      const b = tfBox(nwX, top, bw, kva, phT, red);
-      txt(newStr ? `NEW ${poleS}` : `ON THE EXISTING ${poleS}`, nwX + bw / 2 + 8, top - bh / 2 + 2, 7.5);
-      if (newStr) txt(`(${ssP} NOS POLE)`, nwX + bw / 2 + 8, top - bh / 2 - 8, 7);
-      tfBox(exX, top, bw, same ? `${s.oldKVA} KVA` : `${s.oldKVA} KVA`, same ? (oM === 'S' ? 'SINGLE POLE S/S' : 'DOUBLE POLE S/S') : (s.oldPh === '1' ? '1-PHASE T/F' : '3-PHASE T/F'), ink, true);
-      txt(same ? 'EXISTING STRUCTURE' : 'EXISTING T/F', exX, top - bh - 9, 6.8, FB, 'c'); txt(same ? 'TO BE CHANGED' : 'TO BE REMOVED', exX, top - bh - 17, 6.8, F, 'c');
-      arrowTo(exX + bw / 2 + 4, top - bh / 2, nwX - bw / 2 - 4, top - bh / 2, ink); txt(same ? 'SHIFTED TO' : 'REPLACED BY', (exX + nwX) / 2, top - bh / 2 + 4, 6.5, F, 'c');
-      line(nwX, b, nwX, netY, 1.2); net(nwX - 96, nwX + 96, netY); txt('EXISTING LT NETWORK (CONSUMERS)', nwX + 96, netY - 12, 6.8, F, 'r');
-      if (num(i.nlLT)) { const ly = (b + netY) / 2; line(nwX + 2, ly, nwX + 150, ly, 1.3, true, red); txt(`NEW LT ${i.nlLTPh === '1' ? '1-PH' : '3-PH'} AB CABLE ${num(i.nlLT)} MTR`, nwX + 46, ly + 4, 6.8); }
-      if (num(i.dlLT)) { strike(nwX - 96, netY - 0.01, nwX - 20, netY); txt(`LT ${num(i.dlLT)} MTR - TO BE DISMANTLED`, nwX - 100, netY - 3, 6.8, F, 'r'); leg.push({ s: 'strike', t: `DISMANTLE: ${num(i.dlLT)} MTR LT` }); }
-      if (num(i.dlHT)) { strike(x0 + 20, fy - 14, exX - 30, fy - 14); txt(`11 KV LINE ${num(i.dlHT)} MTR - TO BE DISMANTLED`, x0 + 20, fy - 26, 6.8); }
-      leg.splice(1, 0, { s: 'strike', t: same ? 'OLD STRUCTURE OUT' : 'OLD T/F OUT', opt: 1 });
+  heading('EXISTING', lx0, lx1); heading('PROPOSED', rx0, rx1);
+  page.drawLine({ start: { x: mid, y: floorY - 4 }, end: { x: mid, y: y0 + h - 2 }, thickness: 0.7, color: grey, dashArray: [4, 3] });
+  const oPh = m.oldPh === '1' ? '1' : '3', oKVA = num(m.oldKVA), agTot = m.forAG && n ? (n === 1 && !m.agLine ? 2 : n) : 0;
+  // ---------------- EXISTING
+  {
+    const ex = lx0 + lw * 0.38, bw = Math.min(76, lw * 0.36), sx = lx0 + lw * 0.86, taps = [ex];
+    if (num(m.dlHT)) taps.push(sx);
+    feeder(lx0 + 4, lx1, taps, true);
+    line(ex, fy, ex, top, 1.2);
+    if (fate === 'shift' && m.common) {
+      page.drawRectangle({ x: ex - bw / 2 - 6, y: top - bh, width: bw + 12, height: bh, borderColor: ink, borderWidth: 1.3, color: rgb(1, 1, 1) });
+      txt('2 T/F ON ONE', ex, top - bh * 0.45, 7.5, FB, 'c'); txt('COMMON STRUCTURE', ex, top - bh + 4, 6.3, F, 'c');
+    } else tfBox(ex, bw, `${oKVA} KVA`, `${ph(oPh)} T/F, ${mnt(oPh, m.oldMount)}`, ink, fate === 'replace' || fate === 'remove' || (fate === 'shift' && !!m.dSS));
+    const st = { keep: 'REMAINS AS IT IS', replace: 'TO BE REPLACED', shift: m.common ? 'ONE T/F TO BE SHIFTED' : m.dSS ? 'T/F SHIFTED, STRUCTURE OUT' : 'TO BE SHIFTED', remove: 'TO BE REMOVED' }[fate];
+    txt(st, ex, top - bh - 9, fit(st, 6.8, FB, lw * 0.7), FB, 'c', fate === 'keep' ? ink : red);
+    if (fate !== 'keep') leg.push({ s: 'strike', t: 'TO BE DISMANTLED / REMOVED', opt: 1 });
+    line(ex, top - bh - 12, ex, netY, 1.2);
+    const nx0 = lx0 + 10, nx1 = lx1 - 8;
+    if (agTot) {                                       // the AG connections hang on a long LT line today
+      const cn = agTot > 3 ? 3 : agTot, xa = ex + 30, xb = nx1 - 10, stp = cn > 1 ? (xb - xa) / (cn - 1) : 0;
+      if (num(m.dlLT)) strike(ex, netY, nx1, netY); else line(ex, netY, nx1, netY, 1.2);
+      for (let j = 0; j < cn; j++) { const xx = cn > 1 ? xa + j * stp : (xa + xb) / 2; agC(xx, netY - 13, j === cn - 1 && agTot > cn ? 'AG-' + agTot : 'AG-' + (j + 1)); line(xx, netY, xx, netY - 4.5, 1); }
+      if (agTot > cn) txt('. . .', xa + (cn - 1.5) * stp, netY - 16, 8, FB, 'c');
+      const lt0 = num(m.dlLT) ? `LT LINE ${num(m.dlLT)} MTR TO BE DISMANTLED` : 'EXISTING LT LINE';
+      txt(lt0, ex + 5, netY + 5, fit(lt0, 6.5, F, nx1 - ex - 8), F, null, num(m.dlLT) ? red : ink);
     } else {
-      // existing S/S stays (addl) or the common structure (two)
-      line(exX, fy, exX, top, 1.2);
-      if (sc === 'two' && !i.common) {
-        tfBox(exX, top, bw, 'OLD S/S', i.dSS ? 'STRUCTURE' : 'T/F TAKEN OFF', ink, !!i.dSS);
-        txt(i.dSS ? 'TO BE DISMANTLED' : 'STRUCTURE STAYS', exX, top - bh - 9, 6.8, FB, 'c');
-        if (i.dSS) leg.splice(1, 0, { s: 'strike', t: 'OLD STRUCTURE OUT', opt: 1 });
-        arrowTo(exX + bw / 2 + 4, top - bh / 2, nwX - bw / 2 - 4, top - bh / 2, ink); txt('T/F SHIFTED', (exX + nwX) / 2, top - bh / 2 + 4, 6.5, F, 'c');
-      } else if (sc === 'two') {
-        page.drawRectangle({ x: exX - bw / 2 - 6, y: top - bh, width: bw + 12, height: bh, borderColor: ink, borderWidth: 1.3 });
-        txt('2 T/F ON ONE', exX, top - bh * 0.42, 7.5, FB, 'c'); txt('COMMON STRUCTURE', exX, top - bh + 4, 6.5, F, 'c');
-        txt('ONE T/F STAYS', exX, top - bh - 9, 6.8, FB, 'c');
-        arrowTo(exX + bw / 2 + 10, top - bh / 2, nwX - bw / 2 - 4, top - bh / 2, ink); txt('SHIFTED', (exX + nwX) / 2, top - bh / 2 + 4, 6.5, F, 'c');
-      } else if (i.replaced) { tfBox(exX, top, bw, `${i.replaced.kva} KVA`, `IN PLACE OF ${i.replaced.old} KVA`, red); txt('EXISTING T/F REPLACED', exX, top - bh - 9, 6.8, FB, 'c'); }
-      else if (i.removed) { tfBox(exX, top, bw, `${num(i.oldKVA)} KVA`, 'T/F', ink, true); txt('TO BE REMOVED', exX, top - bh - 9, 6.8, FB, 'c'); }
-      else { tfBox(exX, top, bw, 'EXISTING', 'T/F', ink); txt('REMAINS AS IT IS', exX, top - bh - 9, 6.8, FB, 'c'); }
-      if (hv) { vRed(nwX, fy, top, s.poles, lineLab(num(i.nlHT), s.poles, s.dp)); }
-      else { line(nwX, fy, nwX, top, 1.4, true, red); txt(`JUMPER ${s.jumper} MTR`, nwX + 7, (fy + top) / 2 - 3, 6.8); }
-      tapLab(nwX);
-      const b = tfBox(nwX, top, bw, kva, phT, red);
-      txt(`${sc === 'addl' ? (num(i.agN) > 1 ? i.agN + ' NOS ADDITIONAL' : 'ADDITIONAL') : i.common ? 'SEPARATE' : 'NEW'} ${poleS}`, nwX + bw / 2 + 8, top - bh / 2 + 2, 7.5);
-      txt(`(${ssP} NOS POLE${sc === 'addl' && num(i.agN) > 1 ? ' EACH' : ''})${sc === 'two' ? ' - SHIFTED T/F' : ''}`, nwX + bw / 2 + 8, top - bh / 2 - 8, 7);
-      line(exX, top - bh - 12, exX, netY, 1.2);
-      net(exX - 50, nwX + 110, netY); txt('EXISTING LT NETWORK (CONSUMERS)', nwX + 110, netY - 12, 6.8, F, 'r');
-      line(nwX, b, nwX, netY, 1.3, true, red);
-      if (sc === 'addl' && num(i.nlLT)) txt(`NEW LT ${i.nlLTPh === '1' ? '1-PH' : (s.ph === '1' ? '1-PH' : '3-PH')} AB CABLE ${num(i.nlLT)} MTR`, nwX + 6, (b + netY) / 2 - 3, 6.8, F, null, red);
-      else if (sc === 'addl') txt('LT LINK TO THE EXISTING NETWORK', nwX + 6, (b + netY) / 2 - 3, 6.8, F, null, red);
-      if (num(i.dlLT)) { strike(exX + 18, netY, nwX - 18, netY); txt(`LT ${num(i.dlLT)} MTR - TO BE DISMANTLED`, (exX + nwX) / 2, netY + 7, 6.8, F, 'c'); leg.push({ s: 'strike', t: `DISMANTLE: ${num(i.dlLT)} MTR LT` }); }
+      net(nx0, nx1, netY);
+      if (num(m.dlLT)) { strike(ex + 14, netY + 0.01, nx1, netY); const t = `LT ${num(m.dlLT)} MTR ${m.dlLTType === 'bare' ? 'BARE (' + (m.dlCond === 'rabbit' ? 'RABBIT' : 'WEASEL') + ')' : 'AB CABLE'} - TO BE DISMANTLED`;
+        txt(t, nx1, netY - 15, fit(t, 6.5, F, nx1 - nx0), F, 'r', red); }
+      else txt('EXISTING LT NETWORK', nx1, netY - 15, 6.5, F, 'r');
+    }
+    if (num(m.dlHT)) { line(sx, fy, sx, netY + 18, 1.2); strike(sx, fy - 4, sx, netY + 18); vtxt(`11 KV ${num(m.dlHT)} MTR - TO BE DISMANTLED`, sx - 9, netY + 18, fit(`11 KV ${num(m.dlHT)} MTR - TO BE DISMANTLED`, 6.3, F, fy - netY - 24), red); }
+    if (num(m.dlLT) || num(m.dlHT)) leg.push({ s: 'strike', t: `DISMANTLE:${num(m.dlHT) ? ' ' + num(m.dlHT) + ' MTR 11 KV' : ''}${num(m.dlHT) && num(m.dlLT) ? ',' : ''}${num(m.dlLT) ? ' ' + num(m.dlLT) + ' MTR LT' : ''}` });
+  }
+  // ---------------- PROPOSED
+  {
+    const nPh = m.newPh === '1' ? '1' : '3', aPh = m.addPh === '1' ? '1' : '3', bi = e.info || {};
+    const slots = [];
+    if (fate === 'keep') slots.push({ k: 'old', l1: `${oKVA} KVA`, l2: `${ph(oPh)} T/F`, col: ink, n1: 'EXISTING', n2: 'REMAINS', at: 'UL' });
+    if (fate === 'replace') { const same = num(m.newKVA) === oKVA && nPh === oPh, newStr = bi.oldBand && bi.newBand ? bi.oldBand !== bi.newBand : (m.newMount !== m.oldMount);
+      slots.push({ k: 'rep', l1: `${num(m.newKVA)} KVA`, l2: `${ph(nPh)} T/F`, col: red, n1: same ? 'RE-ERECTED' : `IN PLACE OF ${oKVA} KVA`, n2: newStr || same ? `NEW ${mnt(nPh, m.newMount)} S/S` : `SAME ${mnt(nPh, m.newMount)} S/S`, at: 'UL' }); }
+    if (fate === 'shift' && m.common) slots.push({ k: 'old', l1: 'OTHER T/F', l2: 'STAYS', col: ink, n1: 'ON THE COMMON', n2: 'STRUCTURE', at: 'UL' });
+    if (fate === 'shift') slots.push({ k: 'sh', l1: `${oKVA} KVA`, l2: `${ph(oPh)} T/F`, col: red, n1: 'SHIFTED T/F', n2: `NEW ${mnt(oPh, m.newMount)} S/S`, at: lands === 'shift' ? 'L' : 'UL' });
+    const nShow = n > 4 ? [0, 1, 'dots', n - 1] : [...Array(n).keys()];
+    nShow.forEach(j => slots.push(j === 'dots' ? { k: 'dots', at: lands === 'add' ? 'L' : 'UL' }
+      : { k: 'new', l1: `${num(m.addKVA)} KVA`, l2: `${ph(aPh)} T/F`, col: red, n1: m.forAG ? `FOR AG-${j + 1 + (agTot > n ? 1 : 0)}` : 'NEW', n2: `${mnt(aPh, m.addMount)} S/S`, at: lands === 'add' ? 'L' : 'UL', ag: m.forAG ? j + 1 + (agTot > n ? 1 : 0) : 0 }));
+    if (num(m.nlHT) && !lands) slots.push({ k: 'line', at: 'line' });
+    const N2 = Math.max(1, slots.length), sw = (rx1 - rx0 - 8) / N2, bw = Math.max(40, Math.min(74, sw - 12));
+    slots.forEach((q, j) => { q.x = rx0 + 4 + sw * (j + 0.5); });
+    const L = slots.filter(q => q.at === 'L'), ulT = slots.filter(q => q.at === 'UL' && q.k !== 'dots').map(q => q.x);
+    const tapX = L.length ? Math.max(rx0 + 8, L[0].x - Math.min(34, sw * 0.42)) : null, ln = slots.find(q => q.k === 'line');
+    feeder(rx0, rx1, ulT.concat(tapX != null ? [tapX] : [], ln ? [ln.x] : []), false);
+    if (!slots.length) txt('NO S/S AT THIS PLACE', (rx0 + rx1) / 2, (fy + netY) / 2, 7.5, FB, 'c');
+    // the new 11 KV line: from the tapping pole down, then along to the S/S it serves
+    if (L.length) {
+      const xe = L[L.length - 1].x; line(tapX, fy, tapX, busY, 1.4, true, red); line(tapX, busY, xe, busY, 1.4, true, red);
+      const path = (fy - busY) + (xe - tapX), np = s.poles, cm = Math.max(0, Math.min(np, poleFit(path)));
+      for (let q = 1; q <= cm; q++) { const d = path * q / (cm + 1), px = d <= fy - busY ? tapX : tapX + d - (fy - busY), py = d <= fy - busY ? fy - d : busY;
+        if (py === busY && L.some(z => Math.abs(px - z.x) < 6)) continue; cross(px, py, 3, red); }
+      const lt = `${num(m.nlHT)} MTR 11 KV ${ph(m.nlPh)} LINE, ${np} POLE${s.dp ? ' + ' + s.dp + ' DP' : ''}${cm < np ? ' (IN PART)' : ''}`;
+      txt(lt, tapX + 7, busY + 8, fit(lt, 7, FB, rx1 - tapX - 10), FB, null, red);
+      const tw = s.tapNo ? `POLE NO. ${s.tapNo}` : 'TAPPING POLE', tl = F.widthOfTextAtSize(tw, 6.5) + 8, blocked = ulT.some(xx => xx < tapX && xx > tapX - tl - 4) || tapX - tl < rx0;
+      txt(tw, blocked ? tapX + 6 : tapX - 4, fy - 11, 6.5, FB, blocked ? null : 'r');
+    }
+    if (ln) { line(ln.x, fy, ln.x, netY + 8, 1.4, true, red); const np = s.poles, cm = Math.max(0, Math.min(np, poleFit(fy - netY - 8)));
+      for (let q = 1; q <= cm; q++) cross(ln.x, fy - (fy - netY - 8) * q / (cm + 1), 3, red);
+      vtxt(`NEW 11 KV ${num(m.nlHT)} MTR, ${np} POLE`, ln.x - 9, netY + 10, fit(`NEW 11 KV ${num(m.nlHT)} MTR, ${np} POLE`, 6.5, F, fy - netY - 20), red); }
+    // the sub-stations
+    slots.forEach(q => {
+      if (q.k === 'line') return;
+      if (q.k === 'dots') { txt('. . .', q.x, top - bh / 2 - 3, 10, FB, 'c', red); txt(`${n} NOS IN ALL`, q.x, top - bh - 9, 6.3, FB, 'c', red); return; }
+      if (q.at === 'UL') line(q.x, fy, q.x, top, q.k === 'old' || q.k === 'rep' ? 1.2 : 1.4, !(q.k === 'old' || q.k === 'rep'), q.k === 'old' || q.k === 'rep' ? ink : red);
+      else line(q.x, busY, q.x, top, 1.4, true, red);
+      tfBox(q.x, bw, q.l1, q.l2, q.col);
+      txt(q.n1, q.x, top - bh - 8, fit(q.n1, 6.3, FB, sw - 4), FB, 'c', q.col); txt(q.n2, q.x, top - bh - 15.5, fit(q.n2, 6.2, F, sw - 4), F, 'c', q.col);
+    });
+    // LT side: the network, or each AG connection on its own T/F
+    const boxes = slots.filter(q => q.k !== 'line' && q.k !== 'dots'), ly = top - bh - 19;
+    if (boxes.length) {
+      const netCols = boxes.filter(q => !q.ag), xa = Math.max(rx0 + 6, Math.min(...boxes.map(q => q.x)) - 30), xb = Math.min(rx1 - 6, Math.max(...netCols.map(q => q.x).concat([xa + 60])) + 30);
+      const oldLn = q => (q.k === 'old' || q.k === 'rep' ? [1.2, false, ink] : [1.3, true, red]);
+      if (netCols.length && !agTot) { net(xa, xb, netY); netCols.forEach(q => line(q.x, ly, q.x, netY, ...oldLn(q))); txt('EXISTING LT NETWORK', xb, netY - 15, 6.5, F, 'r'); }
+      else if (netCols.length && agTot === 2 && n === 1) netCols.forEach(q => { line(q.x, ly, q.x, netY + 1, ...oldLn(q)); agC(q.x, netY - 8, 'AG-1'); });   // two AG on one T/F: the first stays on it
+      else if (netCols.length) netCols.forEach(q => { line(q.x, ly, q.x, netY, ...oldLn(q)); net(q.x - 22, q.x + 22, netY); txt('LT NETWORK', q.x, netY - 15, fit('LT NETWORK', 6.3, F, sw - 6), F, 'c'); });
+      boxes.filter(q => q.ag).forEach(q => { line(q.x, ly, q.x, netY + 1, 1.3, false, red); agC(q.x, netY - 8, 'AG-' + q.ag); });
+      if (num(m.nlLT)) {                               // the new LT AB cable: along the new T/F's link, or as an extension of the network
+        const src = boxes.find(q => q.k === 'new' && !q.ag) || boxes.find(q => q.k === 'sh') || boxes[0], t1 = `NEW LT ${ph(m.nlLTPh)} AB CABLE`, t2 = `${num(m.nlLT)} MTR`;
+        if (src.col === red) { const left = src.x - rx0 > 84, yy = (ly + netY) / 2;
+          txt(t1, left ? src.x - 4 : src.x + 4, yy + 2, fit(t1, 6.3, F, 80), F, left ? 'r' : null, red); txt(t2, left ? src.x - 4 : src.x + 4, yy - 6, 6.3, FB, left ? 'r' : null, red); }
+        else { const xa2 = Math.min(rx1 - 70, src.x + 34), xb2 = Math.min(rx1 - 4, xa2 + 74), yy = netY + 12;
+          line(src.x, yy, xb2, yy, 1.3, true, red); line(src.x, yy, src.x, netY, 1.3, true, red);
+          txt(t1, xb2, yy + 4, fit(t1, 6.3, F, xb2 - src.x - 4), F, 'r', red); txt(t2, xb2, yy - 7.5, 6.3, FB, 'r', red); }
+      }
     }
   }
-  if (num(i.dlHT) && sc !== 'aug') { const xa = x0 + w * 0.72, xb = x0 + w - 24; strike(xa, fy - 20, xb, fy - 20);
-    txt(`11 KV LINE ${num(i.dlHT)} MTR - TO BE DISMANTLED`, xb, fy - 32, 6.8, F, 'r'); leg.push({ s: 'strike', t: `DISMANTLE: ${num(i.dlHT)} MTR 11 KV` }); }
   const T = s.tot || {};
   if (T.oh) leg.push({ s: 'dot', t: `11 KV LINE: ${T.oh} MTR` });
   if (T.lt) leg.push({ s: 'dot', t: `LT LINE: ${T.lt} MTR` });
@@ -7860,6 +7908,7 @@ async function sldMake() {
     const gS = gpsParse(x.gpsS), gT = gpsParse(x.gpsT), gc = sldGpsCheck(e), QW = gS ? 92 : 0;
     const rowsD = [['Name of Applicant', h.applicant], ['Connected Load & Category', x.loadKW || h.load], ['Locality', h.locality],
       ['11 KV Feeder', h.feeder], ['Name of GSS', h.gss ? '33/11 KV GSS ' + h.gss : ''], ['Sub-Division', x.subdiv]];
+    if (e.type === 'sis') { const tt = sisTFText(e); rowsD.splice(2, 0, ['Existing T/F', tt[0]], ['Proposed T/F', tt[1]]); }
     if (gS || gT) rowsD.push(['GPS location', [gS ? 'Site: ' + gpsNE(gS) : '', gT ? 'Tapping pole: ' + gpsNE(gT) : '', gc ? `(${gc.d} Mtr apart)` : ''].filter(Boolean).join('; ')]);
     const ptsD = (x.notes && x.notes.length ? x.notes : sldNotes(e, x));
     const SIGN_H = 52, lw0 = 150, vw0 = W - 2 * M - lw0 - (QW ? QW + 10 : 0);
