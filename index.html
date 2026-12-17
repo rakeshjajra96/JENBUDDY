@@ -642,6 +642,17 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 .sldpv{display:flex;align-items:center;justify-content:center;min-height:120px;margin:10px 0 6px;padding:8px;border:1px dashed var(--rule-2);border-radius:8px;background:var(--tint)}
 .sldpv img{max-width:100%;max-height:260px;border-radius:4px;background:#fff}
 .sldpv span{color:var(--muted);font-size:13.5px;text-align:center;max-width:44ch}
+.pvw{margin-top:12px}
+.pvw .pvtabs{margin:6px 0 8px}
+.pvw .pvtabs button{min-height:36px;font-size:13px}
+.pvbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:120px;padding:8px;border:1px solid var(--rule-2);border-radius:8px;background:var(--tint);cursor:zoom-in;font:inherit;color:inherit}
+.pvbox canvas{display:block;max-width:100%;background:#fff;border-radius:2px;box-shadow:0 1px 5px rgba(15,37,58,.22)}
+.pvbox em{position:absolute;inset:auto 10px 10px;font-style:normal;font-size:12.5px;color:var(--muted);text-align:center}
+.pvbox em[hidden]{display:none}
+.pvfull{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:#26313D}
+.pvfull .pvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));color:#fff;font-size:13.5px;font-weight:600}
+.pvfull .pvscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px}
+.pvfull canvas{display:block;background:#fff;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 
 /* night look: surfaces that are meant to stay dark keep their own colour */
 :root{--bar:#15253A;--on-bar:#FFFFFF}
@@ -806,6 +817,7 @@ details.adv .grid2{margin:0}
 .support .sp-t b{display:block;font-size:15px}.support .sp-t span{display:block;font-size:13.5px;color:#4A3D00}
 .support .sp-go{margin-left:auto;font:700 14px/1 var(--fh);background:var(--volt);border:1px solid var(--volt-deep);border-radius:8px;padding:10px 12px;color:#1F1800;white-space:nowrap}
 [data-theme="dark"] .support{background:#2A2410;color:#FFE9A3}[data-theme="dark"] .support .sp-t span{color:#E9D58A}
+.lg-links{display:flex;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:13.5px}.lg-links button{white-space:nowrap;background:none;border:0;padding:6px 0;color:#CFE0FF;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .lg-help{display:block;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(242,183,5,.14);border:1.5px solid rgba(242,183,5,.6);color:#FFD23F;font-size:13.5px;line-height:1.45;text-decoration:none;text-align:center}
 .lg-help b{color:#fff}
 .lncard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:#EAF2FF;border:2px solid #9DB9E8;color:var(--ink)}
@@ -827,6 +839,30 @@ details.adv .grid2{margin:0}
 .ln-rule span{flex:1;min-width:0;overflow-wrap:anywhere}
 .newhere b{font-size:17px;display:block}.newhere span{font-size:13.5px;color:#BFD0E2}
 .newhere .btn{flex:none}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--blue,#1F5FD6);text-decoration:underline;cursor:pointer}
+.qsex{margin:4px 0 10px;border:1px solid var(--rule-2);border-radius:8px;padding:8px 12px;background:var(--tint)}
+.qsex summary{cursor:pointer;font-weight:600;font-size:14px}
+.qsex pre{margin:8px 0 4px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+.qsex p{margin:4px 0;font-size:13px;color:var(--muted)}
+#qsT{width:100%;min-height:180px;font:15px/1.5 inherit;font-family:inherit;resize:vertical}
+.qsprev{margin:4px 0 6px}
+.qs-sum{font-size:14px;margin:6px 0}
+.qs-tab{width:100%;border-collapse:collapse;font-size:13.5px}
+.qs-tab th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--rule-2)}
+.qs-tab td{padding:5px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+.qs-tab td small{color:var(--muted)}
+.qs-tab tr.qs-g td{font-weight:700;background:var(--tint);padding-top:7px}
+.qshelp{margin-top:14px;padding:12px;border-radius:10px;border:1px dashed var(--rule-2);font-size:13.5px;line-height:1.5}
+.qshelp .btnrow{margin-top:8px}
+.gs{margin:14px 0 4px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#15253A,#223C5A);color:#fff}
+.gs-h b{font-size:17px;display:block}.gs-h span{font-size:13.5px;color:#BFD0E2}
+.gs-s{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.gs-s i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--fb);font-style:normal;border:1.5px solid #9FB6CF;color:#fff}
+.gs-s.done i{background:#2FA36B;border-color:#2FA36B}
+.gs-s div{flex:1;min-width:0}.gs-s div b{display:block;font-size:14.5px}.gs-s div span{font-size:12.5px;color:#BFD0E2}
+.gs-s.done div b{color:#D5E2EF}
+.gs-s .btn{flex:none}
+.gs-help{display:block;margin-top:12px;font-size:12.5px;color:#FFD86B;text-decoration:underline}
 
 .qsum-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .qsum-h small{font-size:13px;color:var(--muted,#5B6B7B);font-weight:600;margin-left:6px}
@@ -949,7 +985,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '11.12.2026 22:15';
+const APP_VERSION = '17.12.2026 09:15';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -3997,6 +4033,7 @@ function go(view, push) {
 }
 window.addEventListener('popstate', e => {
   if (App.ignorePop) { App.ignorePop = false; return; }
+  if (typeof pvClose === 'function' && pvClose()) { if (App.sheetOpen) history.pushState({ sheet: 1 }, ''); return; }   // the big SLD preview closes first
   if (App.sheetOpen) { closeSheet(true); return; }
   if (App.view === 'vr' && typeof VR === 'object' && VR.cur) { VR.cur = null; VR.prop = null; renderVR(); window.scrollTo(0, 0); return; }   // back to the feeder list
   const v = (e.state && e.state.v) || 'home'; go(v, false);
@@ -4116,10 +4153,10 @@ function viewHome() {
     <div><b>${mVal >= 1e7 ? 'Rs. ' + (mVal / 1e7).toFixed(2) + ' Cr' : mVal >= 1e5 ? 'Rs. ' + (mVal / 1e5).toFixed(2) + ' L' : fmtRs(mVal)}</b><span>value this month</span></div>
     <div><b>${pend || appr}</b><span>${pend ? 'with A.En.' : 'approved'}</span></div></div>
   <div id="lnHome">${typeof lnHomeCard === 'function' ? lnHomeCard() : ''}</div>
-  ${canCreate() && !App.estimates.length ? `<div class="newhere"><div><b>New here? Make your first estimate</b><span>We'll show you each step — about a minute.</span></div><button class="btn btn-volt btn-sm" data-new="nc">Start</button></div>` : ''}
+  ${isJEn() && FI.dir && !fiCount() && (PROFILE.fi || PROFILE.vr) ? qsHomeCard() : ''}
+  ${canCreate() && !App.estimates.length && !(isJEn() && FI.dir && !fiCount() && (PROFILE.fi || PROFILE.vr)) ? `<div class="newhere"><div><b>New here? Make your first estimate</b><span>We'll show you each step — about a minute.</span></div><button class="btn btn-volt btn-sm" data-new="nc">Start</button></div>` : ''}
   ${canCreate() ? `<section class="blk"><div class="blk-h"><h2>Make an estimate</h2><span>${App.estimates.length} saved</span></div>
     <div class="tiles">${(App.estimates.length >= 3 ? estTiles.slice().sort((a, b) => App.estimates.filter(x => x.type === b[0]).length - App.estimates.filter(x => x.type === a[0]).length) : estTiles).map(([k, ic, t, s2]) => tile(`data-new="${k}"`, ic, t, s2)).join('')}</div></section>` : ''}
-  ${isJEn() && FI.dir && !fiCount() ? `<div class="newhere"><div><b>Add your GSS and 11 KV feeders</b><span>Fill one Excel — GSS, feeders, FI and DTC schedule — and import it in one go.</span></div><button class="btn btn-volt btn-sm" data-act="setupui">Start</button></div>` : ''}
   ${PROFILE.vr && isJEn() ? `<div class="newhere"><div><b>Technical Feasibility Report (TFR)</b><span>Pick the feeder and the load point. VR before / after and the Amps are worked out for you.</span></div><button class="btn btn-volt btn-sm" data-act="tfrstart">Make TFR</button></div>` : ''}
   ${PROFILE.fi ? `<section class="blk"><div class="blk-h"><h2>Feeder in-charge</h2><span>${fiCount()} feeders</span></div>
     <div class="tiles">
@@ -4854,7 +4891,7 @@ function refreshCalc(full) {
   if (full) { const mc = $('#matCard'); if (mc) mc.innerHTML = matCard(e); }
 }
 function doBuild() {
-  const e = App.est, N = App.settings.norms; if (e.type === 'ma') return;
+  const e = App.est, N = App.settings.norms; fiLearnHead(e); if (e.type === 'ma') return;
   const go2 = () => {
     if (e.type === 'ht') {
       const b = buildHT(e.inp, N, App.cat);
@@ -5324,17 +5361,45 @@ function cleanSketch(im) {
   const g2 = sm2.getContext('2d'); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(out, 0, 0, sm2.width, sm2.height);
   return sm2;
 }
-/* the photo as it is, or cleaned; PNG keeps the clean lines sharp */
-function sketchUrl(im, clean) {
-  if (clean) { try { const c = cleanSketch(im); if (c) return c.toDataURL('image/png'); } catch (er) { console.warn('sketch', er); } }
+/* a cleaned sketch saved as a palette PNG: white plus 12 shades of each pen colour, one byte a pixel, packed.
+   The same picture as an ordinary PNG, at a fraction of the size on the phone and in the cloud. */
+const SK_PEN = [[24, 24, 30], [22, 48, 150], [200, 30, 30]], SK_LV = 12;
+let SK_CRC = null;
+function skCrc(b) { if (!SK_CRC) { SK_CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; SK_CRC[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = SK_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function palPng(c) {
+  if (typeof CompressionStream === 'undefined') return c.toDataURL('image/png');          // an older phone: an ordinary PNG
+  const w = c.width, h = c.height, px = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const pal = [[255, 255, 255]]; SK_PEN.forEach(P => { for (let l = 1; l <= SK_LV; l++) pal.push(P.map(v => Math.round(255 - l / SK_LV * (255 - v)))); });
+  const V = SK_PEN.map(P => [255 - P[0], 255 - P[1], 255 - P[2]]), VV = V.map(v => v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  const raw = new Uint8Array((w + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const j = (y * w + x) * 4, dr = 255 - px[j], dg = 255 - px[j + 1], db = 255 - px[j + 2]; let best = 0;
+    if (dr + dg + db > 6) { let bd = Infinity;
+      for (let p = 0; p < 3; p++) { const v = V[p], a = Math.max(0, Math.min(1, (dr * v[0] + dg * v[1] + db * v[2]) / VV[p])), l = Math.round(a * SK_LV); if (!l) continue;
+        const er = dr - l / SK_LV * v[0], eg = dg - l / SK_LV * v[1], eb = db - l / SK_LV * v[2], dist = er * er + eg * eg + eb * eb; if (dist < bd) { bd = dist; best = 1 + p * SK_LV + l - 1; } } }
+    raw[y * (w + 1) + 1 + x] = best; }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
+  const chunk = (type, data) => { const b = new Uint8Array(12 + data.length), dv = new DataView(b.buffer); dv.setUint32(0, data.length);
+    for (let k = 0; k < 4; k++) b[4 + k] = type.charCodeAt(k); b.set(data, 8); dv.setUint32(8 + data.length, skCrc(b.subarray(4, 8 + data.length))); parts.push(b); };
+  const hd = new Uint8Array(13), hv = new DataView(hd.buffer); hv.setUint32(0, w); hv.setUint32(4, h); hd[8] = 8; hd[9] = 3;
+  chunk('IHDR', hd); chunk('PLTE', new Uint8Array(pal.flat())); chunk('IDAT', z); chunk('IEND', new Uint8Array(0));
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; parts.forEach(p => { all.set(p, at); at += p.length; });
+  let bin = ''; for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
+  return 'data:image/png;base64,' + btoa(bin);
+}
+/* the photo as it is, or cleaned (a palette PNG keeps the clean lines sharp and small) */
+async function sketchUrl(im, clean) {
+  if (clean) { try { const c = cleanSketch(im); if (c) { try { return await palPng(c); } catch (er) { return c.toDataURL('image/png'); } } } catch (er) { console.warn('sketch', er); } }
   return toCanvas(im, 1600).toDataURL('image/jpeg', 0.85);
 }
 /* rotate a stored picture a quarter turn (clockwise, or anticlockwise with left) */
-function rotUrl(u, left) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalHeight; c.height = im.naturalWidth; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); if (left) { g.translate(0, c.height); g.rotate(-Math.PI / 2); } else { g.translate(c.width, 0); g.rotate(Math.PI / 2); } g.drawImage(im, 0, 0); res(u.startsWith('data:image/png') ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85)); }; im.onerror = () => rej(new Error('Could not read the picture')); im.src = u; }); }
+function rotUrl(u, left) { return new Promise((res, rej) => { const im = new Image(); im.onload = async () => { const c = document.createElement('canvas'); c.width = im.naturalHeight; c.height = im.naturalWidth; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); if (left) { g.translate(0, c.height); g.rotate(-Math.PI / 2); } else { g.translate(c.width, 0); g.rotate(Math.PI / 2); } g.drawImage(im, 0, 0); if (!u.startsWith('data:image/png')) { res(c.toDataURL('image/jpeg', 0.85)); return; } try { res(await palPng(c)); } catch (er) { res(c.toDataURL('image/png')); } }; im.onerror = () => rej(new Error('Could not read the picture')); im.src = u; }); }
 async function sldPhoto(e, im) {
   const x = e.sld || (e.sld = {});
   toast(x.scan !== false ? 'Cleaning the sketch…' : 'Adding the photo…'); await new Promise(r => setTimeout(r, 60));
-  let u = sketchUrl(im, x.scan !== false);
+  let u = await sketchUrl(im, x.scan !== false);
   for (let k = 0; k < (num(x.rot) % 4); k++) u = await rotUrl(u);
   App.slds[e.id] = u; x.img = true; x.mode = 'photo'; await Store.set('sld:' + e.id, u); touch();
 }
@@ -5350,7 +5415,7 @@ async function onFile(t) {
     if (kind === 'backup') { await restoreBackup(file); return; }
     const im = await readImage(file);
     if (kind === 'map') {
-      const e = App.est; if (e.mapScan !== false) { toast('Cleaning the sketch…'); await new Promise(r => setTimeout(r, 60)); } const u = sketchUrl(im, e.mapScan !== false);
+      const e = App.est; if (e.mapScan !== false) { toast('Cleaning the sketch…'); await new Promise(r => setTimeout(r, 60)); } const u = await sketchUrl(im, e.mapScan !== false);
       App.maps[e.id] = u; e.hasMap = true; await Store.set('map:' + e.id, u); touch(); const pc = $('#pdfCard'); if (pc) pc.innerHTML = pdfCard(e); toast('Site map added');
     } else if (kind === 'sldimg') {
       const e = App.est; (App.sldRaw || (App.sldRaw = {}))[e.id] = skKeep(im); (e.sld || (e.sld = {})).rot = 0;
@@ -5518,7 +5583,7 @@ function viewMore() {
   ${supportCard()}
   ${typeof cloudCard === 'function' ? cloudCard() : ''}
   ${typeof lnSettingsCard === 'function' ? lnSettingsCard() : ''}
-  <div class="card"><div class="h3">Directory</div><div class="reg" style="margin:0"><button class="reg-row" data-go="fi"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder in-charge list</span><span class="reg-d">Tap to call or WhatsApp</span></button><button class="reg-row" data-act="setupui"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder setup (one Excel)</span><span class="reg-d">GSS, 11 KV feeders, FI and DTC schedule in one file</span></button>${REG_ON ? `<button class="reg-row" data-go="regs"><span class="reg-ic">${I.saved2}</span><span class="reg-t">Office registers</span><span class="reg-d">Applications, SCO, SJO, indent, T/F burnt, DC, tripping, PTW, complaints, dak</span></button>` : ''}</div></div>
+  <div class="card"><div class="h3">Directory</div><div class="reg" style="margin:0"><button class="reg-row" data-go="fi"><span class="reg-ic">${I.fi}</span><span class="reg-t">Feeder in-charge list</span><span class="reg-d">Tap to call or WhatsApp</span></button><button class="reg-row" data-act="qsetup"><span class="reg-ic">${I.fi}</span><span class="reg-t">Add feeders (type or paste)</span><span class="reg-d">GSS, 11 KV feeders, FI and DTC schedule in one file</span></button>${REG_ON ? `<button class="reg-row" data-go="regs"><span class="reg-ic">${I.saved2}</span><span class="reg-t">Office registers</span><span class="reg-d">Applications, SCO, SJO, indent, T/F burnt, DC, tripping, PTW, complaints, dak</span></button>` : ''}</div></div>
   <div class="card"><div class="h3">Signatures</div><p class="hint">Sign on plain white paper with a dark pen and take a photo. The background is removed automatically.</p>${sig('jen', 'J.En. (mine)')}${sig('aen', 'A.En.')}</div>
   <div class="card"><div class="h3">Printed on every estimate</div><div class="grid2">${sf('Office line', 'office')}${sf('X.En. signature label', 'xen')}${sf('A.En. signature label', 'aen')}${sf('J.En. signature label', 'jen')}${sf('Rate list line', 'sirLabel')}</div></div>
   <div class="card"><div class="h3">Quantity rules</div><p class="hint">Used when an estimate is built. Change only if your norm changes.</p><div class="grid3">
@@ -5832,7 +5897,7 @@ function renderDir(full) {
     <button class="btn btn-quiet btn-sm" data-act="fiselmode">${FI.selMode ? 'Done selecting' : 'Select FIs'}</button>
     <button class="btn btn-volt btn-sm" data-act="fimsg" data-who="${FI.selMode && selN ? 'sel' : 'all'}">${FI.selMode && selN ? `Message ${selN} selected` : 'Message all FIs'}</button>
     <button class="btn btn-quiet btn-sm" data-act="fiaddgss">Add GSS</button>
-    <button class="btn btn-volt btn-sm" data-act="setupui">Feeder setup (one Excel)</button>
+    <button class="btn btn-volt btn-sm" data-act="qsetup">Add feeders (type or paste)</button>
     <button class="btn btn-quiet btn-sm" data-act="fiimp">Import from Excel</button></div>
   <div class="btnrow" style="margin:-4px 0 12px"><button class="btn btn-quiet btn-sm" data-act="fivcf">Make broadcast list</button>
     <button class="btn btn-quiet btn-sm" data-act="fitpl">Edit messages</button></div>`;
@@ -6624,7 +6689,7 @@ function setupFormat() {
   deliver(u, 'JenBuddy_Feeder_Setup.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Feeder setup format');
 }
 function setupUI() {
-  openSheet(`<p class="hint" style="margin-top:0">All your GSS and 11 KV feeders, with their FI and DTC schedule, go into the app in one go.</p>
+  openSheet(`<p class="hint" style="margin-top:0">All your GSS and 11 KV feeders, with their FI and DTC schedule, go into the app in one go. <b>Easier:</b> <button class="linkbtn" data-act="qsetup">type or paste the feeder names instead</button> — no Excel needed.</p>
     <ol class="hint" style="padding-left:18px;margin:6px 0 10px">
       <li><b>Download the blank Excel format</b> (two sheets: Feeders and DTC schedule; the line at the top of each sheet says what to fill).</li>
       <li><b>Feeders</b> sheet — one row per feeder: GSS, P/T MVA, feeder, feeder code, conductor, Rural / Urban, FI name and mobile.</li>
@@ -6693,11 +6758,205 @@ async function setupImport(file) {
     if (App.view === 'vr') { VR.cur = null; renderVR(); }
   } catch (e) { openSheet(`<p style="font-size:16px">${esc(e.message || String(e))}</p><div class="btnrow"><button class="btn btn-ink" data-act="closesheet">OK</button></div>`, 'Could not read'); }
 }
+/* ---------------- quick feeder setup: type or paste, no Excel ---------------- */
+/* New J.En. got stuck at the Excel step (Dec 2026: not one new account had a feeder list). Here the list is typed or
+   pasted — from WhatsApp, from an Excel copy, or the message the admin sends back — and read line by line: a GSS line,
+   then its feeders, with the FI name and mobile when given. Nothing already in the app is deleted. */
+const QS = { txt: '', gss: '', area: '', t: 0 };
+const QS_GSSW = '(?:33\\s*\\/\\s*11\\s*k\\.?v\\.?\\s*)?(?:g\\.?s\\.?s\\.?|s\\/s|sub\\s*-?\\s*station|grid)';
+const QS_GSS_A = new RegExp('^' + QS_GSSW + '(?![a-z])', 'i'), QS_GSS_Z = new RegExp('(?:^|[^a-z])' + QS_GSSW + '\\s*$', 'i');
+const QS_MOB = /(^|[^\d])(?:\+?91[\s-]*)?([6-9](?:[\s-]?\d){9})(?!\d)/;
+function qsKey(x) { return normFeeder(x) || String(x == null ? '' : x).toLowerCase().replace(/[\s.,:;\-–—_/()[\]]+/g, ''); }   // Hindi names too
+function qsClean(x) { return String(x == null ? '' : x).replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '').replace(/\s+/g, ' ').trim(); }
+function qsGssName(x) {
+  let g = qsClean(x).replace(/\(?\s*\d+(?:\.\d+)?\s*m\.?v\.?a\.?\s*\)?/i, ' ').replace(/[\s:\-–—.]+$/, '').trim();
+  g = g.replace(new RegExp('^' + QS_GSSW + '\\s*[:\\-–—.]?\\s*', 'i'), '').replace(new RegExp('\\s*' + QS_GSSW + '$', 'i'), '');
+  return g.replace(/^(?:33\s*\/\s*11\s*k\.?v\.?)\s*/i, '').trim();
+}
+function qsFeederName(x) {
+  return qsClean(x).replace(/^feeder\s*(?:name)?\s*[:\-–—.]?\s*/i, '').replace(/^11\s*k\.?v\.?\s*/i, '')
+    .replace(/\s*(?:11\s*k\.?v\.?\s*)?feeder\s*$/i, '').replace(/^[\s:\-–—.,]+|[\s:\-–—.,]+$/g, '').trim();
+}
+function qsMob(s) { const m = String(s || '').match(QS_MOB); return m ? { mob: m[2].replace(/\D/g, '').slice(-10), rest: String(s).replace(m[0], m[1] + ' ') } : { mob: '', rest: String(s || '') }; }
+const QS_LABEL = /(?:^|\s)(?:f\.\s?i\.?|fi|feeder\s*in-?\s*charge|in-?\s*charge|lineman|l\/m|mob(?:ile)?(?:\s*no)?|ph(?:one)?(?:\s*no)?|m\.?\s?no|contact(?:\s*no)?)\s*[:\-.]?(?=\s|$)/gi;
+function qsIsCode(p) { return /^[a-z]{0,4}[\s\-/]?\d[\d\-/]{2,}[a-z]?$/i.test(p) && !QS_MOB.test(p); }
+/* one typed / pasted feeder piece: "Theekriya - Ramesh 98290 12345" */
+function qsPiece(s) {
+  const mm = qsMob(s); let t = mm.rest.replace(/[()[\]]/g, ' | ').replace(QS_LABEL, ' | ');
+  const parts = t.split(/\s*(?:\||,|;|\t|\s[-–—]\s|\s\/\s|:)\s*/).map(qsClean).filter(p => p && !/^\d{1,3}$/.test(p));
+  let code = '', txt = [];
+  parts.forEach(p => { if (!code && qsIsCode(p)) code = p; else txt.push(p); });
+  return { name: qsFeederName(txt[0] || ''), fi: qsClean(txt.slice(1).join(' ')), mob: mm.mob, code };
+}
+function qsParse(txt, defGss) {
+  const list = [], bad = []; let gss = '', head = null, last = null;
+  const def = qsGssName(defGss || '');
+  const add = (g, r) => {
+    if (!r.name || r.name.length < 2 || /^(total|s\.?\s?no|sr\.?|feeder|gss|name)$/i.test(r.name)) return;
+    const k = qsKey(g) + '|' + qsKey(r.name), ex = list.find(x => x.k === k);
+    if (ex) { if (r.fi && !ex.fi) ex.fi = r.fi; if (r.mob && !ex.mob) ex.mob = r.mob; if (r.code && !ex.code) ex.code = r.code; last = ex; return; }
+    list.push(last = Object.assign({ k, gss: g, name: r.name, fi: r.fi || '', mob: r.mob || '', code: r.code || '' }));
+  };
+  String(txt || '').replace(/\r/g, '').split('\n').forEach(raw => {
+    let line = raw.replace(/\u00a0/g, ' ');
+    if (!line.trim()) return;
+    if (line.includes('\t')) {                                     // rows copied from Excel / Google Sheets
+      const cells = line.split('\t').map(qsClean);
+      const isHead = cells.some(c => /feeder/i.test(c)) && !cells.some(c => QS_MOB.test(c));
+      if (isHead) {
+        const at = (re, not) => cells.findIndex(h => h && re.test(h) && !(not && not.test(h)));
+        const fi1 = at(/\bf\.?i\b|in.?charge|lineman/i, /mob|phone|code/i);
+        head = { g: at(/gss|sub.?station|s\/s/i, /mva|capacity/i), f: at(/feeder/i, /code|in.?charge|\bfi\b|mob/i),
+          fi: fi1 >= 0 ? fi1 : at(/\bname\b/i, /mob|phone|code|feeder|gss/i), mob: at(/mob|phone|contact/i), code: at(/code/i) };
+        if (head.f < 0) head = null; return;
+      }
+      if (head) {
+        const g = head.g >= 0 && cells[head.g] ? qsGssName(cells[head.g]) : ''; if (g) gss = g;
+        add(gss || def, { name: qsFeederName(cells[head.f] || ''), fi: head.fi >= 0 ? qsClean(cells[head.fi]) : '',
+          mob: head.mob >= 0 ? qsMob(cells[head.mob]).mob : '', code: head.code >= 0 ? qsClean(cells[head.code]) : '' });
+        return;
+      }
+      let mob = ''; const txt2 = [];                               // no heading row: guess GSS, feeder, FI from the order
+      cells.forEach(c => { if (!c) return; const m = qsMob(c); if (m.mob && !mob && !qsClean(m.rest)) { mob = m.mob; return; } if (/^\d{1,4}\.?$/.test(c)) return; txt2.push(c); });
+      if (!txt2.length) return;
+      if (txt2.length >= 3 || (txt2.length === 2 && !gss && !def)) { gss = qsGssName(txt2[0]); add(gss, { name: qsFeederName(txt2[1]), fi: txt2[2] || '', mob }); }
+      else add(gss || def, { name: qsFeederName(txt2[0]), fi: txt2[1] || '', mob });
+      return;
+    }
+    let s = qsClean(line.replace(/[*~]+/g, ' ').replace(/(^|\s)_+|_+(\s|$)/g, '$1$2')).replace(/^(?:[-•·▪►➤✓✔]+|\(?\d{1,3}[.)]|\d{1,3}\s+[-–—])\s*/, '');   // WhatsApp bold / italics, bullets, numbering
+    if (!s) return;
+    const ci = s.indexOf(':'), sp = s.match(/\s*(?::|\s[-–—]\s)\s*/);
+    const left = sp ? s.slice(0, sp.index) : s, right = sp ? s.slice(sp.index + sp[0].length) : '';
+    const leftGss = (QS_GSS_A.test(left.trim()) || QS_GSS_Z.test(left.trim())) && !QS_MOB.test(left);
+    if (leftGss || (ci >= 0 && !qsClean(s.slice(ci + 1)) && !QS_MOB.test(s) && !/^(f\.?i|in.?charge|lineman|mob)/i.test(s.trim()))) {
+      const g = qsGssName(left); if (!g) { bad.push(s); return; }
+      gss = g; last = null;
+      if (qsClean(right)) right.split(/\s*[,;]\s*|\s\/\s/).forEach(p => { const r = qsPiece(p); add(gss || def, r); });
+      return;
+    }
+    // a line carrying only the FI / mobile of the feeder above ("FI Ramesh", "98290 12345")
+    const only = qsMob(s), restT = qsClean(only.rest.replace(QS_LABEL, ' '));
+    if (last && (/^(?:f\.\s?i\.?|fi|feeder\s*in-?\s*charge|in-?\s*charge|lineman|l\/m|mob(?:ile)?|ph(?:one)?|contact)\b/i.test(s) || (only.mob && !restT))) {
+      if (only.mob && !last.mob) last.mob = only.mob; if (restT && !last.fi) last.fi = restT.replace(/^[\s:\-–—.]+/, ''); return;
+    }
+    const r = qsPiece(s); if (!r.name) { bad.push(s); return; }
+    add(gss || def, r);
+  });
+  return { list, bad, noGss: list.filter(x => !x.gss) };
+}
+function qsHelpHref() { return waLink(SUPPORT_WA, `Hello, please help me set up JenBuddy. My office: ${(PROFILE && PROFILE.subdiv) || App.settings.office || ''}. I am sending my feeder list (GSS, feeders, FI name and mobile).`); }
+async function qsUI(prefill) {
+  if (!FI.dir) await fiLoad();
+  if (!VR.list) await vrLoad();
+  if (prefill != null) QS.txt = prefill;
+  openSheet(`<p class="hint" style="margin-top:0">No Excel needed. Type your feeders, or copy a list from WhatsApp or Excel and paste it here. Only the GSS and feeder names are needed — the FI name and mobile can be added any time.</p>
+    <details class="qsex"><summary>How to write it</summary><pre>GSS Paota
+Theekriya - Ramesh Kumar 98290 12345
+Bhuri Bharaj
+Paota Town, Suresh, 94140 12345
+
+GSS Nareda
+Nareda AG - Mahesh 99280 12345</pre><p>Write the GSS on its own line, then one feeder per line under it. FI name and mobile after the feeder name if you have them.</p></details>
+    <label class="f"><span>Your GSS and feeders</span><textarea id="qsT" rows="9" spellcheck="false" autocomplete="off" placeholder="GSS Paota&#10;Theekriya - Ramesh 98290 12345&#10;Bhuri Bharaj">${esc(QS.txt)}</textarea></label>
+    <div class="btnrow" style="margin-top:2px"><button class="btn btn-quiet btn-sm" data-act="qspaste">Paste what I copied</button>${QS.txt ? '<button class="btn btn-quiet btn-sm" data-act="qsclear">Clear</button>' : ''}</div>
+    <div class="grid2">${fldv('GSS of feeders written without one (if any)', 'qsG', QS.gss, 'span2')}
+      ${selv('These feeders are', 'qsA', [['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], QS.area || vrDfOffice(), 'span2')}</div>
+    <div id="qsPrev" class="qsprev" aria-live="polite"></div>
+    <div class="btnrow"><button class="btn btn-volt" data-act="qsadd" id="qsAdd" disabled>Add to my app</button><button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>
+    <div class="qshelp"><b>Stuck?</b> Send your feeder list to the JenBuddy admin on WhatsApp — an Excel, a photo of the register, or a typed message. It comes back as a message: copy it, tap "Paste what I copied" here, then "Add to my app".
+      <div class="btnrow"><a class="btn btn-ink btn-sm" href="${qsHelpHref()}" target="_blank" rel="noopener">WhatsApp the admin</a><button class="btn btn-quiet btn-sm" data-act="setupxl">I filled the Excel format</button></div></div>`, 'Add your GSS and feeders', 'wide');
+  $('#qsT').addEventListener('input', qsPrevSoon); $('#qsG').addEventListener('input', qsPrevSoon);
+  $('#qsA').addEventListener('change', () => { QS.area = $('#qsA').value; });
+  qsPreview();
+}
+function qsPrevSoon() { clearTimeout(QS.t); QS.t = setTimeout(qsPreview, 250); }
+function qsPreview() {
+  const t = $('#qsT'), box = $('#qsPrev'), btn = $('#qsAdd'); if (!t || !box) return;
+  QS.txt = t.value; QS.gss = ($('#qsG') || {}).value || '';
+  const r = qsParse(QS.txt, QS.gss), have = new Set(fiFeeders().map(f => qsKey(f.name)));
+  if (!r.list.length) { box.innerHTML = QS.txt.trim() ? `<p class="hint" style="color:#B4461A">No feeder found yet. Put each feeder on its own line, with a line like "GSS Paota" above them.</p>` : ''; btn.disabled = true; return; }
+  const byG = {}; r.list.forEach(x => (byG[x.gss || ''] = byG[x.gss || ''] || []).push(x));
+  const nNew = r.list.filter(x => !have.has(qsKey(x.name))).length, nMob = r.list.filter(x => x.mob).length;
+  box.innerHTML = `<div class="qs-sum"><b>${Object.keys(byG).filter(Boolean).length}</b> GSS · <b>${r.list.length}</b> feeders${nNew < r.list.length ? ` (${nNew} new, ${r.list.length - nNew} already there — their FI details are updated)` : ''} · <b>${nMob}</b> FI mobiles</div>
+    <div class="scrollx"><table class="qs-tab"><thead><tr><th>Feeder</th><th>FI</th><th>Mobile</th></tr></thead><tbody>${Object.keys(byG).map(g => `<tr class="qs-g"><td colspan="3">${g ? 'GSS ' + esc(g) : '<span style="color:#B4461A">GSS not written</span>'}</td></tr>` + byG[g].map(x => `<tr><td>${esc(x.name)}${have.has(qsKey(x.name)) ? ' <small>(there)</small>' : ''}${x.code ? ` <small>${esc(x.code)}</small>` : ''}</td><td>${esc(x.fi) || '<small>—</small>'}</td><td>${x.mob ? esc(x.mob) : '<small>—</small>'}</td></tr>`).join('')).join('')}</tbody></table></div>
+    ${r.noGss.length ? `<p class="hint" style="color:#B4461A">${r.noGss.length} feeder${r.noGss.length > 1 ? 's have' : ' has'} no GSS. Write a line like "GSS Paota" above ${r.noGss.length > 1 ? 'them' : 'it'}, or fill "GSS of feeders written without one".</p>` : ''}
+    ${r.bad.length ? `<p class="hint">Not read: ${esc(r.bad.slice(0, 4).join(' · '))}${r.bad.length > 4 ? ' …' : ''}</p>` : ''}`;
+  btn.disabled = !!r.noGss.length;
+  btn.textContent = `Add ${r.list.length} feeder${r.list.length > 1 ? 's' : ''} to my app`;
+}
+async function qsApply() {
+  qsPreview();
+  const r = qsParse(QS.txt, QS.gss); if (!r.list.length || r.noGss.length) return;
+  if (!FI.dir) await fiLoad(); if (!VR.list) await vrLoad();
+  const area = ($('#qsA') || {}).value || vrDfOffice(), rep = { gss: new Set(), fNew: 0, fUpd: 0 };
+  r.list.forEach(x => {
+    let grp = FI.dir.find(g => qsKey(g.gss) === qsKey(x.gss)); if (!grp) FI.dir.push(grp = { gss: x.gss, incharge: [], feeders: [] });
+    rep.gss.add(grp.gss);
+    let ex = null; FI.dir.some(g => (ex = g.feeders.find(f => qsKey(f.name) === qsKey(x.name))));
+    if (ex) { if (x.fi) ex.fi = x.fi; if (x.mob) ex.mob = x.mob; if (x.code) ex.code = x.code; rep.fUpd++; }
+    else { grp.feeders.push({ id: fiId(), name: x.name, code: x.code || '', fi: x.fi || '', mob: x.mob || '' }); rep.fNew++; }
+    let v = VR.list.find(f => qsKey(f.name) === qsKey(x.name));
+    if (!v) VR.list.push(v = { name: x.name, rows: [], kset: 'A', df: area });
+    if (!v.gss) v.gss = grp.gss;
+  });
+  await Store.set('fi', FI.dir); vrSave(); fillDatalists();
+  QS.txt = ''; QS.gss = '';
+  openSheet(`<div class="ostat"><div><b>${rep.gss.size}</b><span>GSS</span></div><div><b>${rep.fNew}</b><span>feeders added</span></div><div><b>${rep.fUpd}</b><span>updated</span></div></div>
+    <p class="hint">Your feeders are in the FI directory${PROFILE.vr ? ' and in VR and TFR' : ''}. ${PROFILE.vr ? 'For a VR or TFR, add the DTC points of that one feeder when you need it: VR and TFR → the feeder → Add row (each transformer from the tail end to the GSS, with distance and KVA).' : ''}</p>
+    <div class="btnrow"><button class="btn btn-volt" data-act="closesheet">Done</button><button class="btn btn-quiet" data-go="fi">Open FI directory</button><button class="btn btn-quiet" data-act="qsetup">Add more</button></div>`, 'Feeders added');
+  if (App.view === 'fi' && typeof renderDir === 'function') renderDir(true);
+  if (App.view === 'vr') { VR.cur = null; renderVR(); }
+  if (App.view === 'home') render();
+}
+/* a GSS / feeder written in an estimate joins the feeder list, so the list builds itself as estimates are made.
+   A name close to one already in the list is taken as the same feeder spelt differently and is not added. */
+function qsLev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } }
+  return d[b.length];
+}
+function fiLearnHead(e) {
+  try {
+    if (!e || !e.head || !isJEn() || !FI.dir || !PROFILE.fi) return;
+    const g = qsGssName(e.head.gss), f = qsFeederName(e.head.feeder), nf = qsKey(f);
+    if (!g || !nf || nf.length < 3) return;
+    const near = a => a === nf || (a.replace(/\D/g, '') === nf.replace(/\D/g, '') && qsLev(a, nf) <= (nf.length > 6 ? 2 : 1));
+    if (fiFeeders().some(x => near(qsKey(x.name)))) return;
+    let grp = FI.dir.find(x => qsKey(x.gss) === qsKey(g)); if (!grp) FI.dir.push(grp = { gss: g, incharge: [], feeders: [] });
+    grp.feeders.push({ id: fiId(), name: f, code: '', fi: '', mob: '' }); Store.set('fi', FI.dir);
+    if (VR.list && !VR.list.some(v => qsKey(v.name) === nf)) { VR.list.push({ name: f, gss: grp.gss, rows: [], kset: 'A', df: vrDfOffice() }); vrSave(); }
+    fillDatalists();
+    setTimeout(() => toast(`${f} (GSS ${grp.gss}) added to your feeder list`), 2700);
+  } catch (er) { console.error(er); }
+}
+/* first steps for a new J.En. — estimates need nothing; feeders only for FI and VR; DTC points only for a VR */
+function qsHomeCard() {
+  const n = App.estimates.length;
+  return `<div class="gs"><div class="gs-h"><b>Getting started</b><span>Estimates need no setup — start with step 2.</span></div>
+    <div class="gs-s done"><i>✓</i><div><b>Office details</b><span>Done</span></div></div>
+    <div class="gs-s${n ? ' done' : ''}"><i>${n ? '✓' : '2'}</i><div><b>Make your first estimate</b><span>${n ? n + ' made' : 'Nothing to set up — about a minute'}</span></div>${n ? '' : '<button class="btn btn-volt btn-sm" data-new="nc">Start</button>'}</div>
+    <div class="gs-s"><i>3</i><div><b>Add your feeders</b><span>Type or paste the names — no Excel. For the FI list${PROFILE.vr ? ' and VR' : ''}.</span></div><button class="btn btn-volt btn-sm" data-act="qsetup">Add</button></div>
+    ${PROFILE.vr ? '<div class="gs-s"><i>4</i><div><b>DTC points</b><span>Only when you make a VR or TFR — then for that one feeder.</span></div></div>' : ''}
+    <a class="gs-help" href="${qsHelpHref()}" target="_blank" rel="noopener">Need help? WhatsApp the admin — send your feeder list and get it back ready to paste.</a></div>`;
+}
+
 function gssOf(f) {                                    // the FI directory GSS that holds this VR feeder
   if (!f || !FI.dir) return null;
   return FI.dir.find(g => f.gss && g.gss.toLowerCase() === String(f.gss).toLowerCase()) || FI.dir.find(g => g.feeders.some(x => x.name.toLowerCase() === f.name.toLowerCase())) || null;
 }
-FI_ACTS.setupui = () => setupUI();
+FI_ACTS.setupui = () => qsUI();
+FI_ACTS.qsetup = () => qsUI();
+FI_ACTS.setupxl = () => setupUI();
+FI_ACTS.qsadd = () => qsApply();
+FI_ACTS.qsclear = () => { QS.txt = ''; qsUI(); };
+FI_ACTS.qspaste = async () => {
+  const t = $('#qsT'); let got = '';
+  try { got = await navigator.clipboard.readText(); } catch (er) { }
+  if (got && got.trim()) { t.value = (t.value.trim() ? t.value.replace(/\s+$/, '') + '\n' : '') + got; qsPreview(); toast('Pasted'); }
+  else { t.focus(); toast('Long-press inside the box and tap Paste'); }
+};
 FI_ACTS.setupfmt = () => setupFormat();
 FI_ACTS.fiimp = () => openSheet(`<p class="hint">Any Excel, CSV or PDF with the headings GSS, Feeder, Feeder code, FI name and Mobile — the order does not matter.</p>
   <div class="btnrow"><label class="btn btn-volt">Add to my list<input type="file" accept=".xlsx,.xls,.csv,.pdf" data-file="fidir-merge" hidden></label>
@@ -6945,6 +7204,7 @@ function lockScreen(msg) {
         </div>
         <div class="lg-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
           <span>Encrypted sign-in. Your work stays in your own space — no one else can open it. Accounts are given by the app's admin.</span></div>
+        <div class="lg-links"><button type="button" data-act="lgask" data-k="forgot">Forgot password?</button><button type="button" data-act="lgask" data-k="new">Need an account?</button></div>
         <a class="lg-help" href="${supportHref()}" target="_blank" rel="noopener">Any query? WhatsApp <b>${SUPPORT_WA}</b> for support</a>
       </div>
       <p class="lg-foot">Once signed in, the app works without the internet.</p>
@@ -7145,6 +7405,12 @@ async function approveDo(id, ok) {
 /* ---------------- actions ---------------- */
 const U_ACTS = {
   pickrole: (t, d) => askPin(d.r),
+  lgask: (t, d) => {                                 // the admin makes accounts and resets passwords: a ready WhatsApp message
+    const em = (($('#lkEm') || {}).value || '').trim();
+    const msg = d.k === 'forgot' ? `Hello, I forgot my JenBuddy password. Please reset it. My email: ${em || '(type your email)'}`
+      : `Hello, I am a J.En. and want a JenBuddy account. Name: \nOffice (J.En. O&M): \nEmail: ${em}`;
+    window.open(waLink(SUPPORT_WA, msg), '_blank', 'noopener');
+  },
   locksignin: async () => {
     if (lgWaitLeft()) return;
     const em = ($('#lkEm').value || '').trim(), pw = $('#lkPw').value || '';
@@ -7164,7 +7430,10 @@ const U_ACTS = {
       if (wrong) lgFails(lgFails() + 1);
       const n = lgFails(), wait = lgWaitLeft();
       const m = wrong ? (wait ? `Too many wrong tries — wait ${wait} seconds.` : `Email or password is wrong.${n >= 3 ? ` (${n} wrong tries)` : ''}`)
-        : /fetch|network/i.test(e.message) ? 'No internet — the first sign-in needs the network.' : e.message;
+        : /fetch|network/i.test(e.message) ? 'No internet — the first sign-in needs the network.'
+        : e.status === 429 || /rate limit|too many|security purposes/i.test(e.message) ? 'Many people are signing in from this network right now. Please try again in a few minutes.'
+        : /not confirmed/i.test(e.message) ? 'This account is not switched on yet. Please WhatsApp the admin.'
+        : e.status >= 500 ? 'The cloud is not answering right now. Please try again in a little while, or WhatsApp the admin.' : e.message;
       CL.cfg.email = em;                                  // keep what was typed for the next try
       const l = $('#lock'); if (l) l.remove(); lockScreen(m);
       const p = $('#lkPw'); if (p) p.focus();
@@ -7567,9 +7836,11 @@ function sldSheetUI(e) {
         <button class="${x.route === 'V' ? 'on' : ''}" data-act="sldroute" data-r="V">One pole moved aside</button></div></div>
       <div class="grid2">${fldv(x.route === 'V' ? 'Lengths of the 2 sides, metre (optional, e.g. 40, 45)' : 'Lengths of the 3 sides, metre (optional, e.g. 98, 183, 82)', 'sdSides', x.sides || '', 'span2')}</div>
       <p class="hint">Drawn the way the estimate has it: overhead dotted with its poles at the bends and by the span, U/G as a coil with cut points. Proposed work in red, the existing line in black.</p>` : ''}
+    ${sldPvHTML('sld')}
     <div class="btnrow"><button class="btn btn-volt" data-act="sldmake">Make PDF</button>
       <button class="btn btn-quiet" data-act="sldnotes">Edit the note sheet words</button>
       <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'SLD and note sheet');
+  sldPvWire(); sldPvSoon(30);
 }
 function sldNotesUI() {
   const e = App.est, x = e.sld || {};
@@ -7581,7 +7852,9 @@ function sldNotesUI() {
     <div class="btnrow"><button class="btn btn-volt" data-act="sldmake2">Make PDF</button>
       ${older ? '<button class="btn btn-ink" data-act="lnapply">Use my saved changes</button>' : ''}
       <button class="btn btn-quiet" data-act="sldreset">Back to the automatic words</button>
-      <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Note sheet', 'wide');
+      <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>
+    ${sldPvHTML('notes')}`, 'Note sheet', 'wide');
+  sldPvWire(); sldPvSoon(30);
 }
 function sldGrab() {
   const e = App.est, x = e.sld || (e.sld = {});
@@ -8314,112 +8587,273 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
   if (kwLabel) txt(kwLabel, cx + 20, ly - 3, 9, FB);
 }
 
+/* the whole SLD sheet drawn on a page: pdf-lib for the PDF, or the canvas stand-in of the live preview.
+   One drawing for both, so the preview is exactly what prints. Changes nothing in the estimate. */
+async function sldBuild(pdf, F, FB, e) {
+  const x = e.sld || {}, s = sldInfo(e), h = e.head || {}, cfgv = cfg();
+  const { rgb } = PDFLib;
+  const W = 595.28, H = 841.89, M = 38, ink = rgb(0, 0, 0);
+  const gS = gpsParse(x.gpsS), gT = gpsParse(x.gpsT), gc = sldGpsCheck(e), QW = gS ? 92 : 0;
+  const rowsD = [['Name of Applicant', h.applicant], ['Connected Load & Category', x.loadKW || h.load], ['Locality', h.locality],
+    ['11 KV Feeder', h.feeder], ['Name of GSS', h.gss ? '33/11 KV GSS ' + h.gss : ''], ['Sub-Division', x.subdiv]];
+  if (e.type === 'sis') { const tt = sisTFText(e); rowsD.splice(2, 0, ['Existing T/F', tt[0]], ['Proposed T/F', tt[1]]); }
+  if (gS || gT) rowsD.push(['GPS location', [gS ? 'Site: ' + gpsNE(gS) : '', gT ? 'Tapping pole: ' + gpsNE(gT) : '', gc ? `(${gc.d} Mtr apart)` : ''].filter(Boolean).join('; ')]);
+  const ptsD = (x.notes && x.notes.length ? x.notes : myNotes(e, x));
+  const SIGN_H = 52, lw0 = 150, vw0 = W - 2 * M - lw0 - (QW ? QW + 10 : 0);
+  let ds = 9.5, ns = 10, dh = 250;                       // details size, note size, diagram height
+  const fits = (ds2, ns2, dh2) => {
+    let t = 12.5 * 1.5 + 11.5 * 1.5 + 8;                                            // two title lines
+    rowsD.forEach(([, v]) => { t += Math.max(1, wrapText(pdfSafe(v || '-'), F, ds2, vw0 - 8).length) * (ds2 * 1.26) + 6; });
+    t += 16 + 18 + dh2 + 22 + 20;                                                   // gaps + diagram + note heading
+    ptsD.forEach(q => { t += wrapText(pdfSafe(q), F, ns2, W - 2 * M - 22).length * (ns2 * 1.3) + 7; });
+    return t + SIGN_H + M <= H - M;
+  };
+  // a sketch photo gets the height its shape needs at full width (taller sketches print bigger, wide ones leave room for the notes)
+  let pIm = null; const pSrc = x.mode === 'photo' ? App.slds[e.id] : null;
+  if (pSrc) { try { pIm = pSrc.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(pSrc)) : await pdf.embedJpg(dataUrlBytes(pSrc)); } catch (er) { pIm = null; } }
+  const DH = [250, 230, 210, 190, 170, 150, 130, 115];
+  let dhs = DH;
+  if (pIm) { const need = Math.round(Math.max(115, Math.min(470, (W - 2 * M) * pIm.height / pIm.width)));
+    dhs = [need]; for (let c = need - 20; c > 115; c -= 20) dhs.push(c); dhs.push(115); }
+  else if (x.mode === 'auto' && s.canDraw && Array.isArray(s.segs) && s.segs.length > 1 && ['nc', 'mip', 'cm', 'ht'].includes(e.type)) {
+    // a line with L turns is drawn to scale: when its down stretches are long next to its side stretches it wants more
+    // height than the usual diagram; it gets that only where the page has room (fonts are never made smaller for it)
+    const sg = s.segs, lastH = sg.length % 2 === 0, vS = sg.filter((_, k) => k % 2 === 0).reduce((a, b) => a + num(b), 0), hS = sg.filter((_, k) => k % 2).reduce((a, b) => a + num(b), 0);
+    const ht = e.type === 'ht', hMax = ht ? Math.min((W - 2 * M) * 0.38, 200) : Math.min((W - 2 * M) * 0.3, 150);
+    const vBase = ht ? (((e.inp || {}).lineMode === 'OU') ? 0.45 * 126 - 6.5 : 126) * (lastH ? 0.6 : 1) : (s.ou ? 50.6 - (lastH ? 10 : 0) : 92 - (lastH ? 12 : 0));
+    const want = hS > 0 ? vS * hMax / hS : Infinity, more = (want - vBase) / (ht ? 0.68 : 1);
+    if (more > 10) { const top = Math.min(330, 250 + Math.ceil(more / 20) * 20); dhs = []; for (let c = top; c > 250; c -= 20) dhs.push(c); dhs = dhs.concat(DH); }
+  }
+  outer: for (const a of [9.5, 9, 8.5, 8]) for (const b of [10, 9.5, 9, 8.5, 8, 7.5]) {
+    for (const c of dhs) if (fits(a, b, c)) { ds = a; ns = b; dh = c; break outer; }
+  }
+  const page = pdf.addPage([W, H]);
+  let y = H - M;
+  const centre = (t, sz, f) => { const st = pdfSafe(t), wd = f.widthOfTextAtSize(st, sz); page.drawText(st, { x: (W - wd) / 2, y: y - sz, size: sz, font: f, color: ink }); y -= sz * 1.5; };
+  centre(App.settings.office, 12.5, FB);
+  centre('SINGLE LINE DIAGRAM AND NOTE SHEET', 11.5, FB);
+  y -= 8;
+  const lw = lw0, vw = vw0, tTop = y;
+  rowsD.forEach(([k, v]) => {
+    const lines = wrapText(pdfSafe(v || '-'), F, ds, vw - 8), rh = Math.max(1, lines.length) * (ds * 1.26) + 6;
+    page.drawRectangle({ x: M, y: y - rh, width: lw, height: rh, borderColor: ink, borderWidth: 0.7 });
+    page.drawRectangle({ x: M + lw, y: y - rh, width: vw, height: rh, borderColor: ink, borderWidth: 0.7 });
+    page.drawText(pdfSafe(k), { x: M + 5, y: y - ds - 3.5, size: ds, font: FB, color: ink });
+    lines.forEach((t, i) => page.drawText(t, { x: M + lw + 5, y: y - ds - 3.5 - i * (ds * 1.26), size: ds, font: F, color: ink }));
+    y -= rh;
+  });
+  if (gS) {                                              // the site on the map: scan to open it
+    const qx = W - M - QW, qy = tTop - QW;
+    pdfQR(page, qx, qy, QW, gpsLink(gS));
+    const cap = pdfSafe('SCAN: SITE ON MAP'), cw2 = F.widthOfTextAtSize(cap, 6.5);
+    page.drawText(cap, { x: qx + (QW - cw2) / 2, y: qy - 8, size: 6.5, font: F, color: ink });
+    y = Math.min(y, qy - 10);
+  }
+  y -= 16;
+  const dw = W - 2 * M;
+  page.drawText('SINGLE LINE DIAGRAM', { x: M, y: y - 10, size: 10, font: FB, color: ink }); y -= 18;
+  const photo = App.slds[e.id];
+  const box = { x: M, y: y - dh, w: dw, h: dh }; let drawn = true;
+  if (x.mode !== 'blank' && e.type === 'ht' && !photo) sldDraw._ht = 1;
+  if (x.mode === 'photo' && photo) {
+    try {
+      const im = pIm || (photo.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(photo)) : await pdf.embedJpg(dataUrlBytes(photo)));
+      const sc = Math.min(dw / im.width, dh / im.height), iw = im.width * sc, ih = im.height * sc;
+      page.drawImage(im, { x: M + (dw - iw) / 2, y: y - dh + (dh - ih) / 2, width: iw, height: ih });
+    } catch (er) { drawn = false; }
+  } else if (x.mode !== 'blank' && e.type === 'ht') htMap(page, F, FB, M, y - dh, dw, dh, s, e);
+  else if (x.mode !== 'blank' && e.type === 'sh') shiftMap(page, F, FB, M, y - dh, dw, dh, s, e);
+  else if (x.mode !== 'blank' && e.type === 'sis') sisMap(page, F, FB, M, y - dh, dw, dh, s, e);
+  else if (x.mode !== 'blank' && s.canDraw) sldDraw(page, F, FB, M, y - dh, dw, dh, s, x.loadKW || h.load);
+  else { drawn = false; /* left completely blank: the diagram is drawn by hand on the printed sheet */ }
+  y -= dh + 22;
+  page.drawText('NOTE SHEET', { x: M, y: y - 10, size: 10, font: FB, color: ink }); y -= 20;
+  ptsD.forEach((t, i) => {
+    const lines = wrapText(pdfSafe(t), F, ns, W - 2 * M - 22);
+    page.drawText(String(i + 1) + '.', { x: M + 2, y: y - ns, size: ns, font: FB, color: ink });
+    lines.forEach((ln, j) => page.drawText(ln, { x: M + 20, y: y - ns - j * (ns * 1.3), size: ns, font: F, color: ink }));
+    y -= lines.length * (ns * 1.3) + 7;
+  });
+  const sign = [{ role: 'jen', label: cfgv.jen }, { role: 'aen', label: cfgv.aen }];
+  if (e.signOn && e.signOn.xen) sign.push({ role: 'xen', label: cfgv.xen });
+  const gw = (W - 2 * M) / 3, sy = Math.max(M + 8, Math.min(y - 40, M + 34));
+  for (let i = 0; i < sign.length; i++) {
+    const cxp = M + gw * i + gw / 2, lines = wrapText(pdfSafe(sign[i].label), FB, 8.5, gw - 10);
+    lines.forEach((ln, j) => { const wd = FB.widthOfTextAtSize(ln, 8.5); page.drawText(ln, { x: cxp - wd / 2, y: sy + (lines.length - 1 - j) * 10.5, size: 8.5, font: FB, color: ink }); });
+    const u = e.signOn && e.signOn[sign[i].role] && App.signs[sign[i].role];
+    if (u) { try { const im = u.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(u)) : await pdf.embedJpg(dataUrlBytes(u));
+      const sc = Math.min(110 / im.width, 32 / im.height); page.drawImage(im, { x: cxp - im.width * sc / 2, y: sy + lines.length * 10.5 + 1, width: im.width * sc, height: im.height * sc }); } catch (er) { } }
+  }
+  return { W, H, box, drawn };
+}
 async function sldMake() {
   const e = App.est; sldGrab();
   if (!window.PDFLib) { toast('PDF library did not load. Reopen the app.'); return; }
-  const x = e.sld, s = sldInfo(e), h = e.head || {}, cfgv = cfg();
+  const h = e.head || {};
   toast('Making PDF…');
   try {
-    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const { PDFDocument, StandardFonts } = PDFLib;
     const pdf = await PDFDocument.create();
     const F = await pdf.embedFont(StandardFonts.Helvetica), FB = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const W = 595.28, H = 841.89, M = 38, ink = rgb(0, 0, 0);
-    const gS = gpsParse(x.gpsS), gT = gpsParse(x.gpsT), gc = sldGpsCheck(e), QW = gS ? 92 : 0;
-    const rowsD = [['Name of Applicant', h.applicant], ['Connected Load & Category', x.loadKW || h.load], ['Locality', h.locality],
-      ['11 KV Feeder', h.feeder], ['Name of GSS', h.gss ? '33/11 KV GSS ' + h.gss : ''], ['Sub-Division', x.subdiv]];
-    if (e.type === 'sis') { const tt = sisTFText(e); rowsD.splice(2, 0, ['Existing T/F', tt[0]], ['Proposed T/F', tt[1]]); }
-    if (gS || gT) rowsD.push(['GPS location', [gS ? 'Site: ' + gpsNE(gS) : '', gT ? 'Tapping pole: ' + gpsNE(gT) : '', gc ? `(${gc.d} Mtr apart)` : ''].filter(Boolean).join('; ')]);
-    const ptsD = (x.notes && x.notes.length ? x.notes : myNotes(e, x));
-    const SIGN_H = 52, lw0 = 150, vw0 = W - 2 * M - lw0 - (QW ? QW + 10 : 0);
-    let ds = 9.5, ns = 10, dh = 250;                       // details size, note size, diagram height
-    const fits = (ds2, ns2, dh2) => {
-      let t = 12.5 * 1.5 + 11.5 * 1.5 + 8;                                            // two title lines
-      rowsD.forEach(([, v]) => { t += Math.max(1, wrapText(pdfSafe(v || '-'), F, ds2, vw0 - 8).length) * (ds2 * 1.26) + 6; });
-      t += 16 + 18 + dh2 + 22 + 20;                                                   // gaps + diagram + note heading
-      ptsD.forEach(q => { t += wrapText(pdfSafe(q), F, ns2, W - 2 * M - 22).length * (ns2 * 1.3) + 7; });
-      return t + SIGN_H + M <= H - M;
-    };
-    // a sketch photo gets the height its shape needs at full width (taller sketches print bigger, wide ones leave room for the notes)
-    let pIm = null; const pSrc = x.mode === 'photo' ? App.slds[e.id] : null;
-    if (pSrc) { try { pIm = pSrc.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(pSrc)) : await pdf.embedJpg(dataUrlBytes(pSrc)); } catch (er) { pIm = null; } }
-    const DH = [250, 230, 210, 190, 170, 150, 130, 115];
-    let dhs = DH;
-    if (pIm) { const need = Math.round(Math.max(115, Math.min(470, (W - 2 * M) * pIm.height / pIm.width)));
-      dhs = [need]; for (let c = need - 20; c > 115; c -= 20) dhs.push(c); dhs.push(115); }
-    else if (x.mode === 'auto' && s.canDraw && Array.isArray(s.segs) && s.segs.length > 1 && ['nc', 'mip', 'cm', 'ht'].includes(e.type)) {
-      // a line with L turns is drawn to scale: when its down stretches are long next to its side stretches it wants more
-      // height than the usual diagram; it gets that only where the page has room (fonts are never made smaller for it)
-      const sg = s.segs, lastH = sg.length % 2 === 0, vS = sg.filter((_, k) => k % 2 === 0).reduce((a, b) => a + num(b), 0), hS = sg.filter((_, k) => k % 2).reduce((a, b) => a + num(b), 0);
-      const ht = e.type === 'ht', hMax = ht ? Math.min((W - 2 * M) * 0.38, 200) : Math.min((W - 2 * M) * 0.3, 150);
-      const vBase = ht ? (((e.inp || {}).lineMode === 'OU') ? 0.45 * 126 - 6.5 : 126) * (lastH ? 0.6 : 1) : (s.ou ? 50.6 - (lastH ? 10 : 0) : 92 - (lastH ? 12 : 0));
-      const want = hS > 0 ? vS * hMax / hS : Infinity, more = (want - vBase) / (ht ? 0.68 : 1);
-      if (more > 10) { const top = Math.min(330, 250 + Math.ceil(more / 20) * 20); dhs = []; for (let c = top; c > 250; c -= 20) dhs.push(c); dhs = dhs.concat(DH); }
-    }
-    outer: for (const a of [9.5, 9, 8.5, 8]) for (const b of [10, 9.5, 9, 8.5, 8, 7.5]) {
-      for (const c of dhs) if (fits(a, b, c)) { ds = a; ns = b; dh = c; break outer; }
-    }
-    const page = pdf.addPage([W, H]);
-    let y = H - M;
-    const centre = (t, sz, f) => { const st = pdfSafe(t), wd = f.widthOfTextAtSize(st, sz); page.drawText(st, { x: (W - wd) / 2, y: y - sz, size: sz, font: f, color: ink }); y -= sz * 1.5; };
-    centre(App.settings.office, 12.5, FB);
-    centre('SINGLE LINE DIAGRAM AND NOTE SHEET', 11.5, FB);
-    y -= 8;
-    const lw = lw0, vw = vw0, tTop = y;
-    rowsD.forEach(([k, v]) => {
-      const lines = wrapText(pdfSafe(v || '-'), F, ds, vw - 8), rh = Math.max(1, lines.length) * (ds * 1.26) + 6;
-      page.drawRectangle({ x: M, y: y - rh, width: lw, height: rh, borderColor: ink, borderWidth: 0.7 });
-      page.drawRectangle({ x: M + lw, y: y - rh, width: vw, height: rh, borderColor: ink, borderWidth: 0.7 });
-      page.drawText(pdfSafe(k), { x: M + 5, y: y - ds - 3.5, size: ds, font: FB, color: ink });
-      lines.forEach((t, i) => page.drawText(t, { x: M + lw + 5, y: y - ds - 3.5 - i * (ds * 1.26), size: ds, font: F, color: ink }));
-      y -= rh;
-    });
-    if (gS) {                                              // the site on the map: scan to open it
-      const qx = W - M - QW, qy = tTop - QW;
-      pdfQR(page, qx, qy, QW, gpsLink(gS));
-      const cap = pdfSafe('SCAN: SITE ON MAP'), cw2 = F.widthOfTextAtSize(cap, 6.5);
-      page.drawText(cap, { x: qx + (QW - cw2) / 2, y: qy - 8, size: 6.5, font: F, color: ink });
-      y = Math.min(y, qy - 10);
-    }
-    y -= 16;
-    const dw = W - 2 * M;
-    page.drawText('SINGLE LINE DIAGRAM', { x: M, y: y - 10, size: 10, font: FB, color: ink }); y -= 18;
-    const photo = App.slds[e.id];
-    if (x.mode !== 'blank' && e.type === 'ht' && !photo) sldDraw._ht = 1;
-    if (x.mode === 'photo' && photo) {
-      try {
-        const im = pIm || (photo.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(photo)) : await pdf.embedJpg(dataUrlBytes(photo)));
-        const sc = Math.min(dw / im.width, dh / im.height), iw = im.width * sc, ih = im.height * sc;
-        page.drawImage(im, { x: M + (dw - iw) / 2, y: y - dh + (dh - ih) / 2, width: iw, height: ih });
-      } catch (er) { }
-    } else if (x.mode !== 'blank' && e.type === 'ht') htMap(page, F, FB, M, y - dh, dw, dh, s, e);
-    else if (x.mode !== 'blank' && e.type === 'sh') shiftMap(page, F, FB, M, y - dh, dw, dh, s, e);
-    else if (x.mode !== 'blank' && e.type === 'sis') sisMap(page, F, FB, M, y - dh, dw, dh, s, e);
-    else if (x.mode !== 'blank' && s.canDraw) sldDraw(page, F, FB, M, y - dh, dw, dh, s, x.loadKW || h.load);
-    else { /* left completely blank: the diagram is drawn by hand on the printed sheet */ }
-    y -= dh + 22;
-    page.drawText('NOTE SHEET', { x: M, y: y - 10, size: 10, font: FB, color: ink }); y -= 20;
-    ptsD.forEach((t, i) => {
-      const lines = wrapText(pdfSafe(t), F, ns, W - 2 * M - 22);
-      page.drawText(String(i + 1) + '.', { x: M + 2, y: y - ns, size: ns, font: FB, color: ink });
-      lines.forEach((ln, j) => page.drawText(ln, { x: M + 20, y: y - ns - j * (ns * 1.3), size: ns, font: F, color: ink }));
-      y -= lines.length * (ns * 1.3) + 7;
-    });
-    const sign = [{ role: 'jen', label: cfgv.jen }, { role: 'aen', label: cfgv.aen }];
-    if (e.signOn && e.signOn.xen) sign.push({ role: 'xen', label: cfgv.xen });
-    const gw = (W - 2 * M) / 3, sy = Math.max(M + 8, Math.min(y - 40, M + 34));
-    for (let i = 0; i < sign.length; i++) {
-      const cxp = M + gw * i + gw / 2, lines = wrapText(pdfSafe(sign[i].label), FB, 8.5, gw - 10);
-      lines.forEach((ln, j) => { const wd = FB.widthOfTextAtSize(ln, 8.5); page.drawText(ln, { x: cxp - wd / 2, y: sy + (lines.length - 1 - j) * 10.5, size: 8.5, font: FB, color: ink }); });
-      const u = e.signOn && e.signOn[sign[i].role] && App.signs[sign[i].role];
-      if (u) { try { const im = u.startsWith('data:image/png') ? await pdf.embedPng(dataUrlBytes(u)) : await pdf.embedJpg(dataUrlBytes(u));
-        const sc = Math.min(110 / im.width, 32 / im.height); page.drawImage(im, { x: cxp - im.width * sc / 2, y: sy + lines.length * 10.5 + 1, width: im.width * sc, height: im.height * sc }); } catch (er) { } }
-    }
+    await sldBuild(pdf, F, FB, e);
     const bytes = await pdf.save();
     closeSheet();
     deliver(bytes, 'SLD_' + (h.applicant || h.locality || 'note_sheet').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'SLD and note sheet');
     try { lnAfterMake(e); } catch (er) { }
   } catch (err) { console.error(err); toast('Could not make the sheet: ' + err.message); }
 }
+
+/* ---------- live preview of the SLD sheet ---------- */
+/* a stand-in for the pdf-lib document and page that paints on a canvas instead. sldBuild draws the PDF and this preview
+   with the same code, so the preview is the printed sheet. Every word is stretched to its exact PDF width, so wrapping,
+   font sizes and the diagram height come out the same. */
+function cvColor(c, a) {
+  let r = 0, g = 0, b = 0;
+  if (c) {
+    if (c.type === 'Grayscale') r = g = b = c.gray;
+    else if (c.type === 'CMYK') { r = (1 - c.cyan) * (1 - c.key); g = (1 - c.magenta) * (1 - c.key); b = (1 - c.yellow) * (1 - c.key); }
+    else { r = c.red; g = c.green; b = c.blue; }
+  }
+  return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a == null ? 1 : a})`;
+}
+function cvDoc(ctx, sc) {
+  const PH = 841.89, X = v => v * sc, Y = v => (PH - v) * sc, urls = [];
+  const ang = r => !r ? 0 : (r.type === 'radians' ? r.angle : r.angle * Math.PI / 180);
+  const dash = d => ctx.setLineDash(Array.isArray(d) && d.length ? d.map(v => v * sc) : []);
+  const lw = v => Math.max(0.7, (v || 0) * sc);                     // a 0 width prints as the thinnest line
+  const shape = (o, path) => {                                      // filled / outlined the way pdf-lib does it
+    const fill = ('color' in o || 'borderColor' in o) ? o.color : PDFLib.rgb(0, 0, 0), bw = o.borderWidth || 0;
+    ctx.save(); ctx.beginPath(); path();
+    if (fill) { ctx.fillStyle = cvColor(fill, o.opacity); ctx.fill(); }
+    if ((fill && bw) || (!fill && o.borderColor)) { ctx.strokeStyle = cvColor(o.borderColor, o.borderOpacity); ctx.lineWidth = lw(bw); dash(o.borderDashArray); ctx.stroke(); }
+    ctx.restore();
+  };
+  const image = async bytes => {
+    const u = URL.createObjectURL(new Blob([bytes])); urls.push(u);
+    const im = new Image(); im.src = u; await im.decode();
+    return { width: im.naturalWidth, height: im.naturalHeight, el: im };
+  };
+  const page = {
+    drawLine(o) {
+      ctx.save(); ctx.beginPath(); ctx.lineWidth = lw(o.thickness == null ? 1 : o.thickness); ctx.strokeStyle = cvColor(o.color, o.opacity);
+      ctx.lineCap = o.lineCap === 1 ? 'round' : o.lineCap === 2 ? 'square' : 'butt'; dash(o.dashArray);
+      ctx.moveTo(X(o.start.x), Y(o.start.y)); ctx.lineTo(X(o.end.x), Y(o.end.y)); ctx.stroke(); ctx.restore();
+    },
+    drawRectangle(o) { const w = o.width == null ? 150 : o.width, h = o.height == null ? 100 : o.height; shape(o, () => ctx.rect(X(o.x || 0), Y((o.y || 0) + h), w * sc, h * sc)); },
+    drawCircle(o) { const r = (o.size == null ? 100 : o.size) * sc; shape(o, () => ctx.arc(X(o.x || 0), Y(o.y || 0), r, 0, Math.PI * 2)); },
+    drawText(t, o) {
+      t = String(t); if (!t) return;
+      const f = o.font, size = o.size == null ? 24 : o.size, bold = !!(f && /Bold/.test(f.name || ''));
+      ctx.save(); ctx.font = `${bold ? 'bold ' : ''}${size * sc}px Helvetica, Arial, "Liberation Sans", Arimo, Roboto, sans-serif`;
+      ctx.textBaseline = 'alphabetic'; ctx.fillStyle = cvColor(o.color, o.opacity);
+      ctx.translate(X(o.x || 0), Y(o.y || 0)); const a = ang(o.rotate); if (a) ctx.rotate(-a);
+      const got = ctx.measureText(t).width, want = f ? f.widthOfTextAtSize(t, size) * sc : got;
+      if (got > 0 && want > 0) ctx.scale(want / got, 1);
+      ctx.fillText(t, 0, 0); ctx.restore();
+    },
+    drawImage(im, o) {
+      if (!im || !im.el) return;
+      const w = o.width == null ? im.width : o.width, h = o.height == null ? im.height : o.height;
+      ctx.save(); if (o.opacity != null) ctx.globalAlpha = o.opacity; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im.el, X(o.x || 0), Y((o.y || 0) + h), w * sc, h * sc); ctx.restore();
+    }
+  };
+  return {
+    addPage(sz) { ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); return page; },
+    embedPng: image, embedJpg: image,
+    done() { setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 3000); }
+  };
+}
+
+const SLDPV = { v: { sld: 'd', notes: 'p' }, scr: 'sld', t: 0, page: null, work: null, r: null, sc: 2.4, fonts: null, busy: 0, again: 0 };
+function sldPvHTML(scr) {
+  SLDPV.scr = scr; SLDPV.ready = 0; const v = SLDPV.v[scr];
+  return `<div class="f pvw"><span>Preview — how the sheet will print</span>
+    <div class="seg3 pvtabs"><button class="${v === 'd' ? 'on' : ''}" data-act="sldpvv" data-v="d">Diagram</button><button class="${v === 'p' ? 'on' : ''}" data-act="sldpvv" data-v="p">Whole sheet</button></div>
+    <button class="pvbox" data-act="sldpvz" aria-label="Open the preview larger"><canvas id="sldPv" width="10" height="10"></canvas><em id="sldPvMsg">Drawing…</em></button>
+    <p class="hint">It changes as you fill the details. Tap the picture to see it larger.</p></div>`;
+}
+/* what is typed on the open SLD / note sheet screens, read into a copy — nothing is saved by the preview */
+function sldFormRead(x) {
+  const v = id => { const el = $('#' + id); return el ? el.value : null; };
+  if ($('#sdSub')) { x.subdiv = v('sdSub'); x.applied = v('sdApp'); x.loadKW = v('sdKW'); x.reason = v('sdWhy'); x.supply = v('sdSup'); }
+  if ($('#sdSides')) x.sides = v('sdSides');
+  if ($('#sdTap')) { x.tapNo = v('sdTap').trim(); x.gpsS = v('sdGpsS').trim(); x.gpsT = v('sdGpsT').trim(); }
+  if ($('#sdNotes')) x.notes = v('sdNotes').split('\n').map(t => t.trim()).filter(Boolean);
+  return x;
+}
+function sldPvSoon(ms) { clearTimeout(SLDPV.t); SLDPV.t = setTimeout(sldPvDraw, ms == null ? 350 : ms); }
+async function sldPvDraw() {
+  const cv = $('#sldPv'), e0 = App.est; if (!cv || !e0) return;
+  const msg = $('#sldPvMsg');
+  if (!window.PDFLib) { if (msg) msg.textContent = 'Preview needs the PDF library — reopen the app.'; return; }
+  if (SLDPV.busy) { SLDPV.again = 1; return; }                     // one drawing at a time; the latest change is drawn next
+  SLDPV.busy = 1;
+  const e = Object.assign({}, e0, { sld: sldFormRead(Object.assign({}, e0.sld || {})) });
+  try {
+    if (!SLDPV.fonts) { const d = await PDFLib.PDFDocument.create(); SLDPV.fonts = [await d.embedFont(PDFLib.StandardFonts.Helvetica), await d.embedFont(PDFLib.StandardFonts.HelveticaBold)]; }
+    const sc = SLDPV.sc;
+    // two page canvases kept and swapped (drawn on one while the other is shown) — phones run out of canvas memory if a new one is made per change
+    const off = SLDPV.work || (SLDPV.work = document.createElement('canvas'));
+    off.width = Math.round(595.28 * sc); off.height = Math.round(841.89 * sc);
+    const doc = cvDoc(off.getContext('2d'), sc);
+    const r = await sldBuild(doc, SLDPV.fonts[0], SLDPV.fonts[1], e); doc.done();
+    r.mode = e.sld.mode; SLDPV.work = SLDPV.page; SLDPV.page = off; SLDPV.r = r; SLDPV.ready = 1;
+    if (!SLDPV.again) sldPvShow();
+  } catch (er) { console.error(er); if (msg) { msg.hidden = false; msg.textContent = 'The preview could not be drawn. Make PDF still works.'; } }
+  finally { SLDPV.busy = 0; if (SLDPV.again) { SLDPV.again = 0; sldPvDraw(); } }
+}
+/* the part of the page shown: the diagram space, or the whole sheet (canvas pixels) */
+function sldPvRect(v) {
+  const r = SLDPV.r, sc = SLDPV.sc, P = SLDPV.page;
+  if (v !== 'd' || !r) return [0, 0, P.width, P.height];
+  const pad = 10, top = 6, x0 = Math.max(0, (r.box.x - pad) * sc), y0 = Math.max(0, (r.H - r.box.y - r.box.h - top) * sc);   // stops just under the heading
+  return [x0, y0, Math.min(P.width - x0, (r.box.w + 2 * pad) * sc), Math.min(P.height - y0, (r.box.h + top + pad) * sc)];
+}
+function sldPvPaint(c, v, scale) {
+  const src = sldPvRect(v), r = SLDPV.r, sc = SLDPV.sc, k = scale || 1;
+  c.width = Math.round(src[2] * k); c.height = Math.round(src[3] * k);
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(SLDPV.page, src[0], src[1], src[2], src[3], 0, 0, c.width, c.height);
+  if (r && !r.drawn) {                                              // the empty diagram space, marked on the preview only
+    const f = c.width / src[2], bx = ((r.box.x * sc) - src[0]) * f, by = (((r.H - r.box.y - r.box.h) * sc) - src[1]) * f;
+    ctx.save(); ctx.strokeStyle = 'rgba(31,95,214,.55)'; ctx.setLineDash([6 * f * sc / 2.4, 4 * f * sc / 2.4]); ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.strokeRect(bx, by, r.box.w * sc * f, r.box.h * sc * f);
+    ctx.fillStyle = 'rgba(31,95,214,.8)'; ctx.font = `600 ${Math.max(11, 9 * sc * f)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(r.mode === 'photo' ? 'Add the photo of the sketch — it goes here' : 'Left blank — draw the diagram here by hand', bx + r.box.w * sc * f / 2, by + r.box.h * sc * f / 2);
+    ctx.restore();
+  }
+}
+function sldPvShow() {
+  const cv = $('#sldPv'); if (!cv || !SLDPV.ready) return;
+  const v = SLDPV.v[SLDPV.scr], box = cv.parentNode, src = sldPvRect(v);
+  const avail = Math.max(200, (box.clientWidth || 320) - 18), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const cssW = v === 'd' ? avail : Math.min(avail, Math.max(260, window.innerHeight * 0.62) * src[2] / src[3]);
+  const k = Math.min(1, cssW * dpr / src[2]);
+  sldPvPaint(cv, v, k);
+  cv.style.width = Math.round(cssW) + 'px'; cv.style.height = Math.round(cssW * src[3] / src[2]) + 'px';
+  const msg = $('#sldPvMsg'); if (msg) msg.hidden = true;
+}
+function sldPvZoom() {
+  if (!SLDPV.ready) return;
+  const v = SLDPV.v[SLDPV.scr]; pvClose();
+  const ov = document.createElement('div'); ov.className = 'pvfull'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'SLD preview');
+  ov.innerHTML = `<div class="pvbar"><span>${v === 'd' ? 'Single line diagram' : 'The whole sheet'} — scroll or pinch to look around</span><button class="btn btn-sm btn-volt" data-pvclose>Close</button></div><div class="pvscroll"><canvas></canvas></div>`;
+  const c = ov.querySelector('canvas'), src = sldPvRect(v);
+  sldPvPaint(c, v, 1);
+  const w = Math.max(window.innerWidth - 24, v === 'd' ? 860 : 900); c.style.width = w + 'px'; c.style.height = Math.round(w * src[3] / src[2]) + 'px';
+  ov.querySelector('[data-pvclose]').addEventListener('click', ev => { ev.stopPropagation(); pvClose(); });
+  document.body.appendChild(ov);
+}
+function pvClose() { const o = document.querySelector('.pvfull'); if (o) { o.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; }); o.remove(); return true; } return false; }
+/* the preview follows every change on the SLD and note sheet screens */
+function sldPvWire() {
+  const b = $('#sheetBody'); if (!b || b._pv) return; b._pv = 1;
+  const on = ev => { if ($('#sldPv') && ev.target && ev.target.id && /^sd/.test(ev.target.id)) sldPvSoon(); };
+  b.addEventListener('input', on); b.addEventListener('change', on);
+  window.addEventListener('resize', () => { if ($('#sldPv')) { clearTimeout(SLDPV.rt); SLDPV.rt = setTimeout(sldPvShow, 150); } });
+}
+
 const SLD_ACTS = {
   sld: () => sldSheetUI(App.est),
   sldmode: (t, d) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).mode = d.m; touch(); sldSheetUI(e); },
@@ -8442,6 +8876,8 @@ const SLD_ACTS = {
       er => toast(er && er.code === 1 ? 'Location permission is off — allow location for this app' : 'Could not get the location. Step into the open and try again'),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); },
   sldmake: () => sldMake(),
+  sldpvv: (t, d) => { SLDPV.v[SLDPV.scr] = d.v === 'p' ? 'p' : 'd'; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); sldPvShow(); },
+  sldpvz: () => sldPvZoom(),
   sldmake2: () => sldMake()
 };
 /* ================= LEARN: note sheet changes a J.En. keeps making =================
@@ -8823,7 +9259,7 @@ function vrIndex(full) {
   const body = $('#vrlist');
   if (body && !full) { body.innerHTML = rowsHtml; return; }
   $('#vrbody').innerHTML = `<p class="lead">Every feeder's DTC schedule with its voltage regulation. Open one to add a proposed load and get the VR before and after, or to make the TFR.</p>
-    <div class="btnrow" style="margin-top:0"><button class="btn btn-volt btn-sm" data-act="tfrstart">Make a TFR</button><button class="btn btn-quiet btn-sm" data-act="setupui">Feeder setup (one Excel)</button></div>
+    <div class="btnrow" style="margin-top:0"><button class="btn btn-volt btn-sm" data-act="tfrstart">Make a TFR</button><button class="btn btn-quiet btn-sm" data-act="qsetup">Add feeders (type or paste)</button></div>
     <input class="srch" id="vq" type="search" placeholder="Search feeder" value="${esc(VR.q)}" aria-label="Search feeder">
     <div class="btnrow" style="margin-bottom:10px"><button class="btn btn-quiet btn-sm" data-act="vradd">Add feeder</button><button class="btn btn-ink btn-sm" data-act="vrimp">Import from Excel</button><button class="btn btn-quiet btn-sm" data-act="vrfmt">Download format</button></div>
      <div class="grid2">${selv('Area (D.F.) for every feeder', 'vrDfAll', [['', VR.list.length ? `Now: ${VR.list.filter(f => vrDfKey(f) === 'R').length} rural, ${VR.list.filter(f => vrDfKey(f) === 'U').length} urban — change all` : 'Choose'], ['R', 'Rural — D.F. 1.2'], ['U', 'Urban — D.F. 1.5']], '', 'span2').replace('<select', '<select data-act="vrdfall"')}</div>
@@ -9294,7 +9730,8 @@ function tfrStartUI() {
     <div class="h4">2. Feeder</div>
     ${selv('Feeder', 'twFdr', [[-1, 'Choose the feeder']].concat(VR.list.map((x, i) => [i, x.name])), TW.fi, 'span2').replace('<select', '<select data-act="twfdr"')}
     ${f ? '' : `<p class="hint">Feeder not in the list? Add it under VR and TFR → Add feeder, then come back here.</p>`}
-    ${f ? `<div class="h4">3. Where the new load comes</div>
+    ${f && !(f.rows || []).length ? `<div class="card" style="background:var(--tint);margin:6px 0 10px"><b>${esc(f.name)} has no DTC points yet.</b><p class="hint" style="margin:4px 0 8px">VR needs each transformer on this feeder, from the tail end to the GSS, with its distance and KVA. Add them once for this feeder — about five minutes — and come back here.</p><button class="btn btn-ink btn-sm" data-act="twpts">Add its DTC points</button></div>` : ''}
+    ${f && (f.rows || []).length ? `<div class="h4">3. Where the new load comes</div>
     <div class="grid2">${fldv('New load (KVA)', 'twK', TW.kva, '', 'number')}<div></div>
       ${selv('Point on the feeder', 'twAt', f.rows.map((r, i) => [i + 1, `${i + 1}. ${r.k} KVA at ${r.d} KM${r.n ? ' - ' + r.n : ''}`]), TW.at, 'span2')}</div>
     <div class="f"><span>How to take it</span><div class="seg3">
@@ -9302,7 +9739,7 @@ function tfrStartUI() {
       <button class="${TW.mode === 'new' ? 'on' : ''}" data-act="twmode" data-m="new">New point after it</button></div></div>
     ${TW.mode === 'new' ? `<div class="grid2">${fldv('Distance from that point (KM)', 'twD', TW.d, '', 'number')}<div></div></div>` : ''}
     <p class="hint" id="twPrev"></p>` : ''}
-    <div class="btnrow"><button class="btn btn-volt" data-act="twnext"${f ? '' : ' disabled'}>Next: fill the TFR</button>
+    <div class="btnrow"><button class="btn btn-volt" data-act="twnext"${f && (f.rows || []).length ? '' : ' disabled'}>Next: fill the TFR</button>
       <button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Make a TFR', 'wide');
   ['#twK', '#twD'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', twPreview); });
   const at = $('#twAt'); if (at) at.addEventListener('change', twPreview);
@@ -9430,7 +9867,8 @@ const VR_ACTS = {
     if (e) { const fi = vrMatchFeeder(e.head.feeder); if (fi >= 0) { TW.fi = fi; TW.at = 1; } TW.kva = estKva(e); } tfrStartUI(); },
   twfdr: (t) => { twGrab(); TW.fi = num(t.value); TW.at = 1; tfrStartUI(); },
   twmode: (t, d) => { twGrab(); TW.mode = d.m === 'new' ? 'new' : 'add'; tfrStartUI(); },
-  twnext: () => { twGrab(); const f = VR.list[TW.fi]; if (!f) { toast('Choose the feeder'); return; }
+  twpts: () => { const f = VR.list[TW.fi]; if (!f) return; closeSheet(true); go('vr'); setTimeout(() => { VR.cur = f; VR.prop = null; history.pushState({ v: 'vr', f: 1 }, ''); renderVR(); window.scrollTo(0, 0); }, 80); },
+  twnext: () => { twGrab(); const f = VR.list[TW.fi]; if (!f) { toast('Choose the feeder'); return; } if (!(f.rows || []).length) { toast('Add the DTC points of this feeder first'); return; }
     VR.cur = f; VR.prop = num(TW.kva) > 0 ? { kva: num(TW.kva), at: TW.at, mode: TW.mode, d: TW.d } : null;
     VR.tfr = f.tfr ? Object.assign({}, f.tfr) : {};
     const e = App.estimates.find(x => x.id === TW.estId), t = VR.tfr;
