@@ -991,7 +991,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '18.12.2026 18:30';
+const APP_VERSION = '18.12.2026 18:56';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2987,10 +2987,19 @@ function ladderFB(rows, opt) {
   const line = r3(oh.total + ug.total);
   return { bay, oh, ug, rc, line, grand: r3(bay.total + line + rc.total) };
 }
+function fbNames(est) {                                    // existing feeder (bifurcated) and the new P/P feeder, with their GSS
+  const h = est.head || {}, t = v => String(v == null ? '' : v).trim();
+  const ef = t(h.feeder), eg = t(h.gss), nf = t(h.newFeeder), ng = t(h.newGss) || eg, U = v => v.toUpperCase();
+  return { ef, eg, nf, ng, jn: t(h.junction), any: !!(nf || ef), EF: U(ef || '____'), EG: U(eg || '____'), NF: U(nf || '____'), NG: U(ng || '____'), JN: U(t(h.junction)) };
+}
 function specFBSheet(est, cfg, which) {
   const L = ladderFB(est.rows, est.opt), R = est.rows || {}, inp = est.inp || {};
-  const T = { bay: 'BAY ESTIMATE FOR NEW 11 KV FEEDER', line: 'LINE ESTIMATE FOR NEW 11 KV FEEDER',
-    rc: `RECONDUCTORING ESTIMATE (${(FB_CN[fbCond(inp.rcOld || 'weasel')] || '').toUpperCase()} TO ${(FB_CN[fbCond(inp.rcNew || 'rabbit')] || '').toUpperCase()})` };
+  const FN = fbNames(est), RCC = `(${(FB_CN[fbCond(inp.rcOld || 'weasel')] || '').toUpperCase()} TO ${(FB_CN[fbCond(inp.rcNew || 'rabbit')] || '').toUpperCase()})`;
+  const T = !FN.any ? { bay: 'BAY ESTIMATE FOR NEW 11 KV FEEDER', line: 'LINE ESTIMATE FOR NEW 11 KV FEEDER', rc: `RECONDUCTORING ESTIMATE ${RCC}` }
+    : { bay: `BAY ESTIMATE FOR NEW P/P 11 KV ${FN.NF} FEEDER AT 33/11 KV GSS ${FN.NG}`,
+        line: `LINE ESTIMATE FOR NEW P/P 11 KV ${FN.NF} FEEDER (FROM GSS ${FN.NG} TO THE JUNCTION ON 11 KV ${FN.EF} FEEDER${FN.JN ? ' AT ' + FN.JN : ''})`,
+        rc: inp.rcOn === 'old' ? `RECONDUCTORING ESTIMATE ${RCC} OF 11 KV ${FN.EF} FEEDER (GSS ${FN.EG})`
+          : `RECONDUCTORING ESTIMATE ${RCC} OF THE SECTION OF 11 KV ${FN.EF} FEEDER TAKEN OVER BY NEW P/P ${FN.NF} FEEDER` };
   const spec = { type: 'fb', orient: 'P', titles: headerTitles(Object.assign({}, est, { head: Object.assign({}, est.head, { title: T[which] }) }), cfg),
     cols: [5, 8, 44, 6, 8, 11, 13].map(w => ({ w })), rows: [], nameCol: 2, repeatHead: true };
   const X = spec.rows;
@@ -3066,13 +3075,13 @@ function specFBAll(est, cfg) {
   return (ws.length ? ws : ['line']).map(w => specFBSheet(est, cfg, w));
 }
 function cardFB(e) {
-  const i = e.inp, o = e.opt, N = App.settings.norms, L = fbLine(i, N), ug = num(i.ugLen) > 0;
+  const i = e.inp, o = e.opt, N = App.settings.norms, L = fbLine(i, N), ug = num(i.ugLen) > 0, FN = fbNames(e);
   const cabNow = r3(num(i.ugLen) + v0(i.ugLoop, 30));
-  const bay = `<div class="card"><div class="h3">Bay at the GSS</div>${chk('New 11 KV bay with VCB at the GSS', 'inp.bay', i.bay !== false)}
+  const bay = `<div class="card"><div class="h3">Bay at the GSS${FN.nf ? ` — GSS ${esc(FN.ng || '____')}, for new P/P ${esc(FN.nf)} feeder` : ''}</div>${chk('New 11 KV bay with VCB at the GSS', 'inp.bay', i.bay !== false)}
     ${i.bay !== false ? `<div class="grid2" style="margin-top:6px">${seg('VCB', 'inp.vcb', i.vcb === 'in' ? 'in' : 'out', [['out', 'Outdoor kiosk'], ['in', 'Indoor panel (O/G)']], 'span2')}
       ${fld('Cable from the VCB (metre)', 'inp.bayCable', v0(i.bayCable, 45), { n: 1 })}<div></div></div>${chk('H/G fuse set', 'inp.bayHG', i.bayHG !== false)}
       <p class="hint">Your Paota GSS bay set: 6 PCC poles, 300 Kg MS channel, 125 Kg MS flat, 100 Mtr Dog, 18 disc B&amp;S with 6 H/W and 18 PG clamps, 3 pin insulators with pins, 11 KV 400 A isolator, H/G fuse set, VCB, 3 LA 9 KV, cable with 2 outdoor kits, 15 Mtr 12C control cable, 40 Kg nut &amp; bolt, 6 earthing. Labour 10% and civil 10% on the total.</p>` : ''}</div>`;
-  const line = `<div class="card"><div class="h3">New 11 KV line</div><div class="grid2">
+  const line = `<div class="card"><div class="h3">New 11 KV line${FN.nf ? ` — ${esc(FN.nf)} feeder, GSS ${esc(FN.ng || '____')} to the junction on ${esc(FN.ef || '____')} feeder` : ''}</div><div class="grid2">
     ${fld('Overhead from the GSS (metre)', 'inp.oh1', i.oh1, { n: 1, ph: '0' })}${fld('U/G cable route (metre)', 'inp.ugLen', i.ugLen, { n: 1, ph: '0 if none' })}
     ${fld(ug ? 'Overhead after the cable, to the junction (metre)' : 'More overhead (metre)', 'inp.oh2', i.oh2, { n: 1, ph: '0' })}${fld('Span (metre)', 'inp.span', i.span, { n: 1, ph: String(num(N.span) || 50) })}
     ${stepper('L turns', 'inp.turns', i.turns || 0)}${fld('Cut points at the junction', 'inp.jCuts', v0(i.jCuts, 3), { n: 1 })}
@@ -3083,7 +3092,8 @@ function cardFB(e) {
       ${chk('Vermiculite on the route length (untick for civil 10% on cable instead)', 'opt.verm', o.verm !== false)}
       ${o.verm !== false ? `<div class="grid2">${fld('Vermiculite rate, 11 KV (Rs. per Mtr)', 'opt.vermRate', o.vermRate, { n: 1, ph: '335.39' })}<div></div></div>` : ''}` : ''}
     <p class="hint">${L.oh ? `Worked out: ${L.poles} poles, ${L.cuts} cut points, ${L.dp} DP, ${L.stays} stays, V-cross on ${L.arm} poles. ` : ''}Poles between the fixed ends at the span, 1 pole and 1 cut point at each cable end, 1 more pole and 2 stays for each DP (every 500 Mtr). Cut points: 2 at each L turn and 3 at the junction (1 for the new line, 2 to section the old one). 3 disc with H/W a cut point, 6 a DP; 3 LA and 1 earthing at each cable end; conductor 3 x overhead length.</p></div>`;
-  const rc = `<div class="card"><div class="h3">Reconductoring of the existing feeder</div><div class="grid2">
+  const rc = `<div class="card"><div class="h3">Reconductoring</div><div class="grid2">
+    ${seg('Reconductoring of', 'inp.rcOn', i.rcOn === 'old' ? 'old' : 'new', [['new', `Section going to ${FN.nf ? esc(FN.nf) : 'the new feeder'}`], ['old', `${FN.ef ? esc(FN.ef) : 'Existing'} feeder`]], 'span2')}
     ${fld('Length (metre)', 'inp.rcLen', i.rcLen, { n: 1, ph: '0 if none' })}<div></div>
     ${seg('Old conductor', 'inp.rcOld', fbCond(i.rcOld || 'weasel'), [['weasel', 'Weasel'], ['rabbit', 'Rabbit']])}${seg('New conductor', 'inp.rcNew', fbCond(i.rcNew || 'rabbit'), [['rabbit', 'Rabbit'], ['dog', 'Dog']])}
     ${fld('New poles (Nos)', 'inp.rcPoles', i.rcPoles, { n: 1, ph: '0' })}${fld('Cut points (Nos)', 'inp.rcCuts', i.rcCuts, { n: 1, ph: '0' })}
@@ -4355,6 +4365,14 @@ function headerTitles(est, cfg, extraLine) {
   if (h.scope) t.push({ t: '(' + h.scope + ')', size: 9.5, al: 'c' });
   const loc = [];
   if (h.locality) loc.push('LOCALITY - ' + h.locality);
+  if (est.type === 'fb' && h.newFeeder) {                  // bifurcation: the existing feeder and the new P/P feeder, each with its GSS
+    const F = fbNames(est); loc.unshift(`EXISTING 11 KV FEEDER - ${F.ef || '____'} (33/11 KV GSS ${F.eg || '____'})`);
+    t.push({ t: loc.join(', '), size: 9.5, b: true, al: 'c' });
+    t.push({ t: `NEW P/P 11 KV FEEDER - ${F.nf} (33/11 KV GSS ${F.ng || '____'})${h.load ? ', LOAD - ' + h.load : ''}`, size: 9.5, b: true, al: 'c' });
+    if (extraLine) t.push(extraLine);
+    t.push({ l: h.estNo ? 'Estimate No. ' + h.estNo : '', r: 'ESTIMATE AS PER ' + (cfg.sirLabel || SIR_LABEL) + (h.date ? '    Dated: ' + h.date : ''), size: 8.5 });
+    return t;
+  }
   if (h.feeder) loc.push((is33(est) ? '33' : '11') + ' KV FEEDER - ' + h.feeder);
   if (h.gss) loc.push(is33(est) ? (h.gssKv == null ? '132/33 KV' : h.gssKv) + ' GSS - ' + h.gss : '33/11 KV S/S - ' + h.gss);
   if (h.load) loc.push('LOAD - ' + h.load);
@@ -5362,7 +5380,7 @@ function estTotal(e) {
     return ladderSIS(e.rows).NET;
   } catch (err) { return 0; }
 }
-function estName(e) { const h = e.head || {}; return h.applicant || (e.type === 'nc' || e.type === 'dpr' ? '' : h.scope) || h.title || tName(e); }
+function estName(e) { const h = e.head || {}; return h.applicant || (e.type === 'nc' || e.type === 'dpr' ? '' : h.scope) || (e.type === 'fb' && (h.feeder || h.newFeeder) ? `${h.title || 'FEEDER BIFURCATION'} - ${[h.feeder, h.newFeeder].filter(Boolean).join(' / ')}` : '') || h.title || tName(e); }
 function estSub(e) { const h = e.head || {}; return [h.locality, h.feeder && h.feeder + ' feeder', h.date].filter(Boolean).join(', '); }
 
 function newEstimate(type) {
@@ -5539,6 +5557,8 @@ function buildNudge() {
     { const f = $(!num(i.htDist) ? '[data-bind="inp.htDist"]' : '[data-bind="inp.ugLen"]'); if (f) { f.focus(); toast(!num(i.htDist) ? 'Enter the overhead length' : 'Enter the U/G route length'); return true; } }
   if (['nc', 'cm', 'mip'].includes(e.type) && i.htMode !== 'UL' && !num(i.htDist) && !num(i.ltDist) && !num(i.ugLen) && $('[data-bind="inp.htDist"]'))
     m = { msg: 'The line length is empty, so only the sub-station will be taken.', fix: 'Add the line length', sel: '[data-bind="inp.htDist"]' };
+  else if (e.type === 'fb' && (!String(h.feeder || '').trim() || !String(h.newFeeder || '').trim()) && $('[data-bind="head.newFeeder"]'))
+    m = { msg: 'Give the existing feeder and the new P/P feeder names — every sheet heading carries them.', fix: 'Fill the feeder names', sel: !String(h.feeder || '').trim() ? '[data-bind="head.feeder"]' : '[data-bind="head.newFeeder"]' };
   else if (e.type === 'ht' && (i.lineMode === 'OH' && !num(i.htDist)))
     m = { msg: 'Overhead line is chosen but its length is empty.', fix: 'Add the line length', sel: '[data-bind="inp.htDist"]' };
   else if (e.type === 'ht' && (i.lineMode === 'OU' && (!num(i.htDist) || !num(i.ugLine)))) { toast(!num(i.htDist) ? 'Enter the overhead length' : 'Enter the U/G route length'); return true; }
@@ -5682,6 +5702,14 @@ function cardDetails(e) {
     ${fld('Name of applicant', 'head.applicant', h.applicant, { cls: 'span2', ph: 'M/S ...' })}
     ${fld('Address', 'head.address', h.address, { cls: 'span2' })}
     ${e.type === 'c33' ? '' : fld('Category and load', 'head.load', h.load, { ph: 'e.g. NDS 18 KW' })}${common}<div class="span2">${meterHint(e)}</div>
+    ${more(fld('Estimate heading', 'head.title', h.title, { cls: 'span2' }) + fld('Scope line (printed in brackets)', 'head.scope', h.scope, { cls: 'span2', ph: 'Optional' }))}</div></div>`;
+  if (e.type === 'fb') return `<div class="card"><div class="h3">Feeders</div><div class="grid2">
+    ${fld('Existing 11 KV feeder (to be bifurcated)', 'head.feeder', h.feeder, { list: 'dl-feeder', ph: 'e.g. Jaisinghpura', cls: 'span2' })}
+    ${fld('Its 33/11 KV GSS', 'head.gss', h.gss, { list: 'dl-gss', ph: 'e.g. Kishanpura' })}${fld('Locality', 'head.locality', h.locality, { list: 'dl-loc' })}
+    ${fld('New P/P 11 KV feeder', 'head.newFeeder', h.newFeeder, { ph: 'e.g. Taliyara', cls: 'span2' })}
+    ${fld('33/11 KV GSS of the new feeder', 'head.newGss', h.newGss, { list: 'dl-gss', ph: h.gss ? 'blank = ' + h.gss : 'e.g. Ahiran' })}${fld('Junction on the existing feeder', 'head.junction', h.junction, { ph: 'pole no. / place (optional)' })}
+    ${fld('Date', 'head.date', h.date)}<div></div>
+    <p class="hint span2">Example: existing Jaisinghpura feeder of GSS Kishanpura is bifurcated; the new P/P Taliyara feeder comes from GSS Ahiran. The bay goes at the new feeder's GSS; the line runs from there to the junction on the existing feeder. GSS of the new feeder left blank = the same GSS.</p>
     ${more(fld('Estimate heading', 'head.title', h.title, { cls: 'span2' }) + fld('Scope line (printed in brackets)', 'head.scope', h.scope, { cls: 'span2', ph: 'Optional' }))}</div></div>`;
   const sisLoad = '';
   return `<div class="card"><div class="h3">Work and place</div><div class="grid2">
@@ -6147,7 +6175,8 @@ function chargesCard(e) {
   }
   if (e.type === 'fb') {
     const L = ladderFB(e.rows, o), ln = (t, v, c) => `<tr${c ? ` class="${c}"` : ''}><td>${t}</td><td>${fmtAmt(v)}</td></tr>`;
-    return `<div class="h3">Charges</div><table class="lad"><tbody>
+    const FN = fbNames(e);
+    return `<div class="h3">Charges</div>${FN.any ? `<p class="hint" style="margin:-2px 0 8px"><b>${esc(FN.ef || '____')}</b> feeder (GSS ${esc(FN.eg || '____')}) → new P/P <b>${esc(FN.nf || '____')}</b> feeder (GSS ${esc(FN.ng || '____')})</p>` : ''}<table class="lad"><tbody>
       ${L.bay.A ? ln('Bay at the GSS — grand total', L.bay.total, 'tot') : ''}${L.oh.A ? ln('Overhead line — total cost', L.oh.total, 'tot') : ''}
       ${L.ug.A ? ln('U/G cable — total cost', L.ug.total, 'tot') : ''}${L.rc.A || L.rc.B ? ln('Reconductoring — net amount', L.rc.total, 'tot') : ''}
       ${ln('TOTAL OF ALL SHEETS', L.grand, 'gt')}</tbody></table>
