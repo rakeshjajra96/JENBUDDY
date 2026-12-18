@@ -991,7 +991,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '18.12.2026 10:00';
+const APP_VERSION = '18.12.2026 13:40';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2595,6 +2595,14 @@ const K33_NAMES = { vcross: '33 KV V Cross Arm with Top Hamper & Clamps', pin: '
   wire: 'G.S. Stay Wire 7/8 SWG', out: '33 KV 3C x 300 sqmm Outdoor CJK', inn: '33 KV 3C x 300 sqmm Indoor CJK', stj: '33 KV 3C x 300 sqmm Straight Through Joint (STJ)',
   iso: '33 KV 800A Isolator with P.I. without EB', la: 'Surge Arrestor 30 KV Station Type' };
 let _K33 = null, _K33src = null;
+function isTowerRow(r) {                                   // a tower / lattice structure: needs a foundation, so it carries civil 10%
+  if (!r) return false; if (/lattice|tower/i.test(r.name || '')) return true;
+  const K = K33(); return !!r.key && [K.tower, K.tower42].includes(r.key);
+}
+function civLabel(L) {                                     // "the towers", one tower's name, and the extra item picked by the user
+  const t = L.civTw || [], x = L.civX;
+  return [t.length === 1 ? t[0].name : t.length ? 'the towers' : '', x ? x.name : ''].filter(Boolean).join(' and ');
+}
 function K33() {
   const base = sirBase(); if (_K33 && _K33src === base) return _K33;
   const f = nm => { const it = base.find(x => x.name === nm); return it ? it.key : ''; };
@@ -2767,7 +2775,7 @@ function specSH33(est, cfg) {
   const labF = L.ug ? (ci >= 0 ? `ROUND(({G:M}-{G:b${ci}}+${loopF})*10%,3)` : `ROUND(({G:M}-${L.ug.cab}+${L.ug.cab30})*10%,3)`) : 'ROUND({G:M}*10%,3)';
   lad('LAB', L.ug ? `Add labour charges @10% on the line material, the ${L.ug.lp} Mtr loop cable and the kits / S.T.J. (not on the route cable)` : 'Add labour charges @10%', Nn(L.LAB, 'amt', labF));
   const t1 = ['{G:M}', '{G:LAB}'];
-  if (L.civRow) { const ai = A.indexOf(L.civRow); lad('CIV', 'Add civil charges @10% on ' + L.civRow.name, Nn(L.CIV, 'amt', ai >= 0 ? `ROUND({G:a${ai}}*10%,3)` : String(L.CIV))); t1.push('{G:CIV}'); }
+  if (L.civRows.length) { const ix = L.civRows.map(r => A.indexOf(r)), ok = ix.every(i => i >= 0); lad('CIV', 'Add civil charges @10% on ' + civLabel(L), Nn(L.CIV, 'amt', !ok ? String(L.CIV) : ix.length === 1 ? `ROUND({G:a${ix[0]}}*10%,3)` : `ROUND(SUM(${ix.map(i => `{G:a${i}}`).join(',')})*10%,3)`)); t1.push('{G:CIV}'); }
   if (C.length) { lad('DIS', 'Add dismantling charges @10% on (C)', Nn(L.DIS, 'amt', 'ROUND({G:TC}*10%,3)')); t1.push('{G:DIS}'); }
   if (L.ug) {
     const vF = L.ug.verm ? (ci >= 0 ? `ROUND(({E:b${ci}}-${L.ug.lp})*${L.ug.rate},3)` : `ROUND(${L.ug.vLen}*${L.ug.rate},3)`) : (ci >= 0 ? `ROUND({G:b${ci}}*10%,3)` : `ROUND(${L.ug.cab}*10%,3)`);
@@ -2815,11 +2823,14 @@ function ladderSH(rows, opt) {
   const a = r3(rows.reduce((s, r) => s + r3(num(r.q.req) * num(r.rate)), 0));
   const b = r3(rows.reduce((s, r) => s + r3(num(r.q.dis) * num(r.rate)), 0));
   const c = r3(rows.reduce((s, r) => s + r3(num(r.q.reu) * num(r.rate)), 0));
-  const civRow = (opt.civilKey ? rows.find(r => r.key === opt.civilKey) : null) || rows.find(r => /lattice|tower/i.test(r.name || '') && num(r.q && r.q.req) > 0) || null;   // a tower always carries 10% civil
+  const civTw = rows.filter(r => isTowerRow(r) && num(r.q && r.q.req) > 0);                                // every tower carries 10% civil, always
+  const ugRE = opt.kv === 33 ? UG_CABLE33 : UG_CABLE;                                                       // the U/G cable has its own vermiculite / civil line
+  const civX = opt.civilKey ? rows.find(r => r.key === opt.civilKey && !isTowerRow(r) && !(ugRE.test(r.key) && num(r.q && r.q.req) > 0)) || null : null;   // one more item, if the user picks it
+  const civRows = civX ? civTw.concat([civX]) : civTw, civRow = civRows[0] || null;
   const ug = ugInfo(rows, 'req', opt);
   const dep = opt.depTF && num(opt.depTF.rate) > 0 ? num(opt.depTF.rate) : 0;   // dismantled T/F deposited in store
   const LAB = r3((ug ? a - ug.cab + ug.cab30 : a) * 0.10), DIS = r3((b + dep) * 0.10);
-  const CIV = civRow ? r3(r3(num(civRow.q.req) * num(civRow.rate)) * 0.10) : 0;
+  const CIV = civRows.length ? r3(civRows.reduce((t, r) => t + r3(num(r.q.req) * num(r.rate)), 0) * 0.10) : 0;
   const V = ug ? ug.V : 0;
   const T1 = r3(a + LAB + DIS + CIV + V);
   const OH = r3(T1 * 0.20), T2 = r3(T1 + OH);
@@ -2833,7 +2844,7 @@ function ladderSH(rows, opt) {
   const C50 = r3(dep * 0.50);
   const C100 = c;
   const NET = r3(T4 - C25 - C50 - C100);
-  return { a, b, c, dep, LAB, DIS, CIV, civRow, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, TG, GST, T4, C25, C50, C100, NET };
+  return { a, b, c, dep, LAB, DIS, CIV, civRow, civRows, civTw, civX, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, TG, GST, T4, C25, C50, C100, NET };
 }
 
 
@@ -2914,7 +2925,7 @@ function ladderFB(rows, opt) {
   const sum = b => r3((R[b] || []).reduce((t, r) => t + r3(num(r.q) * num(r.rate)), 0));
   const tail = T1 => { const OH = r3(T1 * 0.20), T2 = r3(T1 + OH), ST = r3(T2 * 0.01); return { OH, T2, ST, total: r3(T2 + ST) }; };
   const bayA = sum('bay'), bay = (() => { const LAB = r3(bayA * 0.10), CIV = r3(bayA * 0.10), T1 = r3(bayA + LAB + CIV); return Object.assign({ A: bayA, LAB, CIV, T1 }, tail(T1)); })();
-  const ohA = sum('oh'), oh = (() => { const LAB = r3(ohA * 0.10), T1 = r3(ohA + LAB); return Object.assign({ A: ohA, LAB, T1 }, tail(T1)); })();
+  const ohA = sum('oh'), ohTw = r3((R.oh || []).filter(isTowerRow).reduce((t, r) => t + r3(num(r.q) * num(r.rate)), 0)), oh = (() => { const LAB = r3(ohA * 0.10), CIV = r3(ohTw * 0.10), T1 = r3(ohA + LAB + CIV); return Object.assign({ A: ohA, LAB, CIV, T1 }, tail(T1)); })();
   const ug = (() => {
     const list = R.ug || [], A = sum('ug'), cr = list.find(r => UG_CABLE.test(r.key) && num(r.q) > 0);
     const Lc = cr ? num(cr.q) : 0, rate = cr ? num(cr.rate) : 0, cab = cr ? r3(Lc * rate) : 0;
@@ -2964,7 +2975,9 @@ function specFBSheet(est, cfg, which) {
       O.forEach((r, k) => item(r, 'o' + k, ++sn));
       lad('OA', 'TOTAL MATERIAL (I)', Nn(L.oh.A, 'amt', sumOf('o', O), { b: true }), true);
       lad('OLAB', 'Add labour charges @10%', Nn(L.oh.LAB, 'amt', 'ROUND({G:OA}*10%,3)'));
-      lad('OT1', 'TOTAL', Nn(L.oh.T1, 'amt', 'SUM({G:OA},{G:OLAB})'), true);
+      const otw = O.map((r, k) => isTowerRow(r) ? `{G:o${k}}` : '').filter(Boolean);
+      if (otw.length) lad('OCIV', 'Add civil charges @10% on the towers', Nn(L.oh.CIV, 'amt', `ROUND(SUM(${otw.join(',')})*10%,3)`));
+      lad('OT1', 'TOTAL', Nn(L.oh.T1, 'amt', otw.length ? 'SUM({G:OA},{G:OLAB},{G:OCIV})' : 'SUM({G:OA},{G:OLAB})'), true);
       tail('O', L.oh, 'TOTAL COST OF OVERHEAD PART (I)');
     }
     if (U.length) {
@@ -3111,7 +3124,7 @@ function ladderC33(rows, opt) {
   const Lc = cabR ? num(cabR.q) : 0, rate = cabR ? num(cabR.rate) : 0, cab = cabR ? amt(cabR) : 0;
   const lp = Math.min(Lc, v0(opt.ugLoop, 30)), cab30 = r3(lp * rate), route = r3(Lc - lp);
   const verm = opt.verm !== false, vr = num(opt.vermRate) || 356.69, sup = opt.work !== 'dep';
-  const TW = O.filter(r => r.key === K.tower || r.key === K.tower42);
+  const TW = O.filter(isTowerRow);
   const MAT = r3(A + B), LB = r3(B * 0.10), LA = r3((A - cab + cab30) * 0.10), CIV = r3(sumL(TW) * 0.10), DIS = r3(C * 0.10);
   const V = cabR ? (verm ? r3(route * vr) : r3(cab * 0.10)) : 0;
   const T1 = r3(MAT + LB + LA + CIV + DIS + V), OH = r3(T1 * 0.20), T2 = r3(T1 + OH), ST = r3(T2 * 0.01), T3 = r3(T2 + ST), CR = r3(C * 0.25), TCE = r3(T3 - CR);
@@ -3189,7 +3202,7 @@ function specC33Line(est, cfg) {
       : ci < 0 ? `Add labour charges @10% on (${[lO, lU].filter(Boolean).join(') and (')})`
       : `Add labour charges @10% on ${O.length ? `(${lO}) and on ` : ''}the U/G — ${L.lp} Mtr loop cable, kits and S.T.J. (not on the route cable)`;
     fx.lad('LA', lbl, Nn(L.LA, 'amt', `ROUND((${base})*10%,3)`)); t1.push('{G:LA}');
-    const tw = O.map((r, k) => (r.key === K.tower || r.key === K.tower42) ? `{G:o${k}}` : '').filter(Boolean);
+    const tw = O.map((r, k) => (isTowerRow(r)) ? `{G:o${k}}` : '').filter(Boolean);
     if (tw.length) { fx.lad('CIV', 'Add civil charges @10% on the towers', Nn(L.CIV, 'amt', `ROUND(SUM(${tw.join(',')})*10%,3)`)); t1.push('{G:CIV}'); }
   }
   if (D.length) { fx.lad('DS', `Add dismantling charges @10% of (${lD})`, Nn(L.DIS, 'amt', 'ROUND({G:TD}*10%,3)')); t1.push('{G:DS}'); }
@@ -3617,7 +3630,7 @@ function ladderDPR(rows, opt) {
   const tail = T1 => { const OH = r3(T1 * 0.20), T2 = r3(T1 + OH), ST = r3(T2 * 0.01); return { OH, T2, ST, total: r3(T2 + ST) }; };
   const ssM = sumL(live('ss')), petty = ssM ? v0(opt.petty, 20000) : 0, ssA = r3(ssM + petty);
   const ss = (() => { const CIV = r3(ssA * 0.10), LAB = r3(ssA * 0.10), T1 = r3(ssA + CIV + LAB); return Object.assign({ M: ssM, petty, A: ssA, CIV, LAB, T1 }, tail(T1)); })();
-  const lo = (() => { const L = live('lo'), A = sumL(L), TW = L.filter(r => r.key === K.tower || r.key === K.tower42), CIV = r3(sumL(TW) * 0.10), LAB = r3(A * 0.10), T1 = r3(A + CIV + LAB);
+  const lo = (() => { const L = live('lo'), A = sumL(L), TW = L.filter(isTowerRow), CIV = r3(sumL(TW) * 0.10), LAB = r3(A * 0.10), T1 = r3(A + CIV + LAB);
     return Object.assign({ A, CIV, LAB, T1 }, A ? tail(T1) : { OH: 0, T2: 0, ST: 0, total: 0 }); })();
   const lu = (() => { const L = live('lu'), A = sumL(L), cr = L.find(r => r.key === K.cab), Lc = cr ? num(cr.q) : 0, rate = cr ? num(cr.rate) : 0, cab = cr ? amt(cr) : 0;
     const lp = Math.min(Lc, v0(opt.ugLoop, 30)), cab30 = r3(lp * rate), route = r3(Lc - lp), verm = opt.verm !== false, vr = num(opt.vermRate) || 356.69;
@@ -3697,7 +3710,7 @@ function specDPRl33(est, cfg) {
     const o = Lt.lo, cn = O.some(r => r.key === K.panther) ? 'ACSR PANTHER' : 'ACSR DOG', cutsOnly = i.htMode === 'UG' || !num(i.htDist);
     fx.sec(cutsOnly ? '(I) 33 KV CUT POINT MATERIAL (U/G CABLE ENDS)' : `(I) 33 KV OVERHEAD LINE — ${num(i.htDist)} MTR, ${cn}`); O.forEach((r, k) => fx.item(r, 'o' + k, ++sn));
     fx.lad('OA', 'TOTAL MATERIAL (I)', Nn(o.A, 'amt', fx.sumOf('o', O), { b: true }), true);
-    const t1 = ['{G:OA}'], tw = O.map((r, k) => (r.key === K.tower || r.key === K.tower42) ? `{G:o${k}}` : '').filter(Boolean);
+    const t1 = ['{G:OA}'], tw = O.map((r, k) => (isTowerRow(r)) ? `{G:o${k}}` : '').filter(Boolean);
     if (tw.length) { fx.lad('OC', 'Add civil charges @10% on the towers', Nn(o.CIV, 'amt', `ROUND(SUM(${tw.join(',')})*10%,3)`)); t1.push('{G:OC}'); }
     fx.lad('OL', 'Add labour charges @10%', Nn(o.LAB, 'amt', 'ROUND({G:OA}*10%,3)')); t1.push('{G:OL}');
     fx.lad('O1', 'TOTAL', Nn(o.T1, 'amt', `SUM(${t1.join(',')})`), true);
@@ -4392,9 +4405,9 @@ function specSH(est, cfg) {
   const t1 = ['{G:TA}', '{G:LAB}', '{G:DIS}'];
   lad('LAB', '10% LABOUR CHARGES on (a)' + (L.ug ? ` (U/G: only ${L.ug.lp} Mtr loop cable + joints)` : ''), Nn(L.LAB, 'amt', L.ug ? `ROUND(({G:TA}-${L.ug.cab}+${L.ug.cab30})*10%,3)` : 'ROUND({G:TA}*10%,3)'));
   lad('DIS', L.dep ? `10% DISMANTLING CHARGES on (b) + T/F deposited (${opt.depTF.kvaLabel})` : '10% DISMANTLING CHARGES on (b)', Nn(L.DIS, 'amt', L.dep ? `ROUND(({I:TA}+${L.dep})*10%,3)` : 'ROUND({I:TA}*10%,3)'));
-  if (L.civRow) {
-    const idx = rows.indexOf(L.civRow);
-    lad('CIV', 'CIVIL CHARGES @10% on ' + L.civRow.name, Nn(L.CIV, 'amt', `ROUND({G:i${idx}}*10%,3)`));
+  if (L.civRows.length) {
+    const ix = L.civRows.map(r => rows.indexOf(r)), ok = ix.every(i => i >= 0);
+    lad('CIV', 'CIVIL CHARGES @10% on ' + civLabel(L), Nn(L.CIV, 'amt', !ok ? String(L.CIV) : ix.length === 1 ? `ROUND({G:i${ix[0]}}*10%,3)` : `ROUND(SUM(${ix.map(i => `{G:i${i}}`).join(',')})*10%,3)`));
     t1.push('{G:CIV}');
   }
   if (L.ug) { lad('V', L.ug.label, Nn(L.V, 'amt', L.ug.verm ? `ROUND(${L.ug.vLen}*${L.ug.rate},3)` : `ROUND(${L.ug.cab}*10%,3)`)); t1.push('{G:V}'); }
@@ -4562,8 +4575,8 @@ function ladderHT(rows, opt) {
   // S/S
   const S = { A: sum(rows.ss) };
   S.lab = r3(S.A * 0.10); S.dis = r3(num(opt.dismantle) * 0.10);
-  const civRow = (opt.civilKey ? rows.ss.find(r => r.key === opt.civilKey) : null) || rows.ss.find(r => /lattice|tower/i.test(r.name || '') && num(r.q) > 0) || null;
-  S.civ = civRow ? r3(r3(num(civRow.q) * num(civRow.rate)) * 0.10) : 0;
+  const civTw = rows.ss.filter(r => isTowerRow(r) && num(r.q) > 0), civX = opt.civilKey ? rows.ss.find(r => r.key === opt.civilKey && !isTowerRow(r)) || null : null, civRows = civX ? civTw.concat([civX]) : civTw;
+  S.civ = civRows.length ? r3(civRows.reduce((t, r) => t + r3(num(r.q) * num(r.rate)), 0) * 0.10) : 0;   // every lattice, plus the item picked
   S.t1 = r3(S.A + S.lab + S.dis + S.civ); S.oh = r3(S.t1 * 0.20); S.t2 = r3(S.t1 + S.oh);
   S.st = r3(S.t2 * 0.01); S.total = r3(S.t2 + S.st);
   // metering by the Nigam
@@ -5754,7 +5767,7 @@ function cardHT(e) {
   <div class="card"><div class="h3">S/S at the premises</div>
     ${chk('Transformer is provided by the Nigam (otherwise it is the consumer\'s own)', 'inp.withTF', i.withTF === true)}
     ${i.withTF === true ? `<div class="grid2">${sel('Transformer', 'inp.tfKVA', i.tfKVA || 63, TF_KVA['3'].map(k => [k, k + ' KVA']))}<div></div></div>` : ''}
-    <div class="grid2">${fld('Lattice structure 36 ft (Nos)', 'inp.lattice', i.lattice, { n: 1, ph: '0' })}${sel('Civil charge @10% on', 'opt.civilKey', e.opt.civilKey || '', [['', 'No civil charge'], ['lattice36', 'Lattice structure'], ['ssstr_dp', 'S/S structure']])}</div></div>
+    <div class="grid2">${fld('Lattice structure 36 ft (Nos)', 'inp.lattice', i.lattice, { n: 1, ph: '0' })}${sel('Civil @10% also on (lattice always)', 'opt.civilKey', e.opt.civilKey === 'ssstr_dp' ? 'ssstr_dp' : '', [['', 'Nothing else'], ['ssstr_dp', 'S/S structure']])}</div></div>
   <div class="card"><div class="h3">Metering</div><div class="grid2">
     ${sel('CT-PT set as per load', 'inp.ctpt', i.ctpt || 'ctpt10', ctptOptions(), 'span2')}</div>
     ${chk('HT TVM meter 0.5s — provided by the Nigam', 'inp.httvm', i.httvm !== false)}
@@ -6058,7 +6071,7 @@ function chargesCard(e) {
     const B = dprBC(e), L = B.L, lk = v => (Math.round(num(v) * 100) / 100).toFixed(2);
     const ln = (t, v, c) => `<tr${c ? ` class="${c}"` : ''}><td>${t}</td><td>${fmtAmt(v)}</td></tr>`, lr = (t, v, c) => `<tr${c ? ` class="${c}"` : ''}><td>${t}</td><td>${v}</td></tr>`;
     return `<div class="h3">Charges</div><table class="lad"><tbody>
-      ${L.ss.total ? ln('33/11 KV S/S — G. total', L.ss.total, 'tot') : ''}${L.l33 ? ln('33 KV incoming line', L.l33, 'tot') : ''}${L.ic.total ? ln('11 KV interconnection', L.ic.total, 'tot') : ''}
+      ${L.ss.total ? ln('33/11 KV S/S — G. total', L.ss.total, 'tot') : ''}${L.lo.CIV ? ln('Civil 10% on the towers (inside the 33 KV line)', L.lo.CIV) : ''}${L.l33 ? ln('33 KV incoming line', L.l33, 'tot') : ''}${L.ic.total ? ln('11 KV interconnection', L.ic.total, 'tot') : ''}
       ${ln('TOTAL OF THE ESTIMATES', L.grand, 'gt')}
       ${B.costs.filter(c => c[1] === 'tentative').map(c => lr(c[0] + ' (lakh)', lk(c[2]))).join('')}
       ${lr('PROJECT COST, P (Rs. lakh)', lk(B.P), 'gt')}${lr('Losses now A / after B / saving C (LU)', `${lk(B.A)} / ${lk(B.B)} / ${lk(B.C)}`)}
@@ -6069,11 +6082,11 @@ function chargesCard(e) {
     const L = ladderC33(e.rows, o), A = L.LN;
     const ln = (t, v, c) => `<tr${c ? ` class="${c}"` : ''}><td>${t}</td><td>${fmtAmt(v)}</td></tr>`;
     return `<div class="h3">Charges</div><table class="lad"><tbody>
-      ${A.any ? ln(A.sup ? 'Line sheet — total cost estimate (work by applicant)' : 'Line sheet — net amount (deposit work)', A.TCE, 'tot') + (A.sup ? ln('Supervision 5% + G.S.T. 18%', A.PAY) : '') : ''}
+      ${A.CIV ? ln('Civil 10% on the towers (inside the line sheet)', A.CIV) : ''}${A.any ? ln(A.sup ? 'Line sheet — total cost estimate (work by applicant)' : 'Line sheet — net amount (deposit work)', A.TCE, 'tot') + (A.sup ? ln('Supervision 5% + G.S.T. 18%', A.PAY) : '') : ''}
       ${L.M.A || L.M.B ? ln('Metering by the Nigam — net amount (as per TCOS)', L.M.total, 'tot') : ''}
       ${L.P.A ? ln('MIP meter box — total', L.P.T3, 'tot') + ln('Supervision 5% + G.S.T. 18%', L.P.PAY) : ''}
       ${ln('TOTAL OF ALL SHEETS (TFR point 14)', L.grand, 'gt')}${ln('To be charged from the applicant (metering as per TCOS)', L.charged, 'gt')}</tbody></table>
-      <p class="hint">As in your Trilok set: labour 10% on the CT-PT structure and on the loop cable, kits and S.T.J. (not the route), vermiculite on the route, dismantling 10% and credit 25% of the old 11 KV material.</p>${note}`;
+      <p class="hint">As in your Trilok set: labour 10% on the CT-PT structure and on the loop cable, kits and S.T.J. (not the route), vermiculite on the route, civil 10% on every tower, dismantling 10% and credit 25% of the old 11 KV material.</p>${note}`;
   }
   if (e.type === 'ht') {
     const L = ladderHT(e.rows, o);
@@ -6130,7 +6143,7 @@ function chargesCard(e) {
   if (e.type === 'sh') {
     const L = ladderSH(e.rows, Object.assign({ tfShiftRate: App.settings.norms.tfShiftRate }, o));
     const lines = [['TOTAL (a) required', L.a, 'tot'], ['TOTAL (b) dismantled', L.b], ['TOTAL (c) re-used', L.c], ['10% labour on (a)', L.LAB], [L.dep ? '10% dismantling on (b) + T/F deposited' : '10% dismantling on (b)', L.DIS]];
-    if (L.civRow) lines.push(['Civil @10% on ' + L.civRow.name, L.CIV]);
+    if (L.civRows.length) lines.push(['Civil @10% on ' + civLabel(L), L.CIV]);
     if (L.ug) lines.push([L.ug.verm ? `Vermiculite on ${L.ug.vLen} Mtr cable route` : 'Civil @10% on U/G cable', L.V]);
     lines.push(['Total', L.T1, 'tot'], ['20% overhead', L.OH], ['Total', L.T2, 'tot'],
       ['1% statutory', L.ST], ['Total', L.T3, 'tot']);
@@ -6139,12 +6152,12 @@ function chargesCard(e) {
     lines.push(['Total', L.T4, 'tot'], ['Less 25% of (b - c)', L.C25]); if (L.C50) lines.push(['Less 50% T/F deposited in store', L.C50]); lines.push(['Less 100% re-used (c)', L.C100]);
     lines.push(['Net amount', L.NET, 'gt']);
     const CIVIL_LIKELY = /^(c11_|c33_|lattice|stj|cjk)/;
-    const used = e.rows.filter(r => num(r.q.req));
+    const used = e.rows.filter(r => num(r.q.req) && !isTowerRow(r) && !UG_CABLE.test(r.key) && !UG_CABLE33.test(r.key)), hasTw = e.rows.some(r => num(r.q.req) && isTowerRow(r));
     const likely = used.filter(r => CIVIL_LIKELY.test(r.key)), rest = used.filter(r => !CIVIL_LIKELY.test(r.key));
-    const civOpts = [['', 'No civil charge in this estimate']].concat(likely.map(r => [r.key, r.name + '  (usual one)']), rest.map(r => [r.key, r.name]));
+    const civOpts = [['', hasTw ? 'Only the towers (nothing else)' : 'No civil charge in this estimate']].concat(likely.map(r => [r.key, r.name + '  (usual one)']), rest.map(r => [r.key, r.name]));
     return `<div class="h3">Charges</div><table class="lad"><tbody>${lines.map(([l, v, c]) => `<tr${c ? ` class="${c}"` : ''}><td>${esc(l)}</td><td>${fmtAmt(v)}</td></tr>`).join('')}</tbody></table>${note}
-      <div class="opts">${sel('Civil charges @10% on item', 'opt.civilKey', o.civilKey || '', civOpts)}
-      <p class="hint" style="margin:-4px 0 8px">Civil charge is taken on one item only — the cable or lattice work that needs digging or foundation. Where vermiculite is taken on a cable, civil is not taken on it.</p>
+      <div class="opts">${sel(hasTw ? 'Civil @10% also on (besides the towers)' : 'Civil charges @10% on item', 'opt.civilKey', o.civilKey || '', civOpts)}
+      <p class="hint" style="margin:-4px 0 8px">Civil @10% is always taken on every tower / lattice structure, and the U/G cable gets its own vermiculite (or civil 10%) line. Pick an item here only if one more item needs civil — e.g. the S/S structure.</p>
       ${chk('Add GST @18% (on the charges, before the credits)', 'opt.gst', o.gst !== false)}</div>`;
   }
   const L = ladderSIS(e.rows);
@@ -8920,7 +8933,7 @@ function sldInfo(e) {
   }
   return { tot: sldTotals(e), nTF: e.type === 'sis' && (sisSc === 'ag') ? Math.max(1, Math.floor(num(i.agN) || 1)) : 0, ssNote: sisSc === 'two' ? (i.common ? '(SHIFTED FROM THE COMMON STRUCTURE)' : '(SHIFTED TO A NEW S/S)') : sisSc === 'addl' ? '(ADDITIONAL, EXISTING T/F REMAINS)' : sisSc === 'ag' || sisSc === 'split' ? '(NEW, FOR AG CONNECTION)' : '',
     segs: e.type === 'sis' ? turnSegs(tk, htLen) : (!ug || ou || ht) ? turnSegs(i, num(i.htDist)) : null, loop: i.ugLoop == null || i.ugLoop === '' ? null : num(i.ugLoop), ugTap: i.ugTap !== false, takeoff: (e.type === 'sis' ? i.nlTake : i.takeoff) || 'P', toSS: i.ugToSS !== false,
-    ug, ou, ul, jumper: num(i.jumper) || (ph === '1' ? 10 : 15), ph, kva, oldKVA, oldPh, mount, htLen, info, takeoff2: tk.takeoff, ltLen: e.type === 'mip' ? 0 : num(i.ltDist), ltPh: i.ltPhase === '1' ? '1' : '3',
+    ug, ou, ul, jumper: num(i.jumper) || (ph === '1' ? num(((App.settings || {}).norms || {}).jumper1) || DEFAULT_NORMS.jumper1 : num(((App.settings || {}).norms || {}).jumper3) || DEFAULT_NORMS.jumper3), ph, kva, oldKVA, oldPh, mount, htLen, info, takeoff2: tk.takeoff, ltLen: e.type === 'mip' ? 0 : num(i.ltDist), ltPh: i.ltPhase === '1' ? '1' : '3',
     tapNo: String((e.sld || {}).tapNo || '').trim(),
     mip: e.type === 'mip' ? { cable: num(i.ltCable), ct: num(i.ct), ctName: (((App.cat.byKey[ltctPick(i.ltctKey, App.cat)] || {}).name) || '').replace(/^LT CT\s*/i, ''), lttvm: i.lttvm !== false, box: mBy(e, 'boxBy') !== 'x', cabName: svcName(svcPick(i.svcKey, 'mip')) } : null,
     cable: i.kv === 33 ? '3C x 300 sqmm' : i.ugSize === '120' ? '3C x 120 sqmm' : '3C x 185 sqmm', kv: i.kv === 33 ? 33 : 11, out: i.ugOut == null ? 2 : num(i.ugOut), stj: num(i.ugStj), inn: num(i.ugIn),
