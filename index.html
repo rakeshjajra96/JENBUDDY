@@ -991,7 +991,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '18.12.2026 18:56';
+const APP_VERSION = '18.12.2026 21:20';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2397,7 +2397,7 @@ function buildLineParts(p, N) {
     const line = withSS ? Math.max(0, raw - 1) : raw;              // last span lands on the S/S pole
     const dp = dpCount(segs || (turns > 0 ? Array(turns + 1).fill(d / (turns + 1)) : [d]), N.dpEvery);   // DP set only on a straight 500 m run
     const armPoles = Math.max(0, line - turns);                       // turn pole gets no V-cross / pins
-    const cuts = (p.takeoff === 'N' ? 0 : 1) + 2 * turns;             // take-off from existing pole = 1 cut point
+    const cuts = (p.takeoff === 'N' && p.dis ? 0 : 1) + 2 * turns;    // take-off from existing pole = 1 cut point; a new point also takes 1 (old line being dismantled: none)
     const dpc = ph === '3' ? 3 : 1;
     const stays = 1 + turns + dp * 2;
     add(ht, 'pole9_200', line + dp);
@@ -2649,7 +2649,7 @@ function buildLine33(p, N) {
     const segs = turnSegs(p, d);
     const n = segs ? segs.reduce((a, v) => a + Math.ceil(v / span - 1e-9), 0) : Math.ceil(d / span - 1e-9);
     const sec = dpCount(segs || (turns > 0 ? Array(turns + 1).fill(d / (turns + 1)) : [d]), N.dpEvery);
-    const take = p.takeoff === 'N' ? 0 : 1, stays = 1 + turns + 1 + 2 * sec;
+    const take = 1, stays = 1 + turns + 1 + 2 * sec;   // existing line or new point: 1 cut point at the start
     let susp, cuts;
     if (p.sup === 'mix') {                                 // towers and PCC poles on one line
       const M = mixSplit33(p), T = M.t36 + M.t42, P = M.pcc, D0 = turns + 1, pole = p.pole === '11' ? K.pole11 : K.pole9;
@@ -2694,7 +2694,7 @@ function dis33(p, N) {
   const K = K33(), o = {}, d = num(p.dDist), info = {};
   if (!(d > 0)) return { o, info };
   if (p.dKv === '11') {                                       // an 11 KV line: his 11 KV norms, as in 11 KV shifting
-    const b = buildLineParts({ htDist: d, htPhase: '3', turns: p.dTurns, takeoff: p.dTakeoff || 'N', withSS: false, withTF: false, fuse: false }, N);
+    const b = buildLineParts({ htDist: d, htPhase: '3', turns: p.dTurns, takeoff: p.dTakeoff || 'N', dis: true, withSS: false, withTF: false, fuse: false }, N);
     Object.keys(b.ht).forEach(k => { if (!DIS_SKIP.test(k)) o[k] = b.ht[k]; });
     return { o, info: b.info };
   }
@@ -2853,7 +2853,7 @@ function buildSH(inp, N, cat, opt) {
   const req = {};
   [parts.ht, parts.ss, parts.lt].forEach(o => Object.keys(o).forEach(k => { req[k] = r3((req[k] || 0) + o[k]); }));
   // existing line / S/S / LT being dismantled: same quantity norms, minus poles, stays, earthing, nut & bolt
-  const dp = buildLineParts({ htDist: inp.dDist, htPhase: inp.dPhase, turns: inp.dTurns, takeoff: inp.dTakeoff,
+  const dp = buildLineParts({ htDist: inp.dDist, htPhase: inp.dPhase, turns: inp.dTurns, takeoff: inp.dTakeoff, dis: true,
     withSS: inp.dSS === true, tfKVA: inp.dKVA, mount: inp.dMount, withTF: false, fuse: false, ltDist: inp.dLtDist, ltPhase: inp.dLtPhase }, N);
   const dis = {};
   [dp.ht, dp.ss, dp.lt].forEach(o => Object.keys(o).forEach(k => { if (!DIS_SKIP.test(k)) dis[k] = r3((dis[k] || 0) + o[k]); }));
@@ -3470,7 +3470,7 @@ function c33Sld(e) {
   return { m, rows, n, seg, gap, ohLen: m === 'OH' || m === 'OU' ? num(i.htDist) : 0, ugLen: m === 'UG' || m === 'OU' ? num(i.ugLen) : 0,
     loop: Lt.LN.Lc ? Lt.LN.lp : 0, cable: Lt.LN.Lc, out: q(K.out), stj: q(K.stj), inn: q(K.inn),
     sup: [K.tower, K.tower42, K.pole9, K.pole11].reduce((a, k) => a + (k ? q(k) : 0), 0), supW: i.sup === 'pcc' ? 'PCC POLE' : i.sup === 'mix' ? 'TOWER / POLE' : 'TOWER', cond: q(K.panther) ? 'ACSR PANTHER' : 'ACSR DOG',
-    cuts: m === 'UG' || m === 'UL' ? Math.max(0, Math.floor(v0(i.ugCuts, 0))) : (i.takeoff === 'N' ? 0 : 1), newPt: (m === 'OH' || m === 'OU') && i.takeoff === 'N',
+    cuts: m === 'UG' || m === 'UL' ? Math.max(0, Math.floor(v0(i.ugCuts, 0))) : 1, newPt: (m === 'OH' || m === 'OU') && i.takeoff === 'N',
     ct: ctR ? ctR.name.replace('33 KV CT-PT Set ', '') : '', tvm: (R.mn || []).some(r => /TVM/i.test(r.name || '') && num(r.q)), mip: (R.ma || []).some(r => num(r.q)), str: (R.st || []).some(r => num(r.q)),
     old: (R.md || []).filter(r => num(r.q)).map(r => r.name), dDist: num(i.dDist), dSS: (R.dis || []).some(r => r.key === 'ssstr_dp' && num(r.q)), kind: c33Kind(i) };
 }
@@ -5766,7 +5766,7 @@ function htBlock(e, sh) {
     <p class="hint">The overhead part is worked out like any line (span, cut point at the take-off, stays, DP). ${i.ugToSS !== false ? 'Where it goes into the cable: 1 PCC pole with 1 cut point and ' + (ph1 ? '1 disc' : '3 disc') + ' with H/W; the S/S has no termination discs because the cable feeds it.' : 'A crossing: 2 cut points with ' + (ph1 ? '1 disc' : '3 disc') + ' with H/W each (one pole is already in the line count, one is added); the S/S keeps its discs.'} Both lines print in the same HT column, so labour, vermiculite and the rest follow the usual rules. Any figure can be changed in the material list.</p>`;
   return `<div class="grid2">${mode}
     ${ohBoxes}
-    </div><p class="hint" style="margin-top:8px">Span 50 m. Take-off from an existing pole adds one cut point; a new point adds only the starting stay.</p>`;
+    </div><p class="hint" style="margin-top:8px">Span 50 m. The line's start — an existing pole or a new point — takes one cut point (channel, 3 disc with H/W; 1 disc on 1-Ph) and the starting stay.</p>`;
 }
 const SUPPLY_OPTS = [['24 HOURS SUPPLY', '24 hours supply'], ['BLOCK HOURS SUPPLY', 'Block hours supply'],
   ['RURAL SUPPLY', 'Rural supply'], ['', 'Do not print it']];
