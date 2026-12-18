@@ -991,7 +991,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '18.12.2026 13:40';
+const APP_VERSION = '18.12.2026 18:30';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2623,6 +2623,19 @@ const v0 = (v, d) => (v === '' || v == null ? d : num(v));
 function vermRate33() { const r = App.cat && App.cat.byKey && App.cat.byKey.vermic33; return r && num(r.rate) ? num(r.rate) : 356.69; }
 function stj33(cab) { return Math.max(0, Math.ceil(num(cab) / 250 - 1e-9) - 1); }          // 250 Mtr drum: lengths - 1
 function ugCutsDef(i) { return i.conn ? 0 : i.htMode === 'OU' ? 1 : 2; }                               // OH + U/G: the riser is already the line's end cut point
+function mixPos33(p) {                                     // how many support places the overhead line has (length ÷ span, as the builder counts)
+  const d = num(p.htDist), span = num(p.span) || 50, turns = Math.max(0, Math.floor(num(p.turns)));
+  if (!(d > 0)) return { n: 0, turns, sec: 0 };
+  const segs = turnSegs(p, d), n = segs ? segs.reduce((a, v) => a + Math.ceil(v / span - 1e-9), 0) : Math.ceil(d / span - 1e-9);
+  return { n, turns, sec: dpCount(segs || (turns > 0 ? Array(turns + 1).fill(d / (turns + 1)) : [d]), N33().dpEvery) };
+}
+function N33() { return (App.settings && App.settings.norms) || DEFAULT_NORMS; }
+function mixSplit33(p) {                                   // { t36, t42, pcc } — typed, or the default split
+  const P = mixPos33(p), blank = v => v === '' || v == null, allBlank = blank(p.mT36) && blank(p.mT42) && blank(p.mPcc);
+  if (allBlank) { const t = Math.min(P.n, P.turns + 1); return { t36: t, t42: 0, pcc: Math.max(0, P.n - t), auto: true, n: P.n }; }
+  const t36 = Math.max(0, Math.floor(num(p.mT36))), t42 = Math.max(0, Math.floor(num(p.mT42)));
+  return { t36, t42, pcc: blank(p.mPcc) ? Math.max(0, P.n - t36 - t42) : Math.max(0, Math.floor(num(p.mPcc))), auto: false, n: P.n };
+}
 function buildLine33(p, N) {
   const K = K33(), o = {}, info = {};
   const add = (k, q) => { if (k && q > 0) o[k] = r3((o[k] || 0) + q); };
@@ -2638,13 +2651,29 @@ function buildLine33(p, N) {
     const sec = dpCount(segs || (turns > 0 ? Array(turns + 1).fill(d / (turns + 1)) : [d]), N.dpEvery);
     const take = p.takeoff === 'N' ? 0 : 1, stays = 1 + turns + 1 + 2 * sec;
     let susp, cuts;
-    if (tower) { cuts = take + 2 * turns + 1 + 2 * sec; susp = Math.max(0, n - turns - sec - 1); sup(n); }
+    if (p.sup === 'mix') {                                 // towers and PCC poles on one line
+      const M = mixSplit33(p), T = M.t36 + M.t42, P = M.pcc, D0 = turns + 1, pole = p.pole === '11' ? K.pole11 : K.pole9;
+      const secT = Math.min(sec, Math.max(0, T - D0)), secDP = sec - secT, all = T + P;
+      susp = Math.max(0, all - D0 - secT); const suspT = Math.max(0, T - D0 - secT), suspP = Math.max(0, susp - suspT);
+      cuts = take + 2 * turns + 1 + 2 * secT;
+      add(K.tower, M.t36); add(K.tower42, M.t42); add(pole, P + secDP);
+      add(K.earth, T); add(K.nb, 2 * T + N.nbPerPole * (P + secDP));
+      add(K.vcross, suspP); add(K.dp, secDP); add(K.disc, 2 * 3 * per * secDP); add(K.hw, 2 * 3 * secDP);
+      add(K.pin, 3 * susp); add(K.fpin, 3 * susp); cut(cuts);
+      const stays = 1 + turns + 1 + 2 * sec, clamps = (T >= 1 ? 0 : 1) + Math.max(0, turns - Math.max(0, T - 1)) + 2 * secDP + (P >= T ? 1 : 0);
+      add(K.stay, stays); add(K.stayins, stays); add(K.clamp, clamps); add(K.wire, stays * wireKg);
+      add(condK, 3 * d + 15);
+      if (segs) info.segs = segs;
+      Object.assign(info, { linePoles: all, dp: secDP, sec: secT, cuts, stays, armPoles: susp, span, tower: T > 0, mix: M });
+    } else if (tower) { cuts = take + 2 * turns + 1 + 2 * sec; susp = Math.max(0, n - turns - sec - 1); sup(n); }
     else { cuts = take + 2 * turns + 1; susp = Math.max(0, n - turns - 1); sup(n + sec); add(K.vcross, susp); add(K.dp, sec); add(K.disc, 2 * 3 * per * sec); add(K.hw, 2 * 3 * sec); }
-    add(K.pin, 3 * susp); add(K.fpin, 3 * susp);
-    cut(cuts); stay(stays);
-    add(condK, 3 * d + 15);
-    if (segs) info.segs = segs;
-    Object.assign(info, { linePoles: n, dp: tower ? 0 : sec, sec: tower ? sec : 0, cuts, stays, armPoles: susp, span, tower });
+    if (p.sup !== 'mix') {
+      add(K.pin, 3 * susp); add(K.fpin, 3 * susp);
+      cut(cuts); stay(stays);
+      add(condK, 3 * d + 15);
+      if (segs) info.segs = segs;
+      Object.assign(info, { linePoles: n, dp: tower ? 0 : sec, sec: tower ? sec : 0, cuts, stays, armPoles: susp, span, tower });
+    }
   }
   const L = (ug || p.htMode === 'OU') ? num(p.ugLen) : 0;
   if (L > 0) {
@@ -2691,7 +2720,22 @@ function buildSH33(inp, N, cat) {
   return { rows, info: Object.assign({}, nw.info, { dis: old.info, kv: 33 }) };
 }
 function sh33Title(i) { return '33 KV LINE SHIFTING' + (i.htMode === 'UG' ? ' (OVERHEAD TO UNDERGROUND)' : i.htMode === 'OU' ? ' (OVERHEAD + UNDERGROUND)' : ''); }
-function supW(e, n) { const u = (e.inp || {}).sup; return is33(e) && u !== 'pcc' ? `${pcs(n)} ${u === 't42' ? '42' : '36'} ft lattice tower${num(n) === 1 ? '' : 's'}` : poleW(n); }
+function supMix33(e) {                                    // supports actually in the estimate (after any edit)
+  const K = K33(), R = e.rows || {};
+  const list = Array.isArray(R) ? R.map(r => [r.key, num(r.q && r.q.req)]) : [].concat(R.ln || [], R.lo || []).map(r => [r.key, num(r.q)]);
+  const q = k => k ? list.filter(x => x[0] === k).reduce((a, x) => a + x[1], 0) : 0;
+  return { t36: q(K.tower), t42: q(K.tower42), pcc: q(K.pole9) + q(K.pole11) };
+}
+function supShort33(e, n, PW) {                            // SLD words: "24 TOWERS", or on a mixed line "2 TOWERS + 18 POLES"
+  if (is33(e) && (e.inp || {}).sup === 'mix') { const M = supMix33(e), t = M.t36 + M.t42, pl = (k, w) => `${k} ${w}${k === 1 ? '' : 'S'}`;
+    return [t ? pl(t, 'TOWER') : '', M.pcc ? pl(M.pcc, 'POLE') : ''].filter(Boolean).join(' + ') || `${n} POLES`; }
+  return `${n} ${PW}${n === 1 ? '' : 'S'}`;
+}
+function supW(e, n) { const u = (e.inp || {}).sup;
+  if (is33(e) && u === 'mix') { const M = supMix33(e), pl = (k, w) => `${pcs(k)} ${w}${num(k) === 1 ? '' : 's'}`;
+    const parts = [M.t36 ? pl(M.t36, '36 ft lattice tower') : '', M.t42 ? pl(M.t42, '42 ft lattice tower') : '', M.pcc ? poleW(M.pcc) : ''].filter(Boolean);
+    return parts.length ? parts.slice(0, -1).join(', ') + (parts.length > 1 ? ' and ' : '') + parts[parts.length - 1] : poleW(n); }
+  return is33(e) && u !== 'pcc' ? `${pcs(n)} ${u === 't42' ? '42' : '36'} ft lattice tower${num(n) === 1 ? '' : 's'}` : poleW(n); }
 function supKey33(i) { const K = K33(); return i.sup === 'pcc' ? (i.pole === '11' ? K.pole11 : K.pole9) : i.sup === 't42' ? K.tower42 : K.tower; }
 function newSH33() {
   const e = newEstimate('sh');
@@ -2703,14 +2747,17 @@ function newSH33() {
   return e;
 }
 function cardLine33(e) {
-  const i = e.inp, m = i.htMode || 'OH', ug = m === 'UG', ou = m === 'OU', tower = i.sup !== 'pcc', supV = i.sup === 'pcc' ? 'pcc' : i.sup === 't42' ? 't42' : 'tower';
+  const i = e.inp, m = i.htMode || 'OH', ug = m === 'UG', ou = m === 'OU', tower = i.sup !== 'pcc', supV = i.sup === 'pcc' ? 'pcc' : i.sup === 't42' ? 't42' : i.sup === 'mix' ? 'mix' : 'tower', mix = supV === 'mix';
   const mode = i.conn ? seg('Line to the metering point', 'inp.htMode', m === 'UL' ? 'UL' : ug ? 'UG' : ou ? 'OU' : 'OH', [['UG', 'U/G cable'], ['OH', 'Overhead'], ['OU', 'OH + U/G'], ['UL', 'No new line']], 'span2')
     : seg('New line', 'inp.htMode', ug ? 'UG' : ou ? 'OU' : 'OH', [['OH', 'Overhead'], ['UG', 'U/G cable'], ['OU', 'OH + U/G']], 'span2');
-  const supS = seg('Support', 'inp.sup', supV, [['tower', '36 ft tower'], ['t42', '42 ft tower'], ['pcc', 'PCC pole 9 Mtr 400 Kg']], 'span2');
+  const supS = seg('Support', 'inp.sup', supV, [['tower', '36 ft tower'], ['t42', '42 ft tower'], ['pcc', 'PCC pole'], ['mix', 'Tower + pole']], 'span2');
+  const MX = mix ? mixSplit33(i) : null;
+  const mixB = mix ? `${fld('36 ft towers (Nos)', 'inp.mT36', i.mT36, { n: 1, ph: MX.auto ? 'auto: ' + MX.t36 : '0' })}${fld('42 ft towers (Nos)', 'inp.mT42', i.mT42, { n: 1, ph: '0' })}
+    ${fld('PCC poles 9 Mtr 400 Kg (Nos)', 'inp.mPcc', i.mPcc, { n: 1, ph: 'auto: ' + MX.pcc })}<div class="hint" style="align-self:center">Line places by span: ${MX.n}${MX.t36 + MX.t42 + MX.pcc !== MX.n ? ' — you have ' + (MX.t36 + MX.t42 + MX.pcc) : ''}</div>` : '';
   const cond = seg('Conductor', 'inp.cond', i.cond === 'panther' ? 'panther' : 'dog', [['dog', 'ACSR Dog'], ['panther', 'ACSR Panther']]);
   const pole = '<div></div>';
   const oh = `${fld(ou ? 'Overhead length (metre)' : 'Length (metre)', 'inp.htDist', i.htDist, { n: 1, ph: '0' })}${fld('Span (metre)', 'inp.span', i.span, { n: 1, ph: '50' })}
-    ${stepper('L turns', 'inp.turns', i.turns || 0)}${seg('Line starts from', 'inp.takeoff', i.takeoff || 'P', [['P', 'Existing line'], ['N', 'New point']])}${turnBoxes(i)}${cond}${pole}`;
+    ${stepper('L turns', 'inp.turns', i.turns || 0)}${seg('Line starts from', 'inp.takeoff', i.takeoff || 'P', [['P', 'Existing line'], ['N', 'New point']])}${turnBoxes(i)}${mixB}${cond}${pole}`;
   const cabNow = r3(num(i.ugLen) + num(i.ugLoop));
   const ugB = `${fld('Route length (metre)', 'inp.ugLen', i.ugLen, { n: 1, ph: 'e.g. 363' })}${fld('Loop (metre)', 'inp.ugLoop', i.ugLoop, { n: 1, ph: '0' })}
     ${fld('Outdoor kit (Nos)', 'inp.ugOut', v0(i.ugOut, 2), { n: 1 })}${fld('Indoor kit (Nos) — at a panel', 'inp.ugIn', i.ugIn, { n: 1, ph: '0' })}
@@ -2720,7 +2767,8 @@ function cardLine33(e) {
     ${e.opt.verm !== false ? `<div class="grid2">${fld('Vermiculite rate, 33 KV (Rs. per Mtr)', 'opt.vermRate', e.opt.vermRate, { n: 1, ph: '356.69' })}<div></div></div>` : ''}`;
   const extra = `<div class="grid2" style="margin-top:6px">${fld('Disc per string', 'inp.discPer', v0(i.discPer, 3), { n: 1 })}<div></div></div>
     ${chk('33 KV isolator (800 A, G.O. set)', 'inp.iso', i.iso === true)}${chk('Lightning arrester set (3 x 30 KV)', 'inp.la', i.la === true)}`;
-  const supNote = tower ? `${supV === 't42' ? '42 ft' : '36 ft'} lattice towers = length ÷ span, no extra tower; civil 10% on the towers. Each tower: 1 earthing, 2 Kg nut &amp; bolt; 33 KV pin insulator + forged pin 3 on each suspension tower. On a straight 500 Mtr run a section tower with 2 cut points.`
+  const supNote = mix ? 'Type how many of each. Left blank: towers at the end and at each L turn, PCC poles (9 Mtr 400 Kg) in the straight run. Towers take the end, the turns and the 500 Mtr sections first. Each tower: 1 earthing, 2 Kg nut &amp; bolt, civil 10%. Suspension tower: 3 pin insulators + 3 forged pins; suspension PCC pole: 33 KV V-cross + 3 pins. A 500 Mtr straight run gets a section tower if a tower is left, else a 33 KV DP set. Stays at PCC poles get a stay clamp.'
+    : tower ? `${supV === 't42' ? '42 ft' : '36 ft'} lattice towers = length ÷ span, no extra tower; civil 10% on the towers. Each tower: 1 earthing, 2 Kg nut &amp; bolt; 33 KV pin insulator + forged pin 3 on each suspension tower. On a straight 500 Mtr run a section tower with 2 cut points.`
     : 'PCC pole 9 Mtr 400 Kg. Each suspension pole: 33 KV V-cross, 3 pin insulators, 3 forged pins. On a straight 500 Mtr run a 33 KV DP set (one more pole, 2 strings a phase, 2 stays).';
   const cutNote = 'Cut points: 1 at the take-off, 2 at each turn, 1 at the end / riser. Each cut point: 1.8 Mtr channel, a disc string a phase with B&amp;S hardware. Stay at the take-off, each turn and the end. Conductor = 3 x length + 15 Mtr jumper.';
   let body;
@@ -3411,7 +3459,7 @@ function c33Sld(e) {
   const ctR = (R.mn || []).find(r => /^33 KV CT-PT Set/.test(r.name || ''));
   return { m, rows, n, seg, gap, ohLen: m === 'OH' || m === 'OU' ? num(i.htDist) : 0, ugLen: m === 'UG' || m === 'OU' ? num(i.ugLen) : 0,
     loop: Lt.LN.Lc ? Lt.LN.lp : 0, cable: Lt.LN.Lc, out: q(K.out), stj: q(K.stj), inn: q(K.inn),
-    sup: [K.tower, K.tower42, K.pole9, K.pole11].reduce((a, k) => a + (k ? q(k) : 0), 0), supW: i.sup === 'pcc' ? 'PCC POLE' : 'TOWER', cond: q(K.panther) ? 'ACSR PANTHER' : 'ACSR DOG',
+    sup: [K.tower, K.tower42, K.pole9, K.pole11].reduce((a, k) => a + (k ? q(k) : 0), 0), supW: i.sup === 'pcc' ? 'PCC POLE' : i.sup === 'mix' ? 'TOWER / POLE' : 'TOWER', cond: q(K.panther) ? 'ACSR PANTHER' : 'ACSR DOG',
     cuts: m === 'UG' || m === 'UL' ? Math.max(0, Math.floor(v0(i.ugCuts, 0))) : (i.takeoff === 'N' ? 0 : 1), newPt: (m === 'OH' || m === 'OU') && i.takeoff === 'N',
     ct: ctR ? ctR.name.replace('33 KV CT-PT Set ', '') : '', tvm: (R.mn || []).some(r => /TVM/i.test(r.name || '') && num(r.q)), mip: (R.ma || []).some(r => num(r.q)), str: (R.st || []).some(r => num(r.q)),
     old: (R.md || []).filter(r => num(r.q)).map(r => r.name), dDist: num(i.dDist), dSS: (R.dis || []).some(r => r.key === 'ssstr_dp' && num(r.q)), kind: c33Kind(i) };
@@ -3424,7 +3472,7 @@ function c33SldLoad(i) {
 }
 function c33SldWork(e) {
   const C = c33Sld(e), out = [], sp = C.supW === 'PCC POLE' ? 'PCC pole' : 'tower';
-  if (C.ohLen) out.push(`${C.ohLen} Mtr 33 KV three phase overhead line, ${C.cond === 'ACSR PANTHER' ? 'ACSR Panther' : 'ACSR Dog'}${C.sup ? ` on ${pcs(C.sup)} ${sp}${C.sup === 1 ? '' : 's'}` : ''}`);
+  if (C.ohLen) out.push(`${C.ohLen} Mtr 33 KV three phase overhead line, ${C.cond === 'ACSR PANTHER' ? 'ACSR Panther' : 'ACSR Dog'}${C.sup ? ` on ${(e.inp || {}).sup === 'mix' ? supW(e, C.sup) : pcs(C.sup) + ' ' + sp + (C.sup === 1 ? '' : 's')}` : ''}`);
   if (C.cable) out.push(`${C.cable} Mtr 33 KV 3C x 300 sqmm XLPE underground cable${C.loop ? ` (${r3(C.cable - C.loop)} Mtr route + ${C.loop} Mtr loop)` : ''}${C.out ? ` with ${pcs(C.out)} outdoor termination kit` : ''}${C.inn ? `, ${pcs(C.inn)} indoor kit` : ''}${C.stj ? ` and ${pcs(C.stj)} straight through joint` : ''}`);
   if (C.cuts && C.m !== 'OH' && C.m !== 'OU') out.push(`${pcs(C.cuts)} cut point at the tapping`);
   const met = [C.ct ? `33 KV CT-PT set ${C.ct}` : '', C.str ? 'on the 33 KV CT-PT structure' : '', C.tvm ? 'with HT TVM meter 0.5s' : '', C.mip ? 'and MIP meter box' : ''].filter(Boolean).join(' ');
@@ -3538,7 +3586,7 @@ function c33Map(page, F, FB, x0, y0, w, h, s, e) {
   // its words beside the drop
   const tapNo = String(x.tapNo || '').trim(), sp = C.supW;
   const words = [[C.m === 'UL' ? 'METERING UNDER THE LINE' : newCut ? 'NEW CUT POINT (TAP)' : `TAP FROM EXISTING ${sp === 'PCC POLE' ? 'POLE' : 'TOWER'}${tapNo ? ' NO. ' + tapNo : ''}`, FB, 7.5]];
-  if (C.ohLen) words.push([`${C.ohLen} MTR 33 KV O/H LINE (P/P)`, FB, 7.5], [`${C.sup ? C.sup + ' NOS ' + sp + ', ' : ''}${C.cond}`, F, 7]);
+  if (C.ohLen) words.push([`${C.ohLen} MTR 33 KV O/H LINE (P/P)`, FB, 7.5], [`${C.sup ? ((e.inp || {}).sup === 'mix' ? supShort33(e, C.sup, sp) : C.sup + ' NOS ' + sp) + ', ' : ''}${C.cond}`, F, 7]);
   if (C.cable) words.push([`${C.ugLen || r3(C.cable - C.loop)} MTR 33 KV U/G CABLE (P/P)`, FB, 7.5], ['3C X 300 SQMM XLPE', F, 7]);
   if (C.cable && C.loop) words.push([`+ ${C.loop} MTR LOOP`, F, 7]);
   if (C.cable && (C.out || C.stj)) words.push([[C.out ? C.out + ' NOS O/D CJK' : '', C.stj ? C.stj + ' NOS S.T.J.' : ''].filter(Boolean).join(', '), F, 7]);
@@ -8938,7 +8986,7 @@ function sldInfo(e) {
     mip: e.type === 'mip' ? { cable: num(i.ltCable), ct: num(i.ct), ctName: (((App.cat.byKey[ltctPick(i.ltctKey, App.cat)] || {}).name) || '').replace(/^LT CT\s*/i, ''), lttvm: i.lttvm !== false, box: mBy(e, 'boxBy') !== 'x', cabName: svcName(svcPick(i.svcKey, 'mip')) } : null,
     cable: i.kv === 33 ? '3C x 300 sqmm' : i.ugSize === '120' ? '3C x 120 sqmm' : '3C x 185 sqmm', kv: i.kv === 33 ? 33 : 11, out: i.ugOut == null ? 2 : num(i.ugOut), stj: num(i.ugStj), inn: num(i.ugIn),
     ht, ugLen: ht ? num(i.cableLen) : num(i.ugLen),
-    poles: ht ? rowQty(e, 'pole9_200', 'ht', 2) : e.type === 'sis' ? num(info.linePoles) + num(info.dp) : ug ? 0 : rowQty(e, is33(e) ? supKey33(i) : 'pole9_200', is33(e) ? 'req' : 'ht', num(info.linePoles) + num(info.dp)), dp: num(info.dp),
+    poles: ht ? rowQty(e, 'pole9_200', 'ht', 2) : e.type === 'sis' ? num(info.linePoles) + num(info.dp) : ug ? 0 : is33(e) && i.sup === 'mix' ? (M => M.t36 + M.t42 + M.pcc)(supMix33(e)) : rowQty(e, is33(e) ? supKey33(i) : 'pole9_200', is33(e) ? 'req' : 'ht', num(info.linePoles) + num(info.dp)), dp: num(info.dp),
     ssPoles: e.type === 'sis' ? (ph === '3' && mount === 'D' ? 2 : 1) : rowQty(e, 'pole9_200', 'ss', num(info.ssPoles)), ltPoles: rowQty(e, 'pole9_200', 'lt', num(info.ltPoles)), type: e.type, dis: e.type === 'sh' ? num(i.dDist) : 0,
     preset: (e.opt && e.opt.preset) || '',
     canDraw: !!(ht || e.type === 'sh' || htLen > 0 || kva > 0 || e.type === 'sis'), applicant: h.applicant || '', load: h.load || '', locality: h.locality || '', feeder: h.feeder || '', gss: h.gss || '' };
@@ -9570,7 +9618,7 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
    the premises drawn as a plot, the existing line crossing it marked for dismantling,
    and the new PIP route taken round the boundary, with the points lettered A, B, C. */
 function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
-  const KVs = is33(e) ? '33 KV' : '11 KV', PW = is33(e) && (e.inp || {}).sup !== 'pcc' ? 'TOWER' : 'POLE';
+  const KVs = is33(e) ? '33 KV' : '11 KV', PW = is33(e) && (e.inp || {}).sup !== 'pcc' ? ((e.inp || {}).sup === 'mix' ? 'TOWER / POLE' : 'TOWER') : 'POLE';
   const { rgb } = PDFLib, ink = rgb(0, 0, 0), red = rgb(0.80, 0.10, 0.08);
   const i = e.inp || {}, x = e.sld || {}, N = App.settings.norms || {};
   const mode = i.htMode === 'UG' ? 'UG' : i.htMode === 'OU' ? 'OU' : 'OH';
@@ -9644,7 +9692,7 @@ function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
     else if (vert) txt(`${v} M`, m[0] + (k === 0 ? -9 : 9), m[1] - 3, 8, FB, k === 0 ? 'r' : 'l', red); else txt(`${v} M`, m[0], m[1] - 13, 8, FB, 'c', red);
   });
   const words = [];
-  if (ohLen) words.push(`${ohLen} MTR ${KVs} ${ph} O/H LINE, ${np} ${PW}${np === 1 ? '' : 'S'}`);
+  if (ohLen) words.push(`${ohLen} MTR ${KVs} ${ph} O/H LINE, ${supShort33(e, np, PW)}`);
   if (ugLen) words.push(`${ugLen} MTR ${KVs} U/G CABLE${loopW.toUpperCase()}`);
   if (!words.length) words.push('NEW PIP ___ MTR');
   if (route === 'V') words.forEach((t, k) => txt(t, cxV + 14, vy + 2 - k * 10, 7.5, FB, 'l', red));
@@ -9667,7 +9715,7 @@ function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
   // what the work adds up to, as written beside the sketch
   let ry = y0 + h - 14; const rx = x0 + 8;
   txt('NEW PIP', rx, ry, 8, FB, null, red); ry -= 10;
-  if (ohLen) { txt(`${KVs} ${ph} O/H line - ${ohLen} Mtr, ${np} ${PW.toLowerCase()}${np === 1 ? '' : 's'}`, rx + 6, ry, 7.5, F, null, red); ry -= 10; }
+  if (ohLen) { txt(`${KVs} ${ph} O/H line - ${ohLen} Mtr, ${supShort33(e, np, PW).toLowerCase()}`, rx + 6, ry, 7.5, F, null, red); ry -= 10; }
   if (ugLen) { txt(`${KVs} U/G cable - ${ugLen} Mtr${loopW}`, rx + 6, ry, 7.5, F, null, red); ry -= 10; }
   ry -= 2; txt('DISMANTLE (A TO B)', rx, ry, 8, FB); ry -= 10;
   txt(`${KVs} ${dph} line - ${dLen || '___'} Mtr (A to B)`, rx + 6, ry, 7.5);
@@ -9679,7 +9727,7 @@ function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
   sldLegend(page, F, x0, y0, w, [{ s: 'line', t: 'EXISTING' },
     ohLen ? { s: 'dot', t: `NEW PIP LINE: ${ohLen} MTR` } : null,
     T.cable ? { s: 'coil', t: `U/G CABLE: ${T.cable} MTR` } : null,
-    { s: 'cross', red: 1, t: `${PW}: ${T.poles} NOS NEW` },
+    { s: 'cross', red: 1, t: is33(e) && (e.inp || {}).sup === 'mix' ? `NEW: ${supShort33(e, T.poles, PW)}` : `${PW}: ${T.poles} NOS NEW` },
     ugLen ? { s: 'cut', t: 'CUT POINT' } : null,
     { t: 'Red: proposed, black: existing', opt: 1 }]);
 }
