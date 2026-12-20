@@ -81,6 +81,11 @@ p{margin:0 0 10px}
 .seg button[aria-checked="true"]{background:var(--ink);color:#fff}
 .chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14.5px}
 .chk input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.wtk{display:flex;flex-direction:column;gap:4px;min-width:0}.wtk>span{font-size:13px;font-weight:600;letter-spacing:.01em;color:#3A4756}
+.wtk-row{display:flex;gap:10px;flex-wrap:wrap}.wtk-row label{flex:1 1 140px;display:flex;align-items:center;gap:10px;min-height:48px;border:1.5px solid var(--rule-2);border-radius:6px;padding:6px 12px;background:#fff;font-size:14.5px;font-weight:600;cursor:pointer}
+.wtk-row label small{display:block;font-weight:400;font-size:12px;opacity:.75}.wtk-row input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.wtk-row label:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 2px rgba(31,95,214,.15)}
+[data-theme="dark"] .wtk>span{color:inherit}[data-theme="dark"] .wtk-row label{background:#101923}[data-theme="dark"] .wtk-row input{accent-color:#5B9BFF}
 .chk .hint{margin-left:4px}
 .step{display:flex;height:44px;border:1.5px solid var(--rule-2);border-radius:6px;overflow:hidden;background:#fff}
 .step button{width:44px;border:0;background:#F3F5F6;font-size:20px;font-weight:700}
@@ -995,7 +1000,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 21:20';
+const APP_VERSION = '20.12.2026 21:56';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -7427,7 +7432,7 @@ function onClick(ev) {
   if (d.rate && t.classList.contains('rrow')) { openRate(d.rate); return; }
   if (d.ftype) { App.f.type = d.ftype; render(); return; }
   if (d.edited) { App.f.edited = !App.f.edited; render(); return; }
-  if (d.act && typeof U_ACTS === 'object' && U_ACTS[d.act]) { if (App.sheetOpen && d.go == null) closeSheet(); U_ACTS[d.act](t, d); return; }
+  if (d.act && typeof U_ACTS === 'object' && U_ACTS[d.act]) { if (App.sheetOpen && d.go == null && d.act !== 'offsave') closeSheet(); U_ACTS[d.act](t, d); return; }   // office save closes the form itself, only when it is saved
   if (d.act === 'gofiout') { FI.tab = 'out'; go('fi'); return; }
   if (d.act && typeof FI_ACTS === 'object' && FI_ACTS[d.act]) { FI_ACTS[d.act](t, d); return; }
   if (d.act && typeof SLD_ACTS === 'object' && SLD_ACTS[d.act]) { SLD_ACTS[d.act](t, d); return; }
@@ -8827,7 +8832,9 @@ function wingW() { return isHTM() ? 'HTM' : 'O&M'; }
 function hiW() { return isHTM() ? '(एच.टी.एम.)' : '(ओ एंड एम)'; }
 function officeForm(edit, firstRun) {
   const o = edit ? (OFF.list.find(x => x.key === OFF.active) || {}) : { fi: true, vr: true };
-  if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { const J = CL.cfg.join; o.wing = J.next || (J.wing === 'htm' ? 'htm' : 'om'); o.subdiv = J.office; }
+  let wt = edit ? (o.wing === 'htm' ? 'htm' : 'om') : 'om';
+  if (!edit && OFF.next) { Object.assign(o, OFF.next); wt = OFF.next.wing; delete OFF.next; }      // second office after ticking both: same places, other wing
+  else if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { const J = CL.cfg.join; wt = J.next || (J.wing === 'htm' || J.wing === 'both' ? J.wing : 'om'); o.wing = wt === 'htm' ? 'htm' : 'om'; o.subdiv = J.office; }
   if (firstRun) App.sheetLock = 1;                      // cannot be closed until it is filled
   const jenA = o.subdiv || '', aenA = o.aenArea || areaOf(o.aen, jenA), xenA = o.xenArea || areaOf(o.xen, '');
   const dis = o.dis || ((o.jen || '').match(/\(O&M\)\s+(\S+),/) || [0, 'JPD'])[1];
@@ -8839,7 +8846,9 @@ function officeForm(edit, firstRun) {
       <div class="btnrow"><button class="btn btn-ink btn-sm" data-act="offsignin">Sign in and bring my offices back</button></div></details>` : ''}
     <div class="grid2">
       ${selv('Discom', 'ofDisc', [['JVVNL', 'JVVNL — Jaipur Discom'], ['AVVNL', 'AVVNL — Ajmer Discom'], ['JdVVNL', 'JdVVNL — Jodhpur Discom']], o.discom || 'JVVNL', 'span2')}
-      ${selv('Wing', 'ofWing', [['om', 'O&M — 11 KV and LT lines'], ['htm', 'HTM — 33 KV lines']], o.wing === 'htm' ? 'htm' : 'om', 'span2')}
+      <div class="wtk span2"><span>Wing — tick one, or both if you hold O&amp;M and HTM</span><div class="wtk-row">
+        <label><input type="checkbox" id="ofWOm"${wt !== 'htm' ? ' checked' : ''}><span>O&amp;M<small>11 KV and LT lines</small></span></label>
+        <label><input type="checkbox" id="ofWHtm"${wt === 'htm' || wt === 'both' ? ' checked' : ''}><span>HTM<small>33 KV lines</small></span></label></div></div>
       ${fldv('Circle (S.E. office)', 'ofCircle', o.circle || '', 'span2')}
       ${fldv('Division (X.En. office)', 'ofXenA', xenA, '')}${fldv('Division in Hindi', 'ofXenHi', o.xenHindi || '')}
       ${fldv('Sub-division (A.En. office)', 'ofAenA', aenA, '')}${fldv('Sub-division in Hindi', 'ofAenHi', o.aenHindi || '')}
@@ -8855,14 +8864,13 @@ function officeForm(edit, firstRun) {
       ${edit && !o.built && !firstRun ? `<button class="btn btn-danger" data-act="offdel" data-k="${esc(o.key)}">Delete</button>` : ''}
       ${firstRun ? '' : '<button class="btn btn-quiet" data-act="closesheet">Cancel</button>'}</div></div>`, edit ? 'My office details' : 'Set up my office', 'wide');
   const prev = () => {
-    const v = { jen: $('#ofName').value.trim() || '____', aen: $('#ofAenA').value.trim() || '____', xen: $('#ofXenA').value.trim() || '____', dis: $('#ofDis').value.trim() || 'JPD', discom: ($('#ofDisc') || {}).value || 'JVVNL', wing: ($('#ofWing') || {}).value || 'om' };
+    const v = { jen: $('#ofName').value.trim() || '____', aen: $('#ofAenA').value.trim() || '____', xen: $('#ofXenA').value.trim() || '____', dis: $('#ofDis').value.trim() || 'JPD', discom: ($('#ofDisc') || {}).value || 'JVVNL', wing: ofWingPick(edit ? o.wing : 'om').wing };
     const L = officeLabels(v), hj = $('#ofHi').value.trim() || '____', ha = $('#ofAenHi').value.trim() || '____', hx = $('#ofXenHi').value.trim() || '____';
     $('#ofPrev').innerHTML = `<b>${esc(L.office)}</b><br>${esc(L.xen)} &nbsp;|&nbsp; ${esc(L.aen)} &nbsp;|&nbsp; ${esc(L.jen)}
       <br><span style="opacity:.8">पत्र में: कनिष्ठ अभियंता ${v.wing === 'htm' ? '(एच.टी.एम.)' : '(ओ एंड एम)'} जेवीवीएनएल, ${esc(hj)} · सहायक अभियंता …, ${esc(ha)} · अधिशाषी अभियंता …, ${esc(hx)}</span>`;
   };
   const f = $('#ofForm'); if (f) { f.addEventListener('input', prev); f.addEventListener('change', prev); prev(); }
-  const wsel = $('#ofWing');
-  if (wsel && !edit) wsel.addEventListener('change', () => { const f = $('#ofFi'), v = $('#ofVr'); if (f) f.checked = true; if (v) v.checked = true; });
+  if (!edit) ['#ofWOm', '#ofWHtm'].forEach(id => { const w = $(id); if (w) w.addEventListener('change', () => { const f = $('#ofFi'), v = $('#ofVr'); if (f) f.checked = true; if (v) v.checked = true; }); });
   const dsel = $('#ofDisc'), dsh = $('#ofDis');
   if (dsh) dsh.addEventListener('input', () => { dsh.dataset.touched = 1; });
   if (dsel) dsel.addEventListener('change', () => { if (dsh && !dsh.dataset.touched) dsh.value = { JVVNL: 'JPD', AVVNL: 'AVVNL', JdVVNL: 'JdVVNL' }[dsel.value] || 'JPD'; prev(); });
@@ -8874,17 +8882,25 @@ function officeForm(edit, firstRun) {
     prev();
   });
 }
+/* the two wing ticks: which wing this office takes, and which one (if any) comes next */
+function ofWingPick(cur) {
+  const om = !!($('#ofWOm') || {}).checked, htm = !!($('#ofWHtm') || {}).checked;
+  if (om && htm) { const w = cur === 'htm' ? 'htm' : 'om'; return { wing: w, next: w === 'om' ? 'htm' : 'om' }; }
+  return { wing: htm ? 'htm' : 'om', next: '', none: !om && !htm };
+}
 function placeOnly(t) {                              // "Junior Engineer HTM POATA" -> "POATA": the designation is added by the app
   return String(t || '').replace(/\b(junior|assistant|executive)\s+engineer\b/gi, ' ').replace(/\b[jax]\.?\s?en\.?(?=\s|\(|$)/gi, ' ')
     .replace(/\(?\b(htm|o\s*&\s*m)\b\)?/gi, ' ').replace(/\boffice\s+of\s+the\b/gi, ' ').replace(/\bjvvnl\b/gi, ' ').replace(/[,\s]+/g, ' ').trim();
 }
 async function officeSave(edit) {
   const jenA = placeOnly($('#ofName').value), aenA = placeOnly($('#ofAenA').value), xenA = placeOnly($('#ofXenA').value);
-  if (!jenA) { toast('Type your area'); return; }
-  if (!aenA || !xenA) { toast('Put the division and the sub-division too'); return; }
+  if (!jenA) { toast('Type your area'); return false; }
+  if (!aenA || !xenA) { toast('Put the division and the sub-division too'); return false; }
   const dis = $('#ofDis').value.trim() || 'JPD';
   const discom = ($('#ofDisc') || {}).value || 'JVVNL', circle = (($('#ofCircle') || {}).value || '').trim();
-  const wing = (($('#ofWing') || {}).value) === 'htm' ? 'htm' : 'om';
+  const cur = edit ? ((OFF.list.find(x => x.key === OFF.active) || {}).wing) : 'om';
+  const WP = ofWingPick(cur); if (WP.none) { toast('Tick O&M or HTM (or both)'); return false; }
+  const wing = WP.wing;
   const L = officeLabels({ jen: jenA, aen: aenA, xen: xenA, dis, discom, wing });
   const ready = (($('#ofReady') || {}).value) || '';
   const key = edit ? OFF.active : (ready || ('o' + Date.now().toString(36)));
@@ -8903,10 +8919,13 @@ async function officeSave(edit) {
     Object.assign(App.settings, { office: L.office, jen: L.jen, aen: L.aen, xen: L.xen });   // the sheets follow at once
     saveSettings(); closeSheet(true); render(); toast('Saved — the signature columns now read ' + L.aen.split(',').pop().trim() + ' / ' + L.xen.split(',').pop().trim());
   } else { await Store.set('activeOffice', key); officeApply(key); closeSheet(true); await officeReload(); toast(PROFILE.bar + ' is ready'); }
-  const J = !edit && typeof CL === 'object' && CL.cfg && CL.cfg.join;       // ticked both O&M and HTM at sign-up: the HTM office comes next
-  if (J) {
-    if (J.wing === 'both' && wing === 'om' && !OFF.list.some(x => x.wing === 'htm' && x.confirmed)) { J.next = 'htm'; await clSave(); setTimeout(() => { officeForm(false); toast('Now your HTM office'); }, 700); }
-    else { delete CL.cfg.join; await clSave(); }
+  if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { delete CL.cfg.join; await clSave(); }
+  if (WP.next) {                                     // both ticked: the other wing's office comes next, with the same places filled in
+    const W = WP.next === 'htm' ? 'HTM' : 'O&M', same = x => x.wing === WP.next && x.confirmed && String(x.subdiv || '').toLowerCase() === jenA.toLowerCase();
+    if (OFF.list.some(same)) { setTimeout(() => toast(`Your ${W} office ${jenA} is already there`), 900); return; }
+    if (officesInUse().length >= OFFICE_MAX) { setTimeout(() => toast(`One account can hold ${OFFICE_MAX} J.En. offices — the ${W} office was not added`), 900); return; }
+    OFF.next = { wing: WP.next, subdiv: jenA, aenArea: aenA, xenArea: xenA, hindi: o.hindi, aenHindi: o.aenHindi, xenHindi: o.xenHindi, dis, discom, circle, fi: true, vr: true };
+    setTimeout(() => { officeForm(false); toast(`Now your ${W} office — check the A.En. and X.En. areas`); }, 700);
   }
 }
 /* a phone opened for the first time asks whose app it is */
@@ -9319,7 +9338,7 @@ const U_ACTS = {
   },
   offedit: () => officeForm(true),
 
-  offsave: async (t, d) => { const r = await (async () => officeSave(!!d.edit))(); await applyDiscomRates(); if (App.view) render(); return r; },
+  offsave: async (t, d) => { const r = await (async () => officeSave(!!d.edit))(); if (r === false) return r; await applyDiscomRates(); if (App.view) render(); return r; },
   offdel: async (t, d) => {
     const ob = (OFF.list.find(x => x.key === d.k) || {}).bar || 'this sub-division';
     if (!(await ask(`Remove ${ob} from your office list? Use this for an office that is not yours. Its estimates are not shown any more.`, 'Remove', true))) return;
