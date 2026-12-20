@@ -995,7 +995,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 19:01';
+const APP_VERSION = '20.12.2026 19:41';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -8789,7 +8789,7 @@ function wingW() { return isHTM() ? 'HTM' : 'O&M'; }
 function hiW() { return isHTM() ? '(एच.टी.एम.)' : '(ओ एंड एम)'; }
 function officeForm(edit, firstRun) {
   const o = edit ? (OFF.list.find(x => x.key === OFF.active) || {}) : { fi: true, vr: true };
-  if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { o.wing = CL.cfg.join.wing; o.subdiv = CL.cfg.join.office; }
+  if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { const J = CL.cfg.join; o.wing = J.next || (J.wing === 'htm' ? 'htm' : 'om'); o.subdiv = J.office; }
   if (firstRun) App.sheetLock = 1;                      // cannot be closed until it is filled
   const jenA = o.subdiv || '', aenA = o.aenArea || areaOf(o.aen, jenA), xenA = o.xenArea || areaOf(o.xen, '');
   const dis = o.dis || ((o.jen || '').match(/\(O&M\)\s+(\S+),/) || [0, 'JPD'])[1];
@@ -8861,6 +8861,11 @@ async function officeSave(edit) {
     Object.assign(App.settings, { office: L.office, jen: L.jen, aen: L.aen, xen: L.xen });   // the sheets follow at once
     saveSettings(); closeSheet(true); render(); toast('Saved — the signature columns now read ' + L.aen.split(',').pop().trim() + ' / ' + L.xen.split(',').pop().trim());
   } else { await Store.set('activeOffice', key); officeApply(key); closeSheet(true); await officeReload(); toast(PROFILE.bar + ' is ready'); }
+  const J = !edit && typeof CL === 'object' && CL.cfg && CL.cfg.join;       // ticked both O&M and HTM at sign-up: the HTM office comes next
+  if (J) {
+    if (J.wing === 'both' && wing === 'om' && !OFF.list.some(x => x.wing === 'htm' && x.confirmed)) { J.next = 'htm'; await clSave(); setTimeout(() => { officeForm(false); toast('Now your HTM office'); }, 700); }
+    else { delete CL.cfg.join; await clSave(); }
+  }
 }
 /* a phone opened for the first time asks whose app it is */
 const READY_ALL = [['paota', 'JEn (O&M) Paota, JVVNL — 41 feeders with FI, 6 VR feeders'],
@@ -9212,7 +9217,7 @@ const U_ACTS = {
     const em = (($('#lkEm') || {}).value || '').trim();
     f.innerHTML = `<label class="lg-f"><span>Your name</span><input id="jnName" autocomplete="name" placeholder="e.g. Rakesh Jajda"></label>
       <label class="lg-f"><span>Mobile</span><input id="jnMob" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile"></label>
-      <div class="lg-f"><span>You are</span><div class="lg-seg"><label><input type="radio" name="jnWing" value="om" checked> J.En. (O&amp;M)</label><label><input type="radio" name="jnWing" value="htm"> J.En. (HTM)</label></div></div>
+      <div class="lg-f"><span>You are (tick both if you hold both charges)</span><div class="lg-seg"><label><input type="checkbox" id="jnOM" checked> J.En. (O&amp;M)</label><label><input type="checkbox" id="jnHTM"> J.En. (HTM)</label></div></div>
       <label class="lg-f"><span>Your office (place)</span><input id="jnOff" placeholder="e.g. Paota"></label>
       <label class="lg-f"><span>Email</span><input id="lkEm" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(em)}" placeholder="you@example.com"></label>
       <label class="lg-f"><span>Password (at least 8 letters)</span><input id="lkPw" type="password" autocomplete="new-password" placeholder="Make a password"></label>
@@ -9226,8 +9231,8 @@ const U_ACTS = {
   lgjoin: async () => {
     const v = id => (($('#' + id) || {}).value || '').trim();
     const name = v('jnName'), mobile = v('jnMob').replace(/\D/g, '').slice(-10), office = v('jnOff'), email = v('lkEm').toLowerCase(), pw = ($('#lkPw') || {}).value || '', code = v('jnCode');
-    const wing = (document.querySelector('input[name="jnWing"]:checked') || {}).value === 'htm' ? 'htm' : 'om';
-    const bad = name.length < 2 ? 'Type your name' : mobile.length !== 10 ? 'Type your 10-digit mobile number' : office.length < 2 ? 'Type your office, e.g. Paota'
+    const om = !!($('#jnOM') || {}).checked, htm = !!($('#jnHTM') || {}).checked, wing = om && htm ? 'both' : htm ? 'htm' : 'om';
+    const bad = name.length < 2 ? 'Type your name' : mobile.length !== 10 ? 'Type your 10-digit mobile number' : !om && !htm ? 'Tick O&M or HTM (or both)' : office.length < 2 ? 'Type your office, e.g. Paota'
       : !/^\S+@\S+\.\S+$/.test(email) ? 'Type a correct email' : pw.length < 8 ? 'Password: at least 8 letters' : !code ? 'Type the joining code from your group' : '';
     if (bad) { lgShake(bad); return; }
     const b = document.querySelector('[data-act="lgjoin"]'), t = b && b.querySelector('.lg-go-t');
@@ -12665,7 +12670,7 @@ function admDraw() {
     <p class="small" style="margin:6px 2px 10px">${M.length} accounts · ${on} active · ${M.reduce((t, m) => t + (m.estimates || 0), 0)} estimates in the cloud</p>
     ${M.map(m => { const id = esc(m.user_id), st = stopped(m);
       return `<div class="card" style="margin:0 0 8px"><div class="h4">${esc(m.name || m.email || 'No name')}${m.admin ? ' · admin' : ''}</div>
-        <p class="small" style="line-height:1.6;margin:2px 0 6px">${esc([m.wing === 'htm' ? 'J.En. (HTM)' : m.wing === 'om' ? 'J.En. (O&M)' : '', m.office].filter(Boolean).join(', ') || 'Office not given')}${m.mobile ? ' · ' + esc(m.mobile) : ''}<br>${esc(m.email || '')}<br>
+        <p class="small" style="line-height:1.6;margin:2px 0 6px">${esc([m.wing === 'both' ? 'J.En. (O&M + HTM)' : m.wing === 'htm' ? 'J.En. (HTM)' : m.wing === 'om' ? 'J.En. (O&M)' : '', m.office].filter(Boolean).join(', ') || 'Office not given')}${m.mobile ? ' · ' + esc(m.mobile) : ''}<br>${esc(m.email || '')}<br>
           Joined ${day(m.created_at)} · ${m.estimates || 0} estimates · last sign-in ${day(m.last_sign_in)}</p>
         ${st ? '<p class="warnline">Stopped — cannot sign in. The data is kept.</p>' : ''}
         <div class="btnrow">${m.mobile ? `<a class="call" href="tel:+91${esc(m.mobile)}">Call</a><a class="call wa" href="${waLink(m.mobile)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
