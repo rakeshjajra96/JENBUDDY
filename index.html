@@ -991,7 +991,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '18.12.2026 21:20';
+const APP_VERSION = '20.12.2026 09:25';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2227,13 +2227,17 @@ function makeCatalog(base, overrides, custom) {
 const TF_KVA = { '3': [10, 16, 25, 40, 63, 100, 160, 250, 315, 500], '1': [5, 10, 16, 25] };
 /* Transformer as per load (J.En. norm, 10.12.2026)
    1-Ph, in KW: up to 4.5 -> 5 KVA, up to 9.5 -> 10 KVA, up to 15 -> 16 KVA, above 15 -> 25 KVA
-   3-Ph, in HP: up to 12.5 -> 16 KVA, up to 22.5 -> 25 KVA, up to 37.5 -> 40 KVA, up to 59 -> 63 KVA */
-const TF_RULE = { '1': { u: 'KW', steps: [[4.5, 5], [9.5, 10], [15, 16], [Infinity, 25]] }, '3': { u: 'HP', steps: [[12.5, 16], [22.5, 25], [37.5, 40], [59, 63]] } };
+   3-Ph, in HP (PHED): up to 12.5 -> 16 KVA, up to 22.5 -> 25 KVA, up to 37.5 -> 40 KVA, up to 59 -> 63 KVA
+   3-Ph agriculture, AG Policy 2017 cl. 5.4 (Rakesh 20.12.2026): up to 7.5 HP 10 KVA, 7.5-12.5 HP 16, 12.5-20 HP 25, 20-32 HP 40,
+   32-55 HP 63, above 55 HP 100 KVA (an LT connection goes up to 59 HP; above that it is HT) */
+const TF_RULE = { '1': { u: 'KW', steps: [[4.5, 5], [9.5, 10], [15, 16], [Infinity, 25]] }, '3': { u: 'HP', steps: [[12.5, 16], [22.5, 25], [37.5, 40], [59, 63]] },
+  '3ag': { u: 'HP', steps: [[7.5, 10], [12.5, 16], [20, 25], [32, 40], [55, 63], [59, 100]] } };
 /* Every other connection (NDS, industrial, domestic): the T/F is not to run above 80% of its rating, at pf 0.9.
    So a T/F of K KVA carries up to K x 0.8 x 0.9 = 0.72 K KW (25 KVA -> 18 KW, 63 KVA -> 45.4 KW). */
 const TF_LOAD_MAX = 0.8, TF_LOAD_PF = 0.9;
-function tfRuleText(ph, ag, list) {
+function tfRuleText(ph, ag, list, agp) {
   if (ag) return ph === '1' ? 'up to 4.5 KW: 5 KVA · up to 9.5 KW: 10 KVA · up to 15 KW: 16 KVA · above 15 KW: 25 KVA'
+    : agp ? 'up to 7.5 HP: 10 KVA · up to 12.5 HP: 16 KVA · up to 20 HP: 25 KVA · up to 32 HP: 40 KVA · up to 55 HP: 63 KVA · above 55 HP: 100 KVA'
     : 'up to 12.5 HP: 16 KVA · up to 22.5 HP: 25 KVA · up to 37.5 HP: 40 KVA · up to 59 HP: 63 KVA';
   return 'loading within 80% at pf 0.9: ' + (list || TF_KVA[ph]).filter(k => k <= 100).map(k => `${k} KVA up to ${Math.round(k * 0.72 * 10) / 10} KW`).join(' · ');
 }
@@ -2331,9 +2335,9 @@ function tfFor80(load, list) {
   const r1 = x => Math.round(x * 10) / 10;
   return { kva: pick || 0, over: !pick, need, loadKVA: kva, show: L.u === 'KVA' ? `${L.v} KVA` : `${L.v} ${L.u} (${r1(kva)} KVA at pf 0.9)`, by80: 1 };
 }
-function tfForLoad(load, ph) {
+function tfForLoad(load, ph, agp) {
   const L = loadParse(load); if (!L || !(L.v > 0)) return null;
-  const R = TF_RULE[ph === '1' ? '1' : '3'], kw = L.u === 'HP' ? L.v * 0.746 : L.u === 'KVA' ? L.v * 0.9 : L.v;
+  const R = TF_RULE[ph === '1' ? '1' : agp ? '3ag' : '3'], kw = L.u === 'HP' ? L.v * 0.746 : L.u === 'KVA' ? L.v * 0.9 : L.v;
   const val = R.u === 'HP' ? kw / 0.746 : kw, step = R.steps.find(([lim]) => val <= lim + 1e-9);
   const show = L.u === R.u ? `${L.v} ${L.u}` : `${L.v} ${L.u} (${Math.round(val * 10) / 10} ${R.u})`;
   return { kva: step ? step[1] : 0, show, val, u: R.u, over: !step };
@@ -2345,10 +2349,10 @@ function tfRuleInfo(e) {
   const sisT = sis ? (i.fate === 'replace' && !(i.forAG && sisN(i)) ? 'new' : sisN(i) ? 'add' : '') : '';   // SIS: the replacing T/F, else the new ones
   if (sis ? !sisT : i.withSS === false) return null;
   const ph = sis ? (i[sisT + 'Ph'] === '1' ? '1' : '3') : e.type === 'mip' ? '3' : e.type === 'cm' ? (i.phase === '1' ? '1' : '3') : (i.htPhase === '1' ? '1' : '3');
-  const path = sis ? sisT + 'KVA' : 'tfKVA', cur = num(i[path]), list = e.type === 'mip' ? [16, 25, 40, 63, 100] : TF_KVA[ph], ag = tfIsAG(e);
-  const r = ag ? tfForLoad((e.head || {}).load, ph) : tfFor80((e.head || {}).load, list); if (!r) return null;
+  const path = sis ? sisT + 'KVA' : 'tfKVA', cur = num(i[path]), list = e.type === 'mip' ? [16, 25, 40, 63, 100] : TF_KVA[ph], ag = tfIsAG(e), agp = ag && ph === '3' && isAgOnly(e);
+  const r = ag ? tfForLoad((e.head || {}).load, ph, agp) : tfFor80((e.head || {}).load, list); if (!r) return null;
   const pct = r.loadKVA && cur ? Math.round(r.loadKVA / cur * 100) : 0;
-  return Object.assign(r, { ph, path, cur, ag, list, pct, ok: !!r.kva && cur === r.kva, canSet: !!r.kva && list.includes(r.kva) });
+  return Object.assign(r, { ph, path, cur, ag, agp, list, pct, ok: !!r.kva && cur === r.kva, canSet: !!r.kva && list.includes(r.kva) });
 }
 function tfAuto(e) {                                  // picks the T/F from the load, unless the J.En. chose one by hand
   const r = tfRuleInfo(e); if (!r || !r.canSet || e.inp.tfMan || r.cur === r.kva) return r;
@@ -2360,10 +2364,10 @@ function tfAuto(e) {                                  // picks the T/F from the 
 function tfHint(e) {
   const r = tfRuleInfo(e);
   if (!r) return '<p id="tfRule" class="hint" hidden></p>';
-  const how = r.ag ? (r.ph === '3' ? 'AG / PHED norm' : '1-Ph norm') : '80% loading';
+  const how = r.ag ? (r.ph === '3' ? (r.agp ? 'AG Policy 2017 (cl. 5.4)' : 'PHED norm') : '1-Ph norm') : '80% loading';
   if (r.over) return `<p id="tfRule" class="warnline">Load ${esc(r.show)} is beyond the ${how} for these T/F sizes${r.ag ? '' : ` (needs over ${Math.max(...r.list)} KVA)`}. Choose the T/F by hand.</p>`;
   const load = r.by80 && r.pct ? ` — loading on ${r.cur} KVA: <b>${r.pct}%</b>` : '';
-  if (r.ok) return `<p id="tfRule" class="hint">As per the load ${esc(r.show)}: <b>${r.kva} KVA</b> by the ${how}${load}. <span style="opacity:.75">(${tfRuleText(r.ph, r.ag, r.list)})</span></p>`;
+  if (r.ok) return `<p id="tfRule" class="hint">As per the load ${esc(r.show)}: <b>${r.kva} KVA</b> by the ${how}${load}. <span style="opacity:.75">(${tfRuleText(r.ph, r.ag, r.list, r.agp)})</span></p>`;
   return `<p id="tfRule" class="warnline">As per the load ${esc(r.show)} the ${how} gives <b>${r.kva} KVA</b>; this estimate has ${r.cur || '—'} KVA${load}.
     ${r.canSet ? `<button class="btn btn-sm btn-ink" data-act="tfrule" style="margin-left:6px">Use ${r.kva} KVA</button>` : ''}</p>`;
 }
@@ -2562,10 +2566,11 @@ function ladderNC(rows, opt) {
     const E = r3(ABCD * 0.01);
     const T = r3(ABCD + E);
     const ma = c === 'ma';                               // the applicant's own items: only supervision @5% + GST @18%
-    const SUP = opt.sup || ma ? r3(T * 0.05) : 0;
-    const GSTS = (opt.sup && opt.gstSup) || ma ? r3(SUP * 0.18) : 0;
-    const LESS = (c === 'ss' && old) ? r3(old * 0.50) : 0;
-    const GT = ma ? r3(SUP + GSTS) : r3(T + SUP + GSTS - LESS);
+    const sv = !!opt.sup && c !== 'mn';                  // work by the applicant (circular 28.08.2018 B(b), B(d)(1)): only supervision is payable; Nigam metering in full
+    const SUP = sv || ma ? r3(T * 0.05) : 0;
+    const GSTS = (sv && opt.gstSup) || ma ? r3(SUP * 0.18) : 0;
+    const LESS = (c === 'ss' && old && !sv) ? r3(old * 0.50) : 0;
+    const GT = ma || sv ? r3(SUP + GSTS) : r3(T + SUP + GSTS - LESS);
     out[c] = { A, B, C, V, CV, ABC, D, ABCD, E, T, SUP, GSTS, LESS, GT, ug };
   });
   out.total = r3(NC_ALL.reduce((s, c) => s + out[c].GT, 0));
@@ -2913,7 +2918,7 @@ function ladderSH(rows, opt) {
         1.4 Mtr channel + 3 disc with H/W a cut point, 7 Kg wire a stay, 2 Kg nut & bolt a pole); (B) only the old conductor;
         ladder (A) → labour 10% of A → dismantling 10% of B → overhead 20% → statutory 1% → less 25% credit of B. */
 const FB_BLK = [['bay', 'Bay at the GSS'], ['oh', '11 KV overhead line'], ['ug', '11 KV U/G cable'], ['rn', 'Reconductoring — new'], ['rd', 'Reconductoring — dismantled']];
-const FB_SHEET = { bay: 'Bay estimate', line: 'Line estimate', rc: 'Reconductoring' };
+const FB_SHEET = { bay: 'Bay estimate', line: 'Line estimate', rc: 'Reconductoring', ns: 'Note sheet', vb: 'Vr before', ve: 'Vr after - existing', vn: 'Vr after - new feeder' };
 const FB_N = { chan: 'MS Channel 100 x 50 x 6 mm', flat: 'MS Flat 50 x 6 mm', discBS: 'Disc Insulator 45 KN B&S', hwBS: 'Hardware 45 KN B&S Type', pgDog: 'PG Clamp for Dog (Type-A)',
   pin33: '33 KV Pin Insulator', fpin33: '33 KV Galvanised Forged Pin', iso11: '11 KV 400A Isolator without EB with P.I.', vcbOut: '12 KV Outdoor VCB Kiosk',
   vcbIn: '12 KV Indoor VCB Switchgear & Control Panel (O/G)', la9: 'Surge Arrestor 9 KV Station Type', ctrl12: 'Control Cable 12C x 2.5 sqmm' };
@@ -3072,7 +3077,139 @@ function specFBSheet(est, cfg, which) {
 function specFBAll(est, cfg) {
   const R = est.rows || {}, has = b => (R[b] || []).some(r => num(r.q)), ws = [];
   if (has('bay')) ws.push('bay'); if (has('oh') || has('ug')) ws.push('line'); if (has('rn') || has('rd')) ws.push('rc');
-  return (ws.length ? ws : ['line']).map(w => specFBSheet(est, cfg, w));
+  const X = specFBExtra(est, cfg);
+  return X.pre.concat((ws.length ? ws : ['line']).map(w => specFBSheet(est, cfg, w)), X.post);
+}
+/* ---------- FEEDER BIFURCATION — VR before / after and the note sheet ----------
+   The existing feeder's DTC schedule comes from VR and TFR (tail end first). The new P/P feeder takes the points from the
+   tail end up to the junction; the existing feeder keeps the rest and is sectioned at the junction. The junction row then
+   runs on the new line to the new GSS (overhead to the junction, U/G cable, overhead from the GSS), each part with its own
+   conductor. Reconductoring is laid from the junction toward the tail end (section going to the new feeder) or from the
+   GSS end (existing feeder). */
+function fbList() { return (VR.list || []).filter(f => !vrIs33(f)); }
+function fbFdrName(e) {                                      // chosen feeder, else the one matching the existing feeder's name
+  const v = e.fbv || {};
+  if (v.fdr != null) return v.fdr;
+  const n = twNorm(fbNames(e).ef); if (!n) return '';
+  if (!VR.list) return v.snap ? v.snap.name : '';
+  let best = '', bl = 0;                                     // a feeder with its points first (the name alone may be a learnt, empty one)
+  fbList().forEach(f => { const m = twNorm(f.name), sc = m.length + ((f.rows || []).length >= 2 ? 1000 : 0); if (m && (n.includes(m) || m.includes(n)) && sc > bl) { best = f.name; bl = sc; } });
+  return best;
+}
+function fbFeeder(e) {
+  const name = fbFdrName(e); if (!name) return null;
+  const v = e.fbv || {}, f = VR.list ? fbList().find(x => x.name === name) : null;
+  return f || (v.snap && v.snap.name === name ? v.snap : null);
+}
+function fbSnap(e) {                                         // keep a copy of the feeder in the estimate (A.En. and other phones)
+  if (!e || e.type !== 'fb' || !VR.list) return;
+  const name = fbFdrName(e), f = name ? fbList().find(x => x.name === name) : null; if (!f) return;
+  const v = e.fbv || (e.fbv = {}), c = clone(f); delete c.pend;
+  if (JSON.stringify(c) !== JSON.stringify(v.snap)) { v.snap = c; touch(); }
+}
+function fbVr(e) {
+  const f = fbFeeder(e); if (!f || !(f.rows || []).length) return null;
+  const v = e.fbv || {}, i = e.inp || {}, FN = fbNames(e), n = f.rows.length;
+  const out = { f, n, b: vrCalc(f.rows, f), j: 0 };
+  const j = Math.floor(num(v.at)); if (!(j >= 1 && j < n)) return out;
+  out.j = j;
+  const cp = r => Object.assign({ d: r.d, k: r.k, n: r.n || '' }, r.b ? { b: 1 } : {});
+  const nw = f.rows.slice(0, j).map(cp), ex = f.rows.slice(j).map(cp);
+  const nc = FB_CN[fbCond(i.cond)] || 'Rabbit', z = i.ugSize === '120' ? '120' : '185', ugL = num(i.ugLen), gs = FN.ng ? 'GSS ' + FN.ng : 'the GSS';
+  const segs = ugL > 0 ? [[num(i.oh2), nc, 'overhead to the junction'], [ugL, 'Cable' + z, `U/G cable 3C x ${z} sqmm`], [num(i.oh1), nc, 'overhead from ' + gs]].filter(q => q[0] > 0)
+    : [[num(i.oh1) + num(i.oh2), nc, 'overhead from ' + gs]];
+  const jr = nw[j - 1];
+  jr.n = `${jr.n || 'Point ' + j} (junction) — new line ${segs[0][2]}`; jr.d = r3(segs[0][0] / 1000); jr.c = segs[0][1];
+  segs.slice(1).forEach(q => nw.push({ d: r3(q[0] / 1000), k: 0, n: 'New line — ' + q[2], c: q[1] }));
+  const rcL = num(i.rcLen) / 1000, rn = FB_CN[fbCond(i.rcNew || 'rabbit')] || 'Rabbit';
+  if (rcL > 0) {
+    const old = i.rcOn === 'old', R = old ? ex : nw;
+    let L = rcL, done = 0;
+    for (let k = old ? ex.length - 1 : j - 2; k >= 0 && L > 0.0000005; k--) {
+      const r = R[k], d = num(r.d); if (!(d > 0)) continue;
+      if (d <= L + 0.0000005) { r.c = rn; L -= d; done += d; }
+      else { const x = r3(L); r.d = r3(d - x); R.splice(k + 1, 0, { d: x, k: 0, n: `Reconductored part (ACSR ${rn})`, c: rn }); done += x; L = 0; }
+    }
+    out.rc = { km: r3(done), old, to: rn, short: rcL - done > 0.0005 ? r3(rcL - done) : 0 };
+  }
+  out.nw = { rows: nw, calc: vrCalc11m(nw, f) }; out.ex = { rows: ex, calc: vrCalc11m(ex, f) };
+  const amp = num(v.amp), kT = num(out.b.kva), r2 = x => Math.round(x * 100) / 100;
+  out.amp = amp > 0 && kT > 0 ? { b: amp, ex: r2(amp * num(out.ex.calc.kva) / kT), nw: r2(amp * num(out.nw.calc.kva) / kT) } : null;
+  return out;
+}
+function fbVrTitles(est, V) {
+  const FN = fbNames(est), ef = FN.ef || V.f.name, nf = FN.nf || 'new';
+  return { b: `Vr of Existing 11 KV ${ef} Feeder${FN.eg ? ' of 33/11 KV GSS ' + FN.eg : ''} (before bifurcation)`,
+    e: `Vr of 11 KV ${ef} Feeder after bifurcation (points 1 to ${V.j} go to the new P/P ${nf} feeder)`,
+    n: `Vr of New P/P 11 KV ${nf} Feeder from 33/11 KV GSS ${FN.ng || '____'} (after bifurcation)` };
+}
+function specFBExtra(est, cfg) {                             // note sheet first, the VR sheets after the estimates
+  const v = est.fbv || {}, V = fbVr(est), pre = [], post = [];
+  if (v.note !== false) pre.push(specFBNote(est, cfg, V));
+  if (V) {
+    const T = fbVrTitles(est, V);
+    post.push(Object.assign(vrSpec(V.f, V.f.rows, T.b), { sheetName: FB_SHEET.vb }));
+    if (V.j) { post.push(Object.assign(vrSpec11m(V.f, V.ex.rows, T.e), { sheetName: FB_SHEET.ve })); post.push(Object.assign(vrSpec11m(V.f, V.nw.rows, T.n), { sheetName: FB_SHEET.vn })); }
+  }
+  return { pre, post };
+}
+function fbWhyDef(V) {
+  const hi = V && V.b && V.b.vr > (num(V.f.vrLim) || 8);
+  return `Due to the length and the load of the feeder${hi ? ', its % voltage regulation is above the limit and' : ','} the consumers at the tail end are getting low voltage, and a fault anywhere on the feeder puts all its consumers off supply.`;
+}
+function andJoin(a) { a = a.filter(Boolean); return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function specFBNote(est, cfg, V) {
+  const h = est.head || {}, i = est.inp || {}, v = est.fbv || {}, FN = fbNames(est), R = est.rows || {}, has = b => (R[b] || []).some(r => num(r.q));
+  const ef = FN.ef || (V && V.f.name) || '____', eg = FN.eg || '____', nf = FN.nf || '____', ng = FN.ng || '____';
+  const same = !String(h.newGss || '').trim() || twNorm(FN.ng) === twNorm(FN.eg);
+  const p3 = x => (Math.round(num(x) * 1000) / 1000).toFixed(3), a4 = x => Math.round(num(x) * 10000) / 10000, dts = rows => rows.filter(r => num(r.k) > 0).length;
+  const spec = { type: 'fb', orient: 'P', fsMax: 10, titles: [{ t: cfg.office, size: 13, b: true, al: 'c' }, { t: 'NOTE SHEET', size: 11.5, b: true, al: 'c' },
+    { l: h.estNo ? 'Estimate No. ' + h.estNo : '', r: h.date ? 'Dated: ' + h.date : '', size: 8.5 }], cols: [7, 23, 16, 10, 11, 10, 11, 12].map(w => ({ w })), rows: [] };
+  const X = spec.rows, pt = (k, t) => X.push({ kind: 'item', cells: [S(k, { al: 'c' }), S(t, { cs: 7, wrap: true, al: 'l' })] });
+  X.push({ kind: 'item', cells: [S('Sub:', { b: true, al: 'c' }), S(`Bifurcation of 11 KV ${ef} feeder of 33/11 KV GSS ${eg} by new P/P 11 KV ${nf} feeder from ${same ? 'the same GSS' : '33/11 KV GSS ' + ng}.`, { cs: 7, wrap: true, al: 'l', b: true })] });
+  const B = V && V.b, lim = V ? (num(V.f.vrLim) || 8) : 8; let k = 0;
+  pt(++k, B ? `The 11 KV ${ef} feeder emanates from 33/11 KV GSS ${eg}. As per its DTC schedule it is ${r3(B.km)} KM long with ${dts(V.f.rows)} DTCs of ${r3(B.kva)} KVA in all${V.amp ? ` and a peak load of ${V.amp.b} Amp` : ''}. Its % voltage regulation works out to ${p3(B.vr)}% and its energy loss to ${p3(B.loss)}%${B.vr > lim ? `, against the permissible ${lim}%` : ''}.`
+    : `The 11 KV ${ef} feeder emanates from 33/11 KV GSS ${eg}.`);
+  pt(++k, String(v.why || '').trim() || fbWhyDef(V));
+  const ohM = r3(num(i.oh1) + num(i.oh2)), ugM = num(i.ugLen), cond = FB_CN[fbCond(i.cond)] || 'Rabbit';
+  const bay = i.bay !== false && has('bay') ? `a new 11 KV bay with ${i.vcb === 'in' ? 'an indoor VCB panel' : 'an outdoor VCB kiosk'} at ${same ? 'the GSS' : 'GSS ' + ng} and ` : '';
+  const line = andJoin([ohM > 0 ? `${ohM} Mtr overhead line with ACSR ${cond}` : '', ugM > 0 ? `${ugM} Mtr U/G cable 3C x ${i.ugSize === '120' ? '120' : '185'} sqmm` : '']);
+  const take = V && V.j ? ` The DTCs from the junction to the tail end (${dts(V.f.rows.slice(0, V.j))} DTCs, ${r3(V.nw.calc.kva)} KVA) will then be fed from ${same ? `the new ${nf} feeder` : 'GSS ' + ng}.` : '';
+  pt(++k, `${same ? '' : `33/11 KV GSS ${ng} is near the tail end portion of this feeder. `}It is therefore proposed to construct ${bay}a new P/P 11 KV ${nf} feeder from ${same ? 'the same GSS' : 'GSS ' + ng} up to the junction${FN.jn ? ' at ' + FN.jn : ''} on the 11 KV ${ef} feeder${line ? ' (' + line + ')' : ''}. The existing feeder will be sectioned at the junction so that the two ${same ? 'feeders' : 'GSS'} never run in parallel.${take}`);
+  if (num(i.rcLen) > 0) pt(++k, `Reconductoring of ${num(i.rcLen)} Mtr ${i.rcOn === 'old' ? `of the 11 KV ${ef} feeder` : `of the section taken over by the new ${nf} feeder`} from ACSR ${FB_CN[fbCond(i.rcOld || 'weasel')]} to ACSR ${FB_CN[fbCond(i.rcNew || 'rabbit')]} is also proposed, to bring down the voltage drop and the losses.`);
+  if (V && V.j) {
+    const E = V.ex.calc, W = V.nw.calc, aB = B.sAEL, aA = E.sAEL + W.sAEL;
+    pt(++k, 'The % voltage regulation and the energy loss before and after the bifurcation, as per the enclosed VR sheets:');
+    X.push({ kind: 'head', cells: ['', 'Feeder', 'GSS', 'Length (KM)', 'DTC KVA', '% VR', '% Energy loss', 'Peak load (Amp)'].map(t => S(t)) });
+    const row = (t, nm, g, c, amp) => X.push({ kind: 'item', cells: [S(t, { al: 'c' }), S(nm, { al: 'l', wrap: true }), S(g, { al: 'l', wrap: true }), Nn(r3(c.km), 'qty'), Nn(r3(c.kva), 'qty'),
+      Nn(Math.round(c.vr * 1000) / 1000, 'rate'), Nn(Math.round(c.loss * 1000) / 1000, 'rate'), amp ? Nn(amp, 'rate') : S('-', { al: 'c' })] });
+    row('Before', `${ef} (existing)`, eg, B, V.amp && V.amp.b);
+    row('After', ef, eg, E, V.amp && V.amp.ex);
+    row('After', `${nf} (new P/P)`, same ? eg : ng, W, V.amp && V.amp.nw);
+    pt(++k, `After the bifurcation the % VR of the 11 KV ${ef} feeder comes down from ${p3(B.vr)}% to ${p3(E.vr)}% and the new ${nf} feeder will be at ${p3(W.vr)}%. The annual energy loss (AEL) of the two feeders together ${aA < aB ? `comes down from ${a4(aB)} to ${a4(aA)}` : `becomes ${a4(aA)} (now ${a4(aB)})`}. Each feeder will also be shorter, so a fault will put fewer consumers off supply and the reliability of supply will improve.`);
+  }
+  const works = andJoin([has('bay') ? 'bay' : '', has('oh') || has('ug') ? 'line' : '', has('rn') || has('rd') ? 'reconductoring' : '']);
+  pt(++k, `${works ? `The estimates for the ${works} are enclosed${V ? ' along with the VR sheets' : ''}; the` : 'The'} work is to be done departmentally. Submitted for kind approval please.`);
+  spec.sign = [{ role: 'xen', label: cfg.xen }, { role: 'aen', label: cfg.aen }, { role: 'jen', label: cfg.jen }]; spec.sheetName = FB_SHEET.ns;
+  return spec;
+}
+function fbVrCard(e) {
+  const v = e.fbv || {}, FN = fbNames(e);
+  if (!VR.list && !App._fbvr) { App._fbvr = 1; Promise.resolve(vrLoad()).then(() => { App._fbvr = 0; if (App.view === 'editor' && App.est && App.est.id === e.id) rerenderKeepScroll(); }).catch(() => { App._fbvr = 0; }); }
+  const tail = `<div class="grid2" style="margin-top:6px">${fld('Peak load of the existing feeder (Amp)', 'fbv.amp', v.amp, { n: 1, ph: 'optional' })}<div></div>
+    ${fld('Reason for the bifurcation (note sheet point 2)', 'fbv.why', v.why || '', { ph: 'blank: low voltage at the tail end, faults put the whole feeder off', cls: 'span2' })}</div>
+    ${chk('Note sheet with the estimate (first page)', 'fbv.note', v.note !== false)}`;
+  if (!VR.list) return `<div class="card"><div class="h3">VR before / after and note sheet</div><p class="hint">Opening the 11 KV feeders…</p>${tail}</div>`;
+  const L = fbList(), f = fbFeeder(e);
+  const opts = [['', L.length ? 'None — no VR sheets' : 'No 11 KV feeder in VR and TFR yet']].concat(L.map(x => [x.name, x.name + ((x.rows || []).length ? ` (${x.rows.length} points)` : ' (no points yet)')]));
+  if (f && !L.includes(f)) opts.push([f.name, f.name + ' (copy kept in this estimate)']);
+  let body = `<div class="grid2">${sel(`Existing ${FN.ef ? esc(FN.ef) + ' ' : ''}feeder in VR and TFR`, 'fbv.fdr', f ? f.name : '', opts, 'span2')}`;
+  if (f && (f.rows || []).length >= 2) {
+    const V = fbVr(e), nm = (r, k) => r.n || 'Point ' + k, ef = FN.ef || f.name, nf = FN.nf || 'new';
+    body += `${sel('Junction: the new feeder takes points 1 (tail end) to', 'fbv.at', V.j, [[0, 'Choose the junction point']].concat(f.rows.slice(0, f.rows.length - 1).map((r, k) => [k + 1, `${k + 1}. ${nm(r, k + 1)} — ${r.k} KVA`])), 'span2')}</div>`;
+    body += `<p class="hint">% Vr now <b>${pct(V.b.vr)}</b> — ${f.rows.length} points, ${r3(V.b.kva)} KVA, ${r3(V.b.km)} KM.${V.j ? ` After: ${esc(ef)} <b>${pct(V.ex.calc.vr)}</b> (${r3(V.ex.calc.kva)} KVA, ${r3(V.ex.calc.km)} KM); new ${esc(nf)} <b>${pct(V.nw.calc.vr)}</b> (${r3(V.nw.calc.kva)} KVA, ${r3(V.nw.calc.km)} KM with the new line).${!(num(e.inp.oh1) + num(e.inp.ugLen) + num(e.inp.oh2)) ? ' Enter the new line length above.' : ''}${V.rc && V.rc.short ? ` Reconductoring is ${V.rc.short} KM longer than that part of the feeder; the extra is left out of the % Vr.` : ''} The VR before and after sheets come with the estimate.` : ' Pick the junction to get the VR after sheets.'}</p>`;
+  } else body += `</div><p class="hint">${f ? `${esc(f.name)} needs at least 2 points in VR and TFR.` : L.length ? 'Choose the feeder to get the VR before and after sheets.' : 'Add the feeder\'s DTC schedule in VR and TFR (tail end first) to get the VR before and after sheets.'}</p>`;
+  return `<div class="card"><div class="h3">VR before / after and note sheet</div>${body}${tail}</div>`;
 }
 function cardFB(e) {
   const i = e.inp, o = e.opt, N = App.settings.norms, L = fbLine(i, N), ug = num(i.ugLen) > 0, FN = fbNames(e);
@@ -3099,7 +3236,7 @@ function cardFB(e) {
     ${fld('New poles (Nos)', 'inp.rcPoles', i.rcPoles, { n: 1, ph: '0' })}${fld('Cut points (Nos)', 'inp.rcCuts', i.rcCuts, { n: 1, ph: '0' })}
     ${fld('Stays (Nos)', 'inp.rcStays', i.rcStays, { n: 1, ph: '0' })}<div></div></div>
     <p class="hint">New conductor 3 x length. Each new pole: V-cross, 3 pin insulators, 2 Kg nut &amp; bolt. Each cut point: 1.4 Mtr channel, 3 disc with H/W. Only the old conductor is dismantled — poles, stays and earthing are not. Credit 25% of the dismantled conductor.</p></div>`;
-  return bay + line + rc;
+  return bay + line + rc + fbVrCard(e);
 }
 
 /* ---------- 33 KV CONNECTION (HTM) — his M/S Trilok Infratech set (Kheda Nihalpura, 33 KV Behror-II, 30.11.2026) ----------
@@ -3189,7 +3326,8 @@ function ladderC33(rows, opt) {
   const SUP = sup ? r3(Math.max(0, TCE) * 0.05) : 0, GST = sup ? r3(SUP * 0.18) : 0, PAY = sup ? r3(SUP + GST) : Math.max(0, TCE);
   const LN = { A, AO, AU, B, C, MAT, LB, LA, CIV, DIS, V, T1, OH, T2, ST, T3, CR, TCE, SUP, GST, PAY, sup, cab, cab30, Lc, lp, route, verm, vr, any: !!(ln.length || B || C) };
   const MA = sumL(live('mn')), MB = sumL(live('md'));
-  const M = (() => { const LAB = r3(MA * 0.10), DS = r3(MB * 0.10), t1 = r3(MA + LAB + DS), oh = r3(t1 * 0.20), t2 = r3(t1 + oh), st = r3(t2 * 0.01); return { A: MA, B: MB, LAB, DIS: DS, T1: t1, OH: oh, T2: t2, ST: st, total: r3(t2 + st) }; })();
+  const M = (() => { const LAB = r3(MA * 0.10), DS = r3(MB * 0.10), t1 = r3(MA + LAB + DS), oh = r3(t1 * 0.20), t2 = r3(t1 + oh), st = r3(t2 * 0.01), CR = opt.disNig === false ? 0 : r3(MB * 0.25);
+    return { A: MA, B: MB, LAB, DIS: DS, T1: t1, OH: oh, T2: t2, ST: st, CR, total: r3(t2 + st - CR) }; })();
   const PA = sumL(live('ma'));
   const P = (() => { const LAB = r3(PA * 0.10), t1 = r3(PA + LAB), oh = r3(t1 * 0.20), t2 = r3(t1 + oh), st = r3(t2 * 0.01), t3 = r3(t2 + st), sp = r3(t3 * 0.05), g = r3(sp * 0.18);
     return { A: PA, LAB, T1: t1, OH: oh, T2: t2, ST: st, T3: t3, SUP: sp, GST: g, PAY: r3(sp + g) }; })();
@@ -3302,7 +3440,9 @@ function specC33Met(est, cfg) {
     fx.lad('MO', 'Add overhead charges @20%', Nn(M.OH, 'amt', 'ROUND({G:M1}*20%,3)'));
     fx.lad('M2', 'TOTAL', Nn(M.T2, 'amt', 'SUM({G:M1},{G:MO})'), true);
     fx.lad('MS', 'Add statutory charges @1%', Nn(M.ST, 'amt', 'ROUND({G:M2}*1%,3)'));
-    fx.lad('MN', 'NET AMOUNT', Nn(M.total, 'amt', 'SUM({G:M2},{G:MS})', { b: true }), true);
+    if (M.CR) { fx.lad('M3', 'TOTAL', Nn(r3(M.T2 + M.ST), 'amt', 'SUM({G:M2},{G:MS})'), true); fx.lad('MC', `Less credit @25% of (${lb}) — the Nigam's material`, Nn(M.CR, 'amt', 'ROUND({G:TB}*25%,3)'));
+      fx.lad('MN', 'NET AMOUNT', Nn(M.total, 'amt', '{G:M3}-{G:MC}', { b: true }), true); }
+    else fx.lad('MN', 'NET AMOUNT', Nn(M.total, 'amt', 'SUM({G:M2},{G:MS})', { b: true }), true);
   }
   if (C.length) {
     const lc = LET[li++]; if (A.length || B.length) fx.gap();
@@ -3413,7 +3553,10 @@ function cardC33(e) {
     ${seg('Kind', 'inp.kind', k, [['new', 'New connection'], ['chg', '11 KV to 33 KV'], ['ext', 'Load extension']], 'span2')}
     ${fld('Applied CD (KVA)', 'inp.cd', i.cd, { n: 1, ph: 'e.g. 501' })}${k === 'new' ? fld('Category', 'inp.cat', i.cat, { ph: 'LIP' }) : fld('Existing CD (KVA)', 'inp.cdOld', i.cdOld, { n: 1, ph: 'e.g. 65' })}
     ${k === 'new' ? '' : fld('Category', 'inp.cat', i.cat, { ph: 'LIP' }) + '<div></div>' + fld('A/c No.', 'inp.acNo', i.acNo, { ph: 'Optional' }) + fld('K No.', 'inp.kNo', i.kNo, { ph: 'Optional' })}
-    ${seg('Line and structure work', 'opt.work', o.work === 'dep' ? 'dep' : 'sup', [['sup', 'By applicant (5% + GST)'], ['dep', 'By the Nigam (deposit)']], 'span2')}</div>
+    ${seg('Line and structure work', 'opt.work', o.work === 'dep' ? 'dep' : 'sup', [['sup', 'By applicant (5% + GST)'], ['dep', 'By the Nigam (deposit)']], 'span2')}
+    ${k !== 'ext' ? seg('Does this 33 KV feeder also feed a Discom 33/11 KV S/S?', 'tfr.feedsSS', c33FeedsSS(e).v, [['no', 'No'], ['yes', 'Yes']], 'span2') : ''}</div>
+    ${k !== 'ext' ? (FS => FS.v === 'yes' ? '<p class="warnline">TCOS clause 7.2: a 33 KV feeder that feeds a Discom 33/11 KV S/S is not to be tapped for an individual connection. Supply has to come by an independent 33 KV feeder from the GSS.</p>'
+      : FS.v && FS.auto ? '<p class="hint">Read from the feeder\'s points in VR and TFR — tap the other answer if that is wrong. The note sheet says it.</p>' : '')(c33FeedsSS(e)) : ''}
     <p class="hint">${kva ? `${kva} KVA at 33 KV = <b>${c33R2(amps)} A</b> full-load current. ` : ''}${k === 'chg' ? 'Change of supply: the old 11 KV CT-PT set, the 11 KV S/S set and the 11 KV line to it come out.' : k === 'ext' ? 'Already on 33 KV: only the CT-PT set changes, unless you add a line below.' : 'New HT connection on 33 KV: line or cable to the metering point, CT-PT structure, CT-PT set, HT TVM and MIP meter box.'}</p></div>`;
   const opts = ct33Opts(), ctSel = (label, path, v, none) => opts.length ? sel(label, path, v, (none ? [['', 'None']] : []).concat(opts), 'span2') : '<p class="hint span2">33 KV CT-PT sets are not in this rate list — add one with Add item.</p>';
   const met = `<div class="card"><div class="h3">Metering</div>
@@ -3421,7 +3564,8 @@ function cardC33(e) {
     ${k !== 'ext' || i.ctChg !== false ? `<div class="grid2">${ctSel(k === 'ext' ? 'New 33 KV CT-PT set' : '33 KV CT-PT set', 'inp.ct33', ct33Of(i))}${k === 'ext' ? ctSel('Old 33 KV CT-PT set (dismantled)', 'inp.ct33Old', i.ct33Old || '', true) : ''}</div>` : ''}
     ${k === 'chg' ? `<div class="grid2">${sel('Old 11 KV CT-PT set (dismantled)', 'inp.ctOld', i.ctOld == null ? 'ctpt15' : i.ctOld, [['', 'None']].concat(ctptOptions()), 'span2')}</div>` : ''}
     ${chk('HT TVM 0.5s — by the Nigam', 'inp.httvm', c33Tvm(i))}${chk('MIP meter box — on supervision (5% + GST)', 'inp.mipbox', c33Mip(i))}${chk('33 KV CT-PT structure — on the line sheet (labour 10%)', 'inp.ctStr', c33Str(i))}
-    <p class="hint">${sug ? `Suggested for ${num(i.cd)} KVA: <b>${sug}/5 A</b> (about 2.5 x the full-load current, as in your Trilok case). ` : ''}Metering sheet: labour 10% on the new set, dismantling 10% on the old one, overhead 20%, statutory 1% — no credit for the old CT-PT.</p></div>`;
+    <p class="hint">${sug ? `Suggested for ${num(i.cd)} KVA: <b>${sug}/5 A</b> (about 2.5 x the full-load current, as in your Trilok case). ` : ''}Metering sheet: labour 10% on the new set, dismantling 10% on the old one, overhead 20%, statutory 1%, then less 25% credit of the old set when it is the Nigam's.</p>
+    ${k !== 'new' ? chk('Old CT-PT set is the Nigam\'s — less 25% credit (circular 28.08.2018 (h))', 'opt.disNig', o.disNig !== false) : ''}</div>`;
   const dis = k === 'chg' ? `<div class="card dis"><div class="h3">Old 11 KV supply — to be dismantled</div><div class="grid2">
     ${fld('11 KV line to the old S/S (metre)', 'inp.dDist', i.dDist, { n: 1, ph: '0 if none' })}${stepper('L turns', 'inp.dTurns', i.dTurns || 0)}</div>
     ${chk('11/0.4 KV S/S structure on double pole (3-Ph)', 'inp.dSS', i.dSS !== false)}
@@ -3491,6 +3635,12 @@ function c33SldWork(e) {
   if (gone.length) out.push(`${andList(gone)} will be dismantled and deposited in the store`);
   return out;
 }
+const C33_SS_RX = /S\/S|\bGSS\b|33\s*\/\s*11|sub\s*-?\s*station/i;      // a Discom 33/11 KV S/S among a 33 KV feeder's points
+function c33FeedsSS(e) {                                   // read from the feeder's points in VR and TFR until the J.En. says
+  const t = e.tfr || {}; if (t.feedsSS === 'yes' || t.feedsSS === 'no') return { v: t.feedsSS, auto: false };
+  const f = c33Feeder(e); if (!f || !(f.rows || []).length) return { v: '', auto: true };
+  return { v: f.rows.some(r => C33_SS_RX.test(r.n || '')) ? 'yes' : 'no', auto: true };
+}
 function c33Notes(e, x) {
   const i = e.inp || {}, h = e.head || {}, k = c33Kind(i), C = c33Sld(Object.assign({}, e, { sld: Object.assign({}, e.sld || {}, x || {}) })), Lt = ladderC33(e.rows, e.opt), V = c33Vr(e), T = c33TfrVals(e);
   const who = h.applicant || 'The applicant', cat = String(i.cat == null ? 'LIP' : i.cat).trim() || 'HT', cd = num(i.cd) || '___', old = num(i.cdOld) || '___';
@@ -3500,8 +3650,9 @@ function c33Notes(e, x) {
     : k === 'ext' ? `${who}${ac ? ' (' + ac + ')' : ''} has applied for load extension from CD ${old} KVA to ${cd} KVA (${cat}) on 33 KV${at}.`
     : `${who} has applied for a new ${cat} connection of CD ${cd} KVA on 33 KV${at}.`;
   const gkv = h.gssKv == null ? '132/33 KV' : h.gssKv;
-  const cons = C.rows.slice().reverse().map(r => `${r.n || 'HT consumer'} (CD ${num(r.k)} KVA)`);
-  const p2 = `Supply is proposed from the existing 33 KV ${h.feeder || '____'} feeder emanating from ${gkv} S/S ${h.gss || '____'}.${cons.length ? ` HT connections already on this feeder: ${cons.join(', ')}.` : ''}`;
+  const cons = C.rows.slice().reverse().filter(r => !C33_SS_RX.test(r.n || '')).map(r => `${r.n || 'HT consumer'} (CD ${num(r.k)} KVA)`);
+  const FS = k === 'ext' ? { v: '' } : c33FeedsSS(e);
+  const p2 = `Supply is proposed from the existing 33 KV ${h.feeder || '____'} feeder emanating from ${gkv} S/S ${h.gss || '____'}.${cons.length ? ` HT connections already on this feeder: ${cons.join(', ')}.` : ''}${FS.v === 'no' ? ' This 33 KV feeder does not feed any Discom 33/11 KV S/S, so it can be tapped for this connection (TCOS clause 7.2).' : FS.v === 'yes' ? ' This 33 KV feeder also feeds a Discom 33/11 KV S/S; as per TCOS clause 7.2 it is not to be tapped for an individual connection.' : ''}`;
   const tapNo = String(x.tapNo || '').trim(), sp = C.supW === 'PCC POLE' ? 'pole' : 'tower';
   const near = C.seg >= 0 && C.rows[C.seg] ? (C.gap ? ` ${C.gap} Mtr before ${C.rows[C.seg].n || 'the existing connection'}` : C.gap === 0 ? ` at the point of ${C.rows[C.seg].n || 'the existing connection'}` : '') : '';
   const from = C.m === 'UL' ? 'The metering structure will be erected under the existing 33 KV line.'
@@ -3641,7 +3792,7 @@ function c33Map(page, F, FB, x0, y0, w, h, s, e) {
    System parameter sheet: cost of works, existing and proposed 33 KV (from VR and TFR) and 11 KV (typed) losses,
    % B/C ratio = ((saving in LU x average realisation) - O&M per annum) x 100 / project cost — above 12%. */
 const DPR_BLK = [['ss', '33/11 KV S/S material'], ['lo', '33 KV line — overhead'], ['lu', '33 KV line — U/G cable'], ['io', '11 KV I/C — overhead'], ['iu', '11 KV I/C — U/G cable']];
-const DPR_SHEET = { bc: 'B-C ratio', ss: 'GSS estimate', l33: '33 KV line', ic: '11 KV I-C', vb: 'Vr before', va: 'Vr after' };
+const DPR_SHEET = { dp: 'Detailed proposal', ck: 'Checklist', bc: 'B-C ratio', ss: 'GSS estimate', l33: '33 KV line', ic: '11 KV I-C', vb: 'Vr before', va: 'Vr after' };
 function dprSS(e) { const i = e.inp || {}, h = e.head || {}; return String(i.ss || h.locality || '').trim(); }
 function dprNPT(i) { return Math.max(1, Math.floor(num(i.nPT) || 1)); }
 function dprNF(i) { return Math.max(1, Math.floor(v0(i.nFdr, 5))); }
@@ -3839,7 +3990,8 @@ function specDPRbc(est, cfg) {
   return spec;
 }
 function specDPRAll(est, cfg) {
-  const R = est.rows || {}, has = b => (R[b] || []).some(r => num(r.q)), out = [specDPRbc(est, cfg)];
+  const R = est.rows || {}, has = b => (R[b] || []).some(r => num(r.q));
+  const out = ((est.dpr || {}).papers !== false ? [specDPRprop(est, cfg), specDPRcheck(est, cfg)] : []).concat([specDPRbc(est, cfg)]);
   if (has('ss')) out.push(specDPRss(est, cfg));
   if (has('lo') || has('lu')) out.push(specDPRl33(est, cfg));
   if (has('io') || has('iu')) out.push(specDPRic(est, cfg));
@@ -3887,7 +4039,150 @@ function cardDPR(e) {
     <label class="f"><span>Existing 11 KV feeders — one a line: name, DTC MVA, KM, %VR, AEL (LU), %AEL, %DL</span><textarea class="ta" rows="4" data-bind="dpr.ex11" placeholder="Luhakana Rural from 33/11 KV S/S Kishanpura, 5.06, 13.32, 22.87, 9.71, 10.96, 21.49">${esc(d.ex11 || '')}</textarea></label>
     <label class="f"><span>Proposed 11 KV feeders (remaining + new) — the same way</span><textarea class="ta" rows="5" data-bind="dpr.pr11" placeholder="Devipura (I/C 1.0 km O/H + 0.2 km U/G), 2.175, 8.7, 7.01, 1.23, 3.24, 6.35">${esc(d.pr11 || '')}</textarea></label>
     <p class="hint">${ex}Rows copied from your 11 KV VR Excel paste straight in. The 33 KV rows come from VR and TFR. B/C = ((A − B) x rate − O&M) x 100 / project cost; it should be above 12%.</p></div>`;
-  return ss + cardLine33(e) + vrPickCard(e, '33 KV VR — the new S/S on the feeder', 'The new S/S') + icC + bc;
+  return ss + cardLine33(e) + vrPickCard(e, '33 KV VR — the new S/S on the feeder', 'The new S/S') + icC + bc + cardDPRpapers(e);
+}
+/* ---------- DPR papers: "Detailed proposal for creation of new 33/11 KV S/S as per new guidelines" (18 points) and the
+   "Check list ... Chairman Discoms order No. 632 dt. 15.07.2014" — his Luhakana DPR Sheet18 and Sheet20. Figures come from
+   the estimate (VR, costs, B/C); names, CMRI peak loads and nearby S/S are typed in the DPR papers card. */
+function dprPapers(e) {
+  const i = e.inp || {}, d = e.dpr || {}, h = e.head || {}, B = dprBC(e), V = c33Vr(e), ic = (i.ic || []).filter(f => String(f.n || '').trim());
+  const base = x => twNorm(String(x || '').replace(/\([^)]*\)/g, ' ').replace(/\b(remaining|rm|new|p\/p|i\/c)\b/gi, ' '));
+  const same = (a, b) => { a = base(a); b = base(b); return !!a && a === b; };
+  const lines = t => String(t || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => (l.includes('\t') ? l.split('\t') : l.split(',')).map(x => x.trim()));
+  const bare = x => String(x || '').replace(/\s*(amps?|a|km|kms)\.?$/i, ''), isN = x => /^\d+(\.\d+)?$/.test(bare(x));
+  const cm = lines(d.cmri11).map(p => ({ amp: bare(p.find(isN) || ''), cond: p.find(x => x && !isN(x)) || '' }));
+  const src = n => { const m = /^(.*?)\s+from\s+(.*)$/i.exec(n || ''); return m ? [m[1].trim(), m[2].replace(/^(33\/11\s*KV\s*)?(S\/S|GSS)\s*/i, '').trim()] : [n || '', String(d.src11 || '').trim()]; };
+  const ex = B.ex.map((r, k) => { const [n, g] = src(r.n); return Object.assign({}, r, { nm: n, gss: g, amp: (cm[k] || {}).amp || '', cond: (cm[k] || {}).cond || '' }); });
+  const isNew = r => /\bremaining\b|^\s*rm\b/i.test(r.n) ? false : /\bI\/C\b|\bP\/P\b|\bnew\b/i.test(r.n) ? true : !ic.length || ic.some(f => same(f.n, r.n));
+  const pr = B.pr.map(r => { const [n, g] = src(r.n), nw = isNew(r), o = ex.find(x => same(x.nm, n));
+    return Object.assign({}, r, { nm: n, nw, gss: nw ? (dprSS(e) || '') : (g || (o ? o.gss : '')), cond: nw ? 'ACSR ' + (FB_CN[fbCond(i.icCond)] || 'Rabbit') : (o ? o.cond : '') }); });
+  const nb = lines(d.near).map(p => { const k = p.findIndex((x, j) => j > 0 && isN(x)); return k > 0 ? { n: p.slice(0, k).join(', '), km: num(bare(p[k])), st: p.slice(k + 1).join(', ') } : { n: p[0], km: '', st: p.slice(1).join(', ') }; });
+  const mo = ['OH', 'UG', 'OU'].includes(i.htMode) ? i.htMode : 'OH', ac = 'ACSR ' + (i.cond === 'panther' ? 'Panther' : 'Dog');
+  return { B, V, ex, pr, nw: pr.filter(r => r.nw), rm: pr.filter(r => !r.nw), nb, ss: dprSS(e) || '____',
+    f33: `33 KV ${h.feeder || (V ? V.f.name : '____')}`, g33: `${h.gssKv == null ? '132/33 KV' : h.gssKv} GSS ${h.gss || '____'}`,
+    e33: V ? { km: V.b.km, cond: vr33Name(vrCond(V.f)), mva: r3(V.b.kva / 1000), vr: V.b.vr } : null,
+    p33: { km: r3((mo === 'UG' ? num(i.ugLen) : mo === 'OH' ? num(i.htDist) : num(i.htDist) + num(i.ugLen)) / 1000), cond: mo === 'UG' ? 'XLPE 3C x 300 sqmm cable' : mo === 'OU' ? ac + ' + XLPE 3C x 300 sqmm cable' : ac,
+      vr: V && V.a ? V.a.calc.vr : '', cap: `${dprNPT(i)} x ${num(i.mva || 5)}` } };
+}
+function dprTail(t) { return String(t || '').split(',').pop().trim(); }
+function specDPRprop(est, cfg) {
+  const d = est.dpr || {}, h = est.head || {}, P = dprPapers(est), v = x => String(x == null ? '' : x).trim();
+  const spec = { type: 'dpr', orient: 'P', fsMax: 9.5, fsMin: 7, titles: [{ t: cfg.office, size: 12.5, b: true, al: 'c' },
+    { t: 'Detailed Proposal for creation of new 33/11 KV Sub-Station as per new guidelines', size: 11, b: true, al: 'c' },
+    { l: h.estNo ? 'Estimate No. ' + h.estNo : '', r: h.date ? 'Dated: ' + h.date : '', size: 8.5 }], cols: [6, 21, 17, 10, 14, 12, 11, 9].map(w => ({ w })), rows: [] };
+  const X = spec.rows, L = (t, o) => S(t, Object.assign({ al: 'l', wrap: true }, o || {}));
+  const N = (x, two, o) => x === '' || x == null ? S('-', Object.assign({ al: 'c' }, o || {})) : Nn(two ? Math.round(num(x) * 100) / 100 : r3(num(x)), two ? 'rate' : 'qty', null, o);
+  const kv = (a, b, c, e2) => X.push({ kind: 'item', cells: [L(a, { cs: 2, b: true }), L(b || '-', { cs: 2 }), L(c, { cs: 2, b: true }), L(e2 || '-', { cs: 2 })] });
+  kv('Name of S/D', v(d.sd) || dprTail(cfg.office), 'Name of Division', v(d.div) || dprTail(cfg.xen));
+  kv('Name of proposed 33/11 KV S/S', P.ss, 'Sub-office', v(d.subOff));
+  kv('P.S.', v(d.ps), 'Distt. / Circle', v(d.dist));
+  kv('E-mail ID of S/D', v(d.mailSd), 'E-mail ID of Division', v(d.mailDiv));
+  kv('Name of constituency', v(d.cons), 'Name of MLA', v(d.mla));
+  const pt = (k, t, a) => X.push({ kind: 'item', cells: [S(k, { al: 'c' }), L(t, { cs: 4 }), L(a, { al: 'c' }), S('Page no.', { al: 'c' }), S('')] });
+  const big = (k, t) => X.push({ kind: 'item', cells: [S(k, { al: 'c' }), L(t, { cs: 7, b: true })] });
+  const sec = t => X.push({ kind: 'sec', cells: [L(t, { cs: 8, b: true })] });
+  const head = a => X.push({ kind: 'head', cells: a.map(t => Array.isArray(t) ? S(t[0], { cs: t[1] }) : S(t)) });
+  const none = t => X.push({ kind: 'item', cells: [S('-', { al: 'c' }), L(t, { cs: 7 })] });
+  pt(1, 'History sheet enclosed', 'Yes');
+  pt(2, 'Necessary certificates enclosed (as per clause No. 1 (a, b, c) of Chairman Discoms letter No. 632 dt. 15.07.2014)', 'Yes');
+  pt(3, 'CMRI survey report of 60 days', 'Yes');
+  pt(4, 'Status of 33 KV bay', num(d.bay) > 0 ? 'NEW BAY' : 'TAPING');
+  pt(5, 'Reasons to create the new 33/11 KV S/S', v(d.reason) || '11 KV feeders are overloaded and very long in length');
+  big(6, 'Details of 33 KV & 11 KV networks:');
+  sec('(a) Existing 33 KV system details');
+  head(['S.No.', 'Name of feeder', 'Name of GSS / S/S from where the 33 KV feeder emanates', 'Feeder length (KM)', 'Name of conductor / size of cable', 'Peak load (Amp) as per CMRI report', 'No. of 33/11 KV S/S on the feeder (MVA)', 'VR (%)']);
+  X.push({ kind: 'item', cells: [S(1, { al: 'c' }), L(P.f33), L(P.g33), N(P.e33 && P.e33.km), L(P.e33 ? P.e33.cond : '-'), N(v(d.amp33)), N(P.e33 && P.e33.mva), N(P.e33 && P.e33.vr, true)] });
+  sec('(b) Existing 11 KV system details');
+  head(['S.No.', 'Name of feeder', 'Name of GSS / S/S from where the 11 KV feeder emanates', 'Feeder length (KM)', 'Name of conductor / size of cable', 'Peak load (Amp) as per CMRI report', 'Total DTC on the feeder (MVA)', 'VR (%)']);
+  if (P.ex.length) P.ex.forEach((r, k) => X.push({ kind: 'item', cells: [S(k + 1, { al: 'c' }), L(r.nm), L(r.gss || '-'), N(r.km), L(r.cond || '-'), N(r.amp), N(r.mva), N(r.vr, true)] }));
+  else none('Existing 11 KV feeders are not filled in the B/C card.');
+  big(7, 'Proposed system details:');
+  sec('(a) 33 KV system');
+  head(['S.No.', 'Name of 33 KV feeder', 'Name of GSS / S/S from where the 33 KV feeder is proposed', 'Req. capacity of the proposed S/S power transformer (MVA)', 'Proposed feeder length (KM)', 'Name of conductor / size of cable', ['VR (%)', 2]]);
+  X.push({ kind: 'item', cells: [S(1, { al: 'c' }), L(P.f33), L(P.g33), S(P.p33.cap, { al: 'c' }), N(P.p33.km), L(P.p33.cond), N(P.p33.vr, true, { cs: 2 })] });
+  sec('(b) 11 KV system');
+  head(['S.No.', 'Name of 11 KV feeder', 'Name of GSS / S/S from where the 11 KV feeder is proposed', 'Total DTC on the feeder (MVA)', 'Proposed feeder length (KM)', 'Name of conductor / size of cable', ['VR (%)', 2]]);
+  if (P.nw.length) P.nw.forEach((r, k) => X.push({ kind: 'item', cells: [S(k + 1, { al: 'c' }), L(r.nm), L(r.gss || '-'), N(r.mva), N(r.km), L(r.cond || '-'), N(r.vr, true, { cs: 2 })] }));
+  else none('Proposed 11 KV feeders are not filled in the B/C card.');
+  pt(8, 'All proposed estimates are duly checked and verified by circle A.O. and enclosed', 'Yes');
+  big(9, 'Name of nearby existing / sanctioned 33/11 KV S/S with distance from the proposed S/S:');
+  head(['S.No.', ['Name of S/S', 3], ['Distance (KM)', 2], ['Status (sanctioned / existing)', 2]]);
+  if (P.nb.length) P.nb.forEach((r, k) => X.push({ kind: 'item', cells: [S(k + 1, { al: 'c' }), L(r.n, { cs: 3 }), N(r.km, false, { cs: 2 }), L(r.st || '-', { cs: 2 })] }));
+  else none('Nearby S/S are not filled in the DPR papers card.');
+  pt(10, 'Details of proposed 33 KV & 11 KV works involved in the proposal', 'Yes');
+  pt(11, 'Status of land — whether the land is under possession or in process of allotment', d.cLand === 'no' ? 'In process of allotment' : 'Under possession');
+  pt(12, 'Separate parameter sheets for existing, proposed & remaining system of 33 KV & 11 KV network', 'Yes');
+  pt(13, 'SLD of existing, proposed & remaining network indicating details of 220/132/33/11 KV system, along with all this information on the G.T. sheet also', d.cGt === 'no' ? 'No' : 'Yes');
+  pt(14, 'Whether the proposed S/S is required to be included in CFY APP (with reasons)', 'Yes');
+  pt(15, 'Progress of already sanctioned 33/11 KV S/S / included in APP, along with % of works carried out of 33/11 KV S/S & 33 KV line', 'Yes');
+  pt(16, 'Any specific recommendations by public representatives or from other agencies', v(d.recom) || '-');
+  pt(17, 'Whether the S/S is included in the scheme of DDUGJY / IPDS / RDSS', v(d.scheme) || 'No');
+  pt(18, 'Any other information', v(d.other) || '-');
+  spec.sign = [{ role: 'xen', label: cfg.xen }, { role: 'aen', label: cfg.aen }, { role: 'jen', label: cfg.jen }]; spec.sheetName = DPR_SHEET.dp;
+  return spec;
+}
+function specDPRcheck(est, cfg) {
+  const d = est.dpr || {}, P = dprPapers(est), B = P.B, v = x => String(x == null ? '' : x).trim();
+  const f2 = x => x === '' || x == null ? '-' : (Math.round(num(x) * 100) / 100).toFixed(2), RN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'], rom = j => `(${RN[j] || j + 1})`;
+  const spec = { type: 'dpr', orient: 'P', fsMax: 10, titles: [{ t: cfg.office, size: 12.5, b: true, al: 'c' },
+    { t: 'Check list for sanction of new 33/11 KV S/S in rural areas as per the guidelines issued vide Chairman Discoms order No. 632 dated 15th July 2014', size: 10.5, b: true, al: 'c' },
+    { t: `Name of proposed Sub-Station: ${P.ss}`, size: 10, b: true, al: 'l' }], cols: [8, 52, 40].map(w => ({ w })), rows: [] };
+  const X = spec.rows, L = (t, o) => S(t, Object.assign({ al: 'l', wrap: true }, o || {}));
+  const it = (k, a, b, o) => X.push({ kind: 'item', cells: [S(k, { al: 'c' }), L(a, o), L(b)] });
+  X.push({ kind: 'head', cells: [S('S.No.'), S('Particulars required as per order'), S('Status of proposal')] });
+  const vd = r => `V.R. = ${f2(r.vr)}% / D.L. = ${f2(r.dl)}%`;
+  const fl = (k, t, rows, lim) => { it(k, `Voltage regulation / demand loss of ${t} 11 KV feeders considered in the proposal:`, rows.length ? '' : '-', { b: true });
+    rows.forEach((r, j) => it('', `${rom(j)} 11 KV feeder ${r.nm}`, vd(r))); if (lim) it('', '(Permissible limits V.R. 8.0%, D.L. 5.0%)', ''); };
+  fl(1, 'existing', P.ex, true); fl(2, 'proposed', P.nw); fl(3, 'remaining', P.rm);
+  it(4, 'CMRI load survey report of 11 KV feeders considered in the proposal attached or not', 'Yes');
+  P.ex.forEach(r => it('', `Peak load of feeder ${r.nm}`, r.amp ? r.amp + ' Amps' : '-'));
+  it(5, 'CMRI load survey report of 33 KV system attached or not', v(d.amp33) ? `Yes — peak load recorded ${v(d.amp33)} Amps` : 'Yes');
+  it(6, 'Voltage regulation of existing / proposed 33 KV feeder considered in the proposal', '');
+  it('', `Existing ${P.f33} feeder`, P.e33 ? `V.R. = ${f2(P.e33.vr)}%` : '-');
+  it('', `Proposed ${P.f33} feeder (with the new S/S)`, P.p33.vr !== '' ? `V.R. = ${f2(P.p33.vr)}%` : '-');
+  const C = B.costs, val = re => C.filter(c => re.test(c[0])).reduce((t, c) => t + num(c[2]), 0), lk = x => f2(x) + ' lakh';
+  it(7, 'Estimated cost of the proposal (attach each estimate counter-signed by circle A.O.)', 'Rs. in lakh');
+  it('', '(i) 33/11 KV S/S', lk(val(/^S\/S cost/))); it('', '(ii) 33 KV line + 33 KV bay (if required)', lk(val(/^33 KV (line|bay)/)));
+  it('', '(iii) 11 KV interconnections', lk(val(/11 KV interconnections/))); it('', '(iv) Cost of land', lk(val(/^Cost of land/)));
+  it('', '(v) Civil work', lk(val(/^Cost of civil/))); it('', 'Total cost', lk(B.P), { b: true });
+  const nr = P.nb.filter(r => r.km !== '').sort((a, b) => a.km - b.km)[0];
+  it(8, 'Distance of the proposed S/S from the nearest 33/11 KV S/S', nr ? `${r3(nr.km)} KM from 33/11 KV S/S ${nr.n}` : '-');
+  it(9, 'Saving in lakh units from the proposal: sum of losses of existing 33 KV & 11 KV feeders minus sum of losses of proposed 33 KV & 11 KV feeders (attach the calculation sheet)', `${f2(B.C)} lakh units (${f2(B.A)} - ${f2(B.B)}); calculation in the B-C ratio sheet`);
+  it(10, 'Benefit to cost (B.C.) ratio', `${f2(B.bc)} %`, { b: true });
+  it('', 'S = saving in LUs', f2(B.C)); it('', 'A = average rate of realisation per unit (Rs.)', f2(B.rate));
+  it('', 'E = O&M expenses on account of salaries of staff per annum (Rs. in lakh)', f2(B.om)); it('', 'C = cost of project (Rs. in lakh)', f2(B.P));
+  it('', 'B.C. ratio = (S x A - E) x 100 / C. It must be more than 12.0% for a techno-economically viable proposal.', B.ok ? 'Above 12% — viable' : 'Below 12%');
+  const yn = (k, def) => (d[k] || def) === 'yes';
+  it(11, 'Existing 11 KV feeders could be improved by their bifurcation or not; if not, the reason', yn('cBif', 'no') ? 'Yes' : 'No — reason attached at page no. ____');
+  it(12, 'Existing 11 KV feeders could be improved by replacing the conductor with a higher size conductor or not; if not, the reason', yn('cRec', 'no') ? 'Yes' : 'No — reason attached at page no. ____');
+  it(13, 'Proposed location of the S/S is at the load centre or not', yn('cLc', 'yes') ? 'Yes' : 'No');
+  it(14, 'Land for the new S/S allotted or not', yn('cLand', 'yes') ? 'Yes' : 'No');
+  it(15, 'G.T. sheet / geographical map marked with the complete 33 KV & 11 KV system attached or not', yn('cGt', 'yes') ? 'Yes' : 'No');
+  X.push({ kind: 'item', cells: [L('Remarks: ' + (v(d.ckRem) || ''), { cs: 3 })] });
+  spec.sign = [{ role: 'xen', label: cfg.xen }, { role: 'aen', label: cfg.aen }, { role: 'jen', label: cfg.jen }]; spec.sheetName = DPR_SHEET.ck;
+  return spec;
+}
+function cardDPRpapers(e) {
+  const d = e.dpr || (e.dpr = {}), cf = App.settings, yn = (label, k, def) => seg(label, 'dpr.' + k, d[k] || def, [['yes', 'Yes'], ['no', 'No']]);
+  const on = d.papers !== false;
+  return `<div class="card"><div class="h3">DPR papers — detailed proposal and checklist</div>
+    ${chk('Detailed proposal (18 points) and the order 632 checklist with the DPR', 'dpr.papers', on)}
+    ${on ? `<div class="grid2" style="margin-top:6px">
+      ${fld('Name of S/D', 'dpr.sd', d.sd, { ph: dprTail(cf.office) })}${fld('Name of Division', 'dpr.div', d.div, { ph: dprTail(cf.xen) })}
+      ${fld('Sub-office', 'dpr.subOff', d.subOff)}${fld('P.S.', 'dpr.ps', d.ps)}
+      ${fld('Distt. / Circle', 'dpr.dist', d.dist)}${fld('Constituency', 'dpr.cons', d.cons)}
+      ${fld('Name of MLA', 'dpr.mla', d.mla)}${fld('33 KV peak load, CMRI (Amp)', 'dpr.amp33', d.amp33, { n: 1, ph: 'e.g. 230' })}
+      ${fld('E-mail of S/D', 'dpr.mailSd', d.mailSd)}${fld('E-mail of Division', 'dpr.mailDiv', d.mailDiv)}
+      ${fld('Reasons for the new S/S (point 5)', 'dpr.reason', d.reason, { ph: '11 KV feeders are overloaded and very long in length', cls: 'span2' })}
+      ${fld('S/S feeding the existing 11 KV feeders', 'dpr.src11', d.src11, { ph: 'blank if written as "Feeder from 33/11 KV S/S X"', cls: 'span2' })}</div>
+      <label class="f"><span>CMRI peak load and conductor of the existing 11 KV feeders — one a line, in the same order: Amp, conductor</span><textarea class="ta" rows="3" data-bind="dpr.cmri11" placeholder="45, Weasel">${esc(d.cmri11 || '')}</textarea></label>
+      <label class="f"><span>Nearby 33/11 KV S/S — one a line: name, distance (KM), status</span><textarea class="ta" rows="3" data-bind="dpr.near" placeholder="Kishanpura, 8, Existing (2x5 + 1x3.15 MVA) overloaded">${esc(d.near || '')}</textarea></label>
+      <div class="grid2">${fld('Scheme (point 17)', 'dpr.scheme', d.scheme, { ph: 'No' })}${fld('Recommendation of public representatives (point 16)', 'dpr.recom', d.recom, { ph: '-' })}
+      ${fld('Any other information (point 18)', 'dpr.other', d.other, { ph: '-', cls: 'span2' })}
+      ${yn('Can bifurcation improve the feeders?', 'cBif', 'no')}${yn('Can a higher size conductor improve them?', 'cRec', 'no')}
+      ${yn('S/S at the load centre', 'cLc', 'yes')}${yn('Land allotted', 'cLand', 'yes')}
+      ${yn('G.T. sheet attached', 'cGt', 'yes')}${fld('Checklist remarks', 'dpr.ckRem', d.ckRem, { ph: 'optional' })}</div>
+      <p class="hint">Proposed 11 KV rows whose names match the interconnection feeders are taken as new feeders; the others as remaining feeders. VR, D.L., KM, MVA, costs, saving and B/C come from the estimate. The "Page no." column is left blank to fill by hand.</p>` : ''}</div>`;
 }
 /* ---------- SIS / capacity augmentation (A proposed, B dismantled) ----------
    Schemes (inp.scheme): 'aug' T/F change (default) · 'two' two T/F on one structure → one gets its own S/S ·
@@ -4424,22 +4719,23 @@ function specNC(est, cfg) {
   lad('ABCD', ugH ? 'A+B+C+V+D' : 'A+B+C+D', (ac, c) => Nn(L[c].ABCD, 'amt', `SUM({${ac}:ABC},{${ac}:D})`));
   lad('E', 'Related Ch @1% (E)', (ac, c) => Nn(L[c].E, 'amt', `ROUND({${ac}:ABCD}*1%,3)`));
   lad('T', 'TOTAL (A+B+C+D+E)', (ac, c) => Nn(L[c].T, 'amt', `SUM({${ac}:ABCD},{${ac}:E})`, { b: true }), true);
-  const gtParts = ['T'], supOn = c => !!opt.sup || c === 'ma', gstOn = c => !!(opt.sup && opt.gstSup) || c === 'ma';
-  if (opt.sup || hasMa) { lad('SUP', 'Supervision Ch @5%', (ac, c) => supOn(c) ? Nn(L[c].SUP, 'amt', `ROUND({${ac}:T}*5%,3)`) : NIL()); if (opt.sup) gtParts.push('SUP'); }
-  if ((opt.sup && opt.gstSup) || hasMa) { lad('GSTS', 'GST @18% on Supervision', (ac, c) => gstOn(c) ? Nn(L[c].GSTS, 'amt', `ROUND({${ac}:SUP}*18%,3)`) : NIL()); if (opt.sup && opt.gstSup) gtParts.push('GSTS'); }
-  lad('LESS', 'Less 50% Cost of ' + (old ? old.kvaLabel + ' T/F' : 'Old T/F'), (ac, c) => (c === 'ss' && old) ? Nn(L.ss.LESS, 'amt', `ROUND(${num(old.rate)}*50%,3)`) : NIL());
-  lad('GT', 'GRAND TOTAL', (ac, c) => Nn(L[c].GT, 'amt', c === 'ma' ? `SUM({${ac}:SUP},{${ac}:GSTS})` : `SUM(${gtParts.map(p => `{${ac}:${p}}`).join(',')})-SUM({${ac}:LESS})`, { b: true }), true);
+  const supOn = c => (!!opt.sup && c !== 'mn') || c === 'ma', gstOn = c => (!!(opt.sup && opt.gstSup) && c !== 'mn') || c === 'ma', hasG = !!(opt.sup && opt.gstSup) || hasMa;
+  if (opt.sup || hasMa) lad('SUP', 'Supervision Ch @5%', (ac, c) => supOn(c) ? Nn(L[c].SUP, 'amt', `ROUND({${ac}:T}*5%,3)`) : NIL());
+  if (hasG) lad('GSTS', 'GST @18% on Supervision', (ac, c) => gstOn(c) ? Nn(L[c].GSTS, 'amt', `ROUND({${ac}:SUP}*18%,3)`) : NIL());
+  lad('LESS', 'Less 50% Cost of ' + (old ? old.kvaLabel + ' T/F' : 'Old T/F'), (ac, c) => (c === 'ss' && old && !opt.sup) ? Nn(L.ss.LESS, 'amt', `ROUND(${num(old.rate)}*50%,3)`) : NIL());
+  lad('GT', opt.sup ? 'GRAND TOTAL — PAYABLE (work by the applicant: supervision only)' : 'GRAND TOTAL', (ac, c) => Nn(L[c].GT, 'amt', supOn(c) ? (hasG ? `SUM({${ac}:SUP},{${ac}:GSTS})` : `{${ac}:SUP}`) : `SUM({${ac}:T})-SUM({${ac}:LESS})`, { b: true }), true);
   }
   // summary block
   R.push({ kind: 'gap', cells: [] });
   R.push({ kind: 'sum', cells: [S('LT/HT/SS CHARGES', { cs: nc, b: true, al: 'l' })] });
   const ssLabel = est.inp && num(est.inp.tfKVA) && est.inp.withSS !== false ? `Estimate Cost of S/S ${est.inp.tfKVA} KVA ${est.inp.htPhase === '1' ? '1' : '3'}-Ph T/F` : 'Estimate Cost of S/S Material';
-  const lines = [['S1', 'Estimate Cost of LT LINE', 'lt'], ['S2', 'Estimate Cost of HT LINE', 'ht'], ['S3', ssLabel, 'ss']];
+  const supL = t => opt.sup ? `Supervision @5%${opt.gstSup ? ' + GST' : ''} on the ${t} (work by the applicant)` : 'Estimate Cost of ' + t;
+  const lines = [['S1', supL('LT LINE'), 'lt'], ['S2', supL('HT LINE'), 'ht'], ['S3', opt.sup ? supL(ssLabel.replace(/^Estimate Cost of /, '')) : ssLabel, 'ss']];
   if (cols.includes('mn')) lines.push(['S4', `Estimate Cost of METERING (${andList(colItems(rows, 'mn'))} by the Nigam)`, 'mn']);
   if (hasMa) lines.push(['S5', opt.matOnly ? `Cost of ${andList(colItems(rows, 'ma'))} provided by the applicant` : `Supervision @5% + GST on ${andList(colItems(rows, 'ma'))} provided by the applicant`, 'ma']);
   const lc = nc - cols.length, ak = colA(lc);
   lines.forEach(([id, label, c]) => R.push({ kind: 'sum', id, cells: [S(label, { cs: lc, al: 'l' }), Nn(L[c].GT, 'amt', `{${AC[cols.indexOf(c)]}:GT}`, { cs: cols.length })] }));
-  R.push({ kind: 'sum', id: 'ST', cells: [S('TOTAL', { cs: lc, al: 'l', b: true }), Nn(L.total, 'amt', `SUM({${ak}:S1}:{${ak}:${lines[lines.length - 1][0]}})`, { cs: cols.length, b: true })] });
+  R.push({ kind: 'sum', id: 'ST', cells: [S(opt.sup ? 'TOTAL PAYABLE' : 'TOTAL', { cs: lc, al: 'l', b: true }), Nn(L.total, 'amt', `SUM({${ak}:S1}:{${ak}:${lines[lines.length - 1][0]}})`, { cs: cols.length, b: true })] });
   spec.sign = signCols(est, cfg, true);
   spec.ladder = L;
   return spec;
@@ -4644,11 +4940,11 @@ function ladderHT(rows, opt) {
   const civTw = rows.ss.filter(r => isTowerRow(r) && num(r.q) > 0), civX = opt.civilKey ? rows.ss.find(r => r.key === opt.civilKey && !isTowerRow(r)) || null : null, civRows = civX ? civTw.concat([civX]) : civTw;
   S.civ = civRows.length ? r3(civRows.reduce((t, r) => t + r3(num(r.q) * num(r.rate)), 0) * 0.10) : 0;   // every lattice, plus the item picked
   S.t1 = r3(S.A + S.lab + S.dis + S.civ); S.oh = r3(S.t1 * 0.20); S.t2 = r3(S.t1 + S.oh);
-  S.st = r3(S.t2 * 0.01); S.total = r3(S.t2 + S.st);
+  S.st = r3(S.t2 * 0.01); S.cr = num(opt.dismantle) > 0 && opt.disNig !== false ? r3(num(opt.dismantle) * 0.25) : 0; S.total = r3(S.t2 + S.st - S.cr);
   // metering by the Nigam
-  const M = { A: sum(rows.mn) };
-  M.lab = r3(M.A * 0.10); M.t1 = r3(M.A + M.lab); M.oh = r3(M.t1 * 0.20); M.t2 = r3(M.t1 + M.oh);
-  M.st = r3(M.t2 * 0.01); M.total = r3(M.t2 + M.st);
+  const M = { A: sum(rows.mn) }, mo = opt.mOld && num(opt.mOld.rate) > 0 ? num(opt.mOld.rate) : 0;   // old CT-PT set taken out (load change)
+  M.lab = r3(M.A * 0.10); M.dis = r3(mo * 0.10); M.t1 = r3(M.A + M.lab + M.dis); M.oh = r3(M.t1 * 0.20); M.t2 = r3(M.t1 + M.oh);
+  M.st = r3(M.t2 * 0.01); M.cr = mo && opt.disNig !== false ? r3(mo * 0.25) : 0; M.total = r3(M.t2 + M.st - M.cr);
   // metering on supervision
   const P = { A: sum(rows.ma) };
   P.lab = r3(P.A * 0.10); P.t1 = r3(P.A + P.lab); P.oh = r3(P.t1 * 0.20); P.t2 = r3(P.t1 + P.oh);
@@ -4699,17 +4995,21 @@ function specHTSheet(est, cfg, which) {
     lad('OH', '20% OVERHEAD CHARGES', L.S.oh, 'ROUND({F:T1}*20%,3)');
     lad('T2', 'TOTAL', L.S.t2, 'SUM({F:T1},{F:OH})', true);
     lad('ST', '1% STATUTORY CHARGES', L.S.st, 'ROUND({F:T2}*1%,3)');
-    lad('TT', 'TOTAL', L.S.total, 'SUM({F:T2},{F:ST})', true);
+    if (L.S.cr) { lad('TT0', 'TOTAL', r3(L.S.t2 + L.S.st), 'SUM({F:T2},{F:ST})', true); lad('CR', 'LESS CREDIT @25% OF THE DISMANTLED MATERIAL (NIGAM\'S)', L.S.cr, `${L.S.cr}`); lad('TT', 'NET AMOUNT', L.S.total, '{F:TT0}-{F:CR}', true); }
+    else lad('TT', 'TOTAL', L.S.total, 'SUM({F:T2},{F:ST})', true);
   } else {
     head('Costing of metering equipment (provided by the Nigam)'); cols();
     const sm = listOf(est.rows.mn);
     lad('A', 'TOTAL', L.M.A, sm, true);
     lad('LB', 'LABOUR CHARGES @10%', L.M.lab, 'ROUND({F:A}*10%,3)');
-    lad('T1', 'TOTAL', L.M.t1, 'SUM({F:A},{F:LB})', true);
+    const mo = est.opt && est.opt.mOld && L.M.dis ? est.opt.mOld : null;
+    if (mo) lad('DS', `DISMANTLING CHARGES @10% OF THE OLD ${String(mo.name || 'CT-PT SET').toUpperCase()} (Rs. ${fmtRate(mo.rate)})`, L.M.dis, `ROUND(${num(mo.rate)}*10%,3)`);
+    lad('T1', 'TOTAL', L.M.t1, mo ? 'SUM({F:A},{F:LB},{F:DS})' : 'SUM({F:A},{F:LB})', true);
     lad('OH', 'OVERHEAD CHARGES @20%', L.M.oh, 'ROUND({F:T1}*20%,3)');
     lad('T2', 'TOTAL', L.M.t2, 'SUM({F:T1},{F:OH})', true);
     lad('ST', 'STATUTORY CHARGES @1%', L.M.st, 'ROUND({F:T2}*1%,3)');
-    lad('TT', 'TOTAL', L.M.total, 'SUM({F:T2},{F:ST})', true);
+    if (mo && L.M.cr) { lad('TT0', 'TOTAL', r3(L.M.t2 + L.M.st), 'SUM({F:T2},{F:ST})', true); lad('CR', 'LESS CREDIT @25% OF THE OLD CT-PT SET (NIGAM\'S MATERIAL)', L.M.cr, `ROUND(${num(mo.rate)}*25%,3)`); lad('TT', 'NET AMOUNT', L.M.total, '{F:TT0}-{F:CR}', true); }
+    else lad('TT', 'TOTAL', L.M.total, 'SUM({F:T2},{F:ST})', true);
     if (!(htChg(est.inp) && !est.rows.ma.length)) {      // extension / reduction: no supervision table when nothing is on supervision
     R.push({ kind: 'gap', cells: [] });
     head('Costing of metering equipment on supervision'); cols();
@@ -5836,10 +6136,11 @@ function cardHT(e) {
   ${chg ? `<div class="card"><div class="h3">S/S and metering — already there</div>
     <p class="hint" style="margin:0 0 8px">${kw}: the existing S/S, meter room, HT TVM meter and meter box stay. Only what changes is taken.</p>
     ${chk('CT-PT set to be changed as per the new load', 'inp.ctptChg', i.ctptChg !== false)}
-    ${i.ctptChg !== false ? `<div class="grid2">${sel('New CT-PT set', 'inp.ctpt', i.ctpt || 'ctpt10', ctptOptions(), 'span2')}</div>` : ''}
+    ${i.ctptChg !== false ? `<div class="grid2">${sel('New CT-PT set', 'inp.ctpt', i.ctpt || 'ctpt10', ctptOptions(), 'span2')}${sel('Old CT-PT set (dismantled)', 'inp.ctptOld', i.ctptOld || '', [['', 'Not taken in the estimate']].concat(ctptOptions()), 'span2')}</div>
+      ${i.ctptOld ? chk('Old CT-PT set is the Nigam\'s — less 25% credit', 'opt.disNig', e.opt.disNig !== false) : ''}` : ''}
     ${chk('HT TVM meter to be changed too', 'inp.tvmChg', i.tvmChg === true)}
     ${chk('HT meter box to be changed too (on supervision)', 'inp.boxChg', i.boxChg === true)}
-    <p class="hint">The old CT-PT set is dismantled and deposited in the store; no 25% credit is taken for it.</p></div>` : `
+    <p class="hint">The old CT-PT set is dismantled and deposited in the store. Choose it above to take 10% dismantling on it and, when it is the Nigam's, 25% credit (circular 28.08.2018 (b), (h)).</p></div>` : `
   <div class="card"><div class="h3">S/S at the premises</div>
     ${chk('Transformer is provided by the Nigam (otherwise it is the consumer\'s own)', 'inp.withTF', i.withTF === true)}
     ${i.withTF === true ? `<div class="grid2">${sel('Transformer', 'inp.tfKVA', i.tfKVA || 63, TF_KVA['3'].map(k => [k, k + ' KVA']))}<div></div></div>` : ''}
@@ -6152,7 +6453,7 @@ function chargesCard(e) {
       ${B.costs.filter(c => c[1] === 'tentative').map(c => lr(c[0] + ' (lakh)', lk(c[2]))).join('')}
       ${lr('PROJECT COST, P (Rs. lakh)', lk(B.P), 'gt')}${lr('Losses now A / after B / saving C (LU)', `${lk(B.A)} / ${lk(B.B)} / ${lk(B.C)}`)}
       ${lr('% B/C RATIO', B.A || B.B ? lk(B.bc) + ' %' + (B.P ? (B.ok ? ' — above 12%' : ' — below 12%') : '') : 'enter the losses', 'gt')}</tbody></table>
-      <p class="hint">As in your Luhakana DPR. The B/C sheet leads the PDF and Excel, then the GSS, 33 KV line, 11 KV I/C and the 33 KV VR sheets.</p>${note}`;
+      <p class="hint">As in your Luhakana DPR. The PDF and Excel open with the detailed proposal and the order 632 checklist (if ticked), then the B/C sheet, the GSS, 33 KV line, 11 KV I/C and the 33 KV VR sheets.</p>${note}`;
   }
   if (e.type === 'c33') {
     const L = ladderC33(e.rows, o), A = L.LN;
@@ -6208,11 +6509,12 @@ function chargesCard(e) {
     const def = [['A', 'Total (A)', 'tot'], ['B', 'Labour @10% (B)'], ['C', 'Dismantle charge (C)'], ['ABC', 'A+B+C'], ['D', 'Overhead @20% (D)'], ['ABCD', 'A+B+C+D'], ['E', 'Related @1% (E)'], ['T', 'Total (A+B+C+D+E)', 'tot']];
     if (o.sup || hasMa) def.push(['SUP', 'Supervision @5%']);
     if ((o.sup && o.gstSup) || hasMa) def.push(['GSTS', 'GST @18% on supervision']);
-    def.push(['LESS', 'Less 50% cost of old T/F'], ['GT', 'Grand total', 'gt']);
+    def.push(['LESS', 'Less 50% cost of old T/F'], ['GT', o.sup ? 'Payable (supervision)' : 'Grand total', 'gt']);
     const nilNC = (k, x) => ((k === 'C' || k === 'LESS') && !L[x][k]) || (k === 'SUP' && !L[x].SUP) || (k === 'GSTS' && !L[x].GSTS);
     return `<div class="h3">Charges</div><div class="scroll${C.length > 3 ? 'x' : ''}"><table class="lad${C.length > 3 ? ' wide' : ''}"><thead><tr><th></th>${C.map(x => `<th>${HD[x]}</th>`).join('')}</tr></thead><tbody>
       ${def.map(([k, l, c]) => `<tr${c ? ` class="${c}"` : ''}><td>${l}</td>${C.map(x => `<td>${nilNC(k, x) ? 'NIL' : fmtAmt(L[x][k])}</td>`).join('')}</tr>`).join('')}
-      <tr class="gt"><td>${C.length > 3 ? 'Estimate total' : 'LT + HT + S/S'}</td><td colspan="${C.length}">${fmtAmt(L.total)}</td></tr></tbody></table></div>${note}
+      <tr class="gt"><td>${o.sup ? 'Payable by the applicant' : C.length > 3 ? 'Estimate total' : 'LT + HT + S/S'}</td><td colspan="${C.length}">${fmtAmt(L.total)}</td></tr></tbody></table></div>
+      ${o.sup ? `<p class="hint">Work by the applicant: only supervision @5%${o.gstSup ? ' + GST' : ''} on the line and S/S is payable (circular 28.08.2018 B(b), B(d)(1)); their estimated cost ${fmtAmt(r3(['lt', 'ht', 'ss'].reduce((t, c) => t + L[c].T, 0)))} is shown on the sheet for the record. Metering by the Nigam is charged in full.</p>` : ''}${note}
       <div class="opts">${sel('Old transformer taken out (dismantle 10%, less 50%)', 'opt.oldTFKey', o.oldTF ? o.oldTF.key : '', tfOptions())}
       ${chk('Add supervision charges @5%', 'opt.sup', o.sup)}${o.sup ? chk('Add GST @18% on supervision', 'opt.gstSup', o.gstSup) : ''}
 </div>`;
@@ -6273,7 +6575,7 @@ function doBuild() {
       if (i.bay === false && !num(i.oh1) && !num(i.ugLen) && !num(i.oh2) && !num(i.rcLen)) { toast('Enter the line length, or tick the bay'); return; }
       const b = buildFB(i, N, App.cat), prev = e.rows && !Array.isArray(e.rows) ? e.rows : {};
       Object.keys(b.rows).forEach(k => (prev[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
-      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; touch(); render(); toast('Estimate built'); return;
+      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
     }
     if (e.type === 'dpr') {
       const i = e.inp, b = buildDPR(i, N, App.cat), prev = e.rows && !Array.isArray(e.rows) ? e.rows : {};
@@ -6289,13 +6591,16 @@ function doBuild() {
       Object.keys(b.rows).forEach(k => (prev[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
       if (e.head.titleAuto !== false) e.head.title = c33Title(i);
       const sc = c33LoadTxt(i); if (!e.head.scope || e.head.scope === e._c33sc) e.head.scope = sc; e._c33sc = sc; vrSnap(e);
-      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; touch(); render(); toast('Estimate built'); return;
+      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
     }
     if (e.type === 'ht') {
       const b = buildHT(e.inp, N, App.cat);
       const prevHT = e.rows && !Array.isArray(e.rows) ? e.rows : {};           // items added by hand stay
       Object.keys(b.rows).forEach(k => (prevHT[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
-      e.rows = b.rows; e.info = null; e.opt.serviceLen = b.serviceLen; e.built = true; e.stale = false; touch(); render(); toast('Estimate built'); return;
+      e.rows = b.rows; e.info = null; e.opt.serviceLen = b.serviceLen;
+      const mk = htChg(e.inp) && e.inp.ctptChg !== false && e.inp.ctptOld ? App.cat.byKey[e.inp.ctptOld] : null;
+      if (mk) e.opt.mOld = { key: mk.key, name: mk.name, rate: mk.rate }; else delete e.opt.mOld;
+      e.built = true; e.stale = false; touch(); render(); toast('Estimate built'); return;
     }
     if (e.type === 'nc' || e.type === 'sh' || e.type === 'mip' || e.type === 'cm') {
       const di = e.inp, anyDis = e.type === 'sh' && (num(di.dDist) || num(di.dLtDist) || di.dSS === true);
@@ -6331,8 +6636,10 @@ function onBind(t) {
   if (path === 'opt.depTFKey') { e.opt.depTF = v ? { key: v, rate: (App.cat.byKey[v] || {}).rate || 0, kvaLabel: kvaLabel(v) } : null;
     if (e.type === 'sh') { if (e.built) e.stale = true; touch(); rerenderKeepScroll(); return; }   // T/F to the store: no new S/S
     refreshCalc(); touch(); return; }
+  if (path === 'fbv.at') v = num(v);
+  if (path === 'fbv.fdr') (e.fbv || (e.fbv = {})).at = 0;      // another feeder: its points differ
   setPath(e, path, v);
-  if (/^(tfr|dpr)\./.test(path)) { if (path === 'tfr.fdr') vrSnap(e); touch(); if (path.startsWith('dpr.')) refreshCalc(); if (t.tagName === 'SELECT' || t.type === 'checkbox') rerenderKeepScroll(); return; }
+  if (/^(tfr|dpr|fbv)\./.test(path)) { if (path === 'tfr.fdr') vrSnap(e); if (path.startsWith('fbv.')) fbSnap(e); touch(); if (path.startsWith('dpr.')) refreshCalc(); if (t.tagName === 'SELECT' || t.type === 'checkbox') rerenderKeepScroll(); return; }
   if (path.startsWith('reuse.')) { e.reuse.on = true; applyReuse(e.rows, e.reuse, App.settings.norms, e.type === 'sh' ? (e.inp.dPhase || '3') : '3'); e.edited = true; refreshCalc(true); touch(); return; }
   if (path === 'head.title') e.head.titleAuto = false;
   if (path.startsWith('head.')) { const s = $('#edSub'); if (s) s.textContent = estName(e); if (path === 'head.feeder') autoGss(t.value); if (path === 'head.gss') autoGssKv(t.value); }
@@ -7190,7 +7497,7 @@ function askRemark(path) {
 function onSegChange(path) {
   const e = App.est;
   if (path === 'qcol') { rerenderKeepScroll(); return; }
-  if (/^(tfr|dpr)\./.test(path)) { touch(); rerenderKeepScroll(); return; }
+  if (/^(tfr|dpr|fbv)\./.test(path)) { touch(); rerenderKeepScroll(); return; }
   if (path.startsWith('opt.')) { touch(); refreshCalc(); rerenderKeepScroll(); return; }
   if (e.type === 'dpr' && (path === 'inp.mva' || path === 'inp.htMode') && e.head.titleAuto !== false) e.head.title = dprTitle(e);
   if (e.type === 'c33' && path === 'inp.kind') { if (e.inp.kind === 'ext' && !num(e.inp.ugLen) && !num(e.inp.htDist)) e.inp.htMode = 'UL'; if (e.head.titleAuto !== false) e.head.title = c33Title(e.inp); }
@@ -9121,7 +9428,7 @@ function sldWork(e) {
 }
 function tfWhy(e) { const r = tfRuleInfo(e); if (!r || !r.ok) return '';
   return r.by80 ? ` As per the applied load of ${r.show}, a ${r.kva} KVA transformer is proposed, which keeps its loading at ${r.pct}% (within the 80% limit).`
-    : ` As per the applied load of ${r.show}, a ${r.kva} KVA transformer is proposed.`; }
+    : ` As per the applied load of ${r.show}, a ${r.kva} KVA transformer is proposed${r.agp ? ' as per the AG Policy 2017' : ''}.`; }
 function sldNotes(e, extra) {
   const s = sldInfo(e), x = extra || {}, w = sldWork(e), h = e.head || {};
   const who = s.applicant || 'The applicant', load = s.load ? s.load : 'the applied load';
@@ -9220,7 +9527,9 @@ function sldNotes(e, extra) {
     const hv = dLen || s.htLen || (s.ou && s.ugLen), lv = dLt || nLt;
     const what = hv && lv ? KVs + ' and LT line' : lv ? 'LT line' : KVs + ' line';
     const ru = (e.rows || []).filter(r => r.q && num(r.q.reu));
-    const out = [`${who} has applied for shifting of the ${what}${hv && lv ? 's' : ''} passing through the premises${s.locality ? ' at ' + s.locality : ''}${x.applied ? ', vide application dated ' + x.applied : ''}. ${x.reason || `The ${what}${hv && lv ? 's' : ''} over the premises ${hv && lv ? 'are' : 'is'} a high risk point.`}`];
+    const share = SH_SHARE.some(o => o[0] === x.share) ? x.share : 'full', are = hv && lv ? 'are' : 'is', lines = `${what}${hv && lv ? 's' : ''}`;
+    const why = x.reason || (share === 'risk' ? `The ${lines} over the premises ${are} hazardous (a high risk point).` : share === 'school' ? `The ${lines} over the Govt. school premises ${are} hazardous.` : '');
+    const out = [`${who} has applied for shifting of the ${lines} passing through the premises${s.locality ? ' at ' + s.locality : ''}${x.applied ? ', vide application dated ' + x.applied : ''}.${why ? ' ' + why : ''}`];
     if (dLen) out.push(`From point A to point B, ${dLen} Mtr ${is33(e) && i2.dKv === '11' ? '11 KV' : KVs} ${dph} phase line will be dismantled.`);
     if (s.ug && s.htLen) out.push(`From point A to point C, ${num(s.tot.cable) || s.htLen} Mtr ${KVs} ${s.cable} XLPE underground cable${num(s.tot.cable) > s.htLen ? ` (${s.htLen} Mtr route + ${r3(num(s.tot.cable) - s.htLen)} Mtr loop)` : ''} is proposed as per the applicant's request.`);
     else if (s.htLen) out.push(`From point A to point C, a new ${KVs} ${ph} phase PIP line of ${s.htLen} Mtr on ${supW(e, s.poles)} is proposed as per the applicant's request${s.ou && s.ugLen ? `, with ${s.ugLen} Mtr ${KVs} ${s.cable} XLPE underground cable` : ''}.`);
@@ -9232,7 +9541,10 @@ function sldNotes(e, extra) {
     if (nTF2 > 0) out.push(`The ${num(i2.tfKVA) ? num(i2.tfKVA) + ' KVA ' : ''}transformer with its structure will be shifted${hv ? ' from point B to point C' : ''} — ${pcs(nTF2)}`);
     if (ru.length) out.push(`The dismantled material will be re-used: ${ru.map(r => `${fmtQty(r.q.reu)} ${r.unit} ${r.name.split('(')[0].trim()}`).join(', ')}.`);
     if (out.length === 1) out.push('Proposed work: ____');
-    out.push('The line route will be provided by the applicant and the cost will be deposited by the consumer as per TCOS.');
+    out.push(share === 'risk' ? 'The line is hazardous (certificate of the A.En. and the X.En. enclosed). The line route will be provided by the applicant, who will deposit 50% of the total estimated cost as per TCOS clause 13.7; the remaining 50% will be borne by the Nigam.'
+      : share === 'school' ? 'As the hazardous line passes over Govt. school premises, the cost of shifting will be borne by the Nigam as per TCOS clause 13.7.'
+      : share === 'body' ? 'The shifting is in the applicant\'s own area (local body / railways / defence); the applicant may get the work done itself on payment of supervision charges @5% as per TCOS clause 13.7.'
+      : 'The line route will be provided by the applicant and the full cost of shifting will be deposited by the applicant as per TCOS clause 13.7.');
     return out;
   }
   return [
@@ -9240,9 +9552,11 @@ function sldNotes(e, extra) {
     `11 KV ${s.feeder || '____'} feeder of 33/11 KV GSS ${s.gss || '____'} is a ${x.supply || sldSupplyDef(e)} feeder and is not a dedicated feeder.`,
     `The site has been inspected. ${x.reason || (s.ul ? 'The 11 KV line is passing over the applicant premises, so the sub-station can be erected right below the line and fed by a jumper.' : s.kva ? 'Supply at the applicant premises is not possible from the existing network, therefore a new sub-station is required.' : 'The work proposed below is required to give supply at the applicant premises.')}${tfWhy(e)}`,
     `Proposed work: ${w.length ? w.join(', ') + '.' : '____'}${meterWhy(e)}${meterSentence(e)}`,
-    `Submitted for approval and issue of demand note.`
+    `${e.type === 'nc' && (e.opt || {}).sup ? `The work will be done by the applicant under the supervision of the Nigam on payment of supervision charges @5%${e.opt.gstSup ? ' + 18% GST' : ''}. ` : ''}Submitted for approval and issue of demand note.`
   ];
 }
+const SH_SHARE = [['full', 'Full cost by the applicant'], ['risk', 'Hazardous line — 50% by the applicant, 50% by the Nigam'],
+  ['school', 'Hazardous line over a Govt. school — by the Nigam'], ['body', 'Local body / railways / defence, own area — 5% supervision']];
 function supNorm(v) { const t = String(v || ''); return /block/i.test(t) ? 'block hour supply' : /rural/i.test(t) ? 'rural supply' : /24/.test(t) ? '24 hour supply' : ''; }
 function sldSupplyDef(e) {
   const h = supNorm((e.head || {}).supply); if (h) return h;
@@ -9265,7 +9579,8 @@ function sldSheetUI(e) {
       ${fldv('Sub-Division', 'sdSub', x.subdiv, 'span2')}
       ${fldv('Application dated (optional)', 'sdApp', x.applied)}${fldv('Load shown at the end of the diagram', 'sdKW', x.loadKW || s.load)}
       ${e.type === 'c33' ? '' : selv('Feeder supply', 'sdSup', [['24 hour supply', '24 hour supply'], ['block hour supply', 'Block hour supply'], ['rural supply', 'Rural supply']], x.supply, 'span2')}
-      ${fldv('Why the work is needed (point 3)', 'sdWhy', x.reason, 'span2')}
+      ${fldv(e.type === 'sh' ? 'Why the line is to be shifted (point 1)' : 'Why the work is needed (point 3)', 'sdWhy', x.reason, 'span2')}
+      ${e.type === 'sh' ? selv('Cost of shifting (TCOS 13.7) — the estimate stays full; the demand note decides the amount', 'sdShare', SH_SHARE, x.share || 'full', 'span2') : ''}
       ${fldv(e.type === 'c33' ? 'Tapping tower / pole No. (optional)' : 'Tapping pole No. / code (optional)', 'sdTap', x.tapNo || '', 'span2')}${e.type === 'c33' ? c33SldFields(e, x) : ''}</div>
     <div class="f"><span>Site location (GPS) — prints with a QR code to open it on the map</span>
       <div class="grid2">
@@ -9311,6 +9626,7 @@ function sldNotesUI() {
 }
 function sldGrab() {
   const e = App.est, x = e.sld || (e.sld = {});
+  if ($('#sdShare')) x.share = $('#sdShare').value;
   if ($('#sdSub')) { x.subdiv = $('#sdSub').value; x.applied = $('#sdApp').value; x.loadKW = $('#sdKW').value; x.reason = $('#sdWhy').value;
     if ($('#sdSup') && $('#sdSup').value !== x.supply) { x.supply = $('#sdSup').value; x.supplyMan = 1; } }
   if ($('#sdC33Seg')) { x.c33Seg = $('#sdC33Seg').value; x.c33Gap = $('#sdC33Gap') ? $('#sdC33Gap').value.trim() : ''; }
@@ -10246,6 +10562,7 @@ function sldPvHTML(scr) {
 function sldFormRead(x) {
   const v = id => { const el = $('#' + id); return el ? el.value : null; };
   if ($('#sdSub')) { x.subdiv = v('sdSub'); x.applied = v('sdApp'); x.loadKW = v('sdKW'); x.reason = v('sdWhy'); if ($('#sdSup')) x.supply = v('sdSup'); }
+  if ($('#sdShare')) x.share = v('sdShare');
   if ($('#sdC33Seg')) { x.c33Seg = v('sdC33Seg'); x.c33Gap = $('#sdC33Gap') ? v('sdC33Gap').trim() : ''; }
   if ($('#sdSides')) x.sides = v('sdSides');
   if ($('#sdTap')) { x.tapNo = v('sdTap').trim(); x.gpsS = v('sdGpsS').trim(); x.gpsT = v('sdGpsT').trim(); }
@@ -10704,6 +11021,34 @@ function vrBasis(f) {                                  // what the %Vr and loss 
     note: `As per JVVNL Chairman Discoms order dt. 15.07.2014 (Annexure-1): ACSR ${cond} — constant ${C.c}, R ${C.r}.  ${A.name}: D.F. ${A.df}, LF ${A.lf}, LLF ${A.llf}, pf 0.8.`,
     short: `ACSR ${cond} · ${A.name}` };
 }
+/* 11 KV XLPE Al cable: constant from R (AC, 90 deg C) and X ohm/km at pf 0.8 as (R x 0.8 + X x 0.6) x 100 / (11 x 11),
+   the same way as the 33 KV cable constant (cable datasheets: 185 sqmm R 0.211, X 0.095; 120 sqmm R 0.325, X 0.100). */
+const VR_CAB11 = { Cable185: { c: 0.1866, r: 0.211, x: 0.095, nm: 'Cable 3Cx185', fn: 'XLPE 3C x 185 sqmm cable' }, Cable120: { c: 0.2645, r: 0.325, x: 0.1, nm: 'Cable 3Cx120', fn: 'XLPE 3C x 120 sqmm cable' } };
+function vrC11(k) { return VR_CAB11[k] || VR_COND[k]; }
+function vrNm11(k) { return VR_CAB11[k] ? VR_CAB11[k].nm : 'ACSR ' + k; }
+function vrCalc11m(rows, f) {                                // one conductor: the usual sheet; several: each row its own constant
+  const B = vrBasis(f);
+  if (B.kv === 33 || !rows.some(r => r.c && vrC11(r.c) && r.c !== B.cond)) return vrCalc(rows, f);
+  let cum = 0, kk = 0, vs = 0, ael = 0, aei = 0; const used = {};
+  const out = rows.map(r => {
+    const d = num(r.d), k = num(r.k), ck = vrC11(r.c) ? r.c : B.cond, C = vrC11(ck);
+    cum = r.b ? r3(k) : r3(cum + k);
+    const km = cum * d;
+    const el = (cum * cum * d * C.r * B.llf * 8760) / (11 * 11 * 100 * B.df * B.df * 1000000);
+    const ei = (cum * 0.8 * B.lf * 8760) / (B.df * 100000);
+    kk += km; vs += km * C.c; ael += el; aei += ei; used[ck] = 1;
+    return { d, k, n: r.n || '', b: !!r.b, cum, km, el, ei, cc: ck, cv: C.c };
+  });
+  const ks = Object.keys(used), A = VR_AREA[B.area] || VR_AREA.R;
+  const acsr = ks.filter(x => VR_COND[x]).map(x => `ACSR ${x} ${VR_COND[x].c} (R ${VR_COND[x].r})`).join(', ');
+  const cab = ks.filter(x => VR_CAB11[x]).map(x => `11 KV ${VR_CAB11[x].fn} ${VR_CAB11[x].c} (R ${VR_CAB11[x].r}, X ${VR_CAB11[x].x} ohm/km at 90 deg C, pf 0.8)`).join(', ');
+  const basis = Object.assign({}, B, { label: `% Vr  =  (Sum of KVA*KM x constant of its conductor) / (D.F. ${B.df} x 1000)`,
+    notes: [acsr ? `As per JVVNL Chairman Discoms order dt. 15.07.2014 (Annexure-1): ${acsr}.` : '', cab ? `Cable: ${cab} — (R x 0.8 + X x 0.6) x 100 / (11 x 11).` : '',
+      `${A.name}: D.F. ${B.df}, LF ${B.lf}, LLF ${B.llf}, pf 0.8.`].filter(Boolean) });
+  return { rows: out, mix: true, nm: vrNm11, kva: r3(rows.reduce((t, r) => t + num(r.k), 0)), km: r3(rows.reduce((t, r) => t + num(r.d), 0)),
+    sKM: kk, sAEL: ael, sAEI: aei, vr: vs / (B.df * 1000), basis, loss: aei ? ael * 100 / aei : 0, dl: aei ? (ael * 100 / aei) * B.lf / B.llf : 0 };
+}
+function vrSpec11m(f, rows, title) { const c = vrCalc11m(rows, f); return c.mix ? vrSpec33(f, rows, title, c) : vrSpec(f, rows, title); }
 function vrCalc33(rows, B) {
   let cum = 0, kk = 0, vs = 0, ael = 0, aei = 0;
   const out = rows.map(r => {
@@ -10976,7 +11321,7 @@ function vrSpec33(f, rows, title, c) {
   const N2 = (v, f2) => ({ v: num(v), t: 'n', fmt: f2 || 'amt', al: 'r' });
   spec.rows.push({ kind: 'head', cells: ['S.No', 'Dis.(KM)', 'KVA', 'Remarks', 'Conductor', 'Const.', 'Cum. KVA', 'KVA*KM', 'AEL', 'AEI'].map(h => S2(h)) });
   c.rows.forEach((r, i) => spec.rows.push({ kind: 'item', id: 'r' + i, cells: [S2(i + 1, { al: 'c' }), N2(r.d, 'qty'), N2(r.k, 'qty'), S2(r.n, { al: 'l', wrap: true }),
-    S2(vr33Name(r.cc), { al: 'l' }), N2(r.cv, 'k6'), N2(r.cum, 'qty'), N2(r3(r.km)), N2(Math.round(r.el * 10000) / 10000), N2(r3(r.ei))] }));
+    S2((c.nm || vr33Name)(r.cc), { al: 'l' }), N2(r.cv, 'k6'), N2(r.cum, 'qty'), N2(r3(r.km)), N2(Math.round(r.el * 10000) / 10000), N2(r3(r.ei))] }));
   const n = c.rows.length, sum = col => n ? `SUM({${col}:r0}:{${col}:r${n - 1}})` : '0';
   spec.rows.push({ kind: 'lad', id: 'T', cells: [S2('TOTAL', { al: 'c', b: true }), Object.assign(N2(c.km, 'qty'), { f: sum('B'), b: true }), Object.assign(N2(c.kva, 'qty'), { f: sum('C'), b: true }),
     S2(''), S2(''), S2(''), S2(''), Object.assign(N2(r3(c.sKM)), { f: sum('H'), b: true }), Object.assign(N2(Math.round(c.sAEL * 10000) / 10000), { f: sum('I'), b: true }), Object.assign(N2(r3(c.sAEI)), { f: sum('J'), b: true })] });
@@ -11042,7 +11387,9 @@ function tfrRows(e) {                                  // name of work | amount 
     add('Supervision', L.P.total, 'As per TCOS');
   } else if (e.type === 'nc') {
     const L = ladderNC(e.rows, e.opt);
-    add('LT line', L.lt.GT); add('HT line', L.ht.GT); add('S/S material', L.ss.GT); add('Metering by Nigam', L.mn.GT); add('Supervision', L.ma.GT);
+    if ((e.opt || {}).sup) add(`Supervision @5%${e.opt.gstSup ? ' + GST' : ''} on the LT line, HT line and S/S (work by the applicant)`, r3(L.lt.GT + L.ht.GT + L.ss.GT));
+    else { add('LT line', L.lt.GT); add('HT line', L.ht.GT); add('S/S material', L.ss.GT); }
+    add('Metering by Nigam', L.mn.GT); add('Supervision', L.ma.GT);
   } else if (e.type === 'mip' || e.type === 'cm') {
     const L = ladderConn(e.rows, e.opt, e.type), HD = { lt: 'LT line', ht: 'HT line', ss: 'S/S material', mn: 'Metering by Nigam', ma: 'Supervision', mt: 'Metering' };
     CONN[e.type].cols.forEach(([c]) => add(HD[c], L[c].GT, 'As per TCOS'));
