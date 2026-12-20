@@ -995,7 +995,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 19:58';
+const APP_VERSION = '20.12.2026 21:20';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -5213,9 +5213,11 @@ function buildXlsx(spec, sheetName) {
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = [
     { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s2, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s2, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
     { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
+    { name: 'docProps/core.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:identifier>${xesc(typeof jbTag === 'function' ? jbTag() : 'JB')}</dc:identifier></cp:coreProperties>` },
     { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s2, i) => `<sheet name="${s2.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((s2, i) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${s2.name.replace(/'/g, "''")}'!$A$1:$${s2.last}$${s2.maxRow}</definedName>`).join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -5360,7 +5362,8 @@ function drawSheet(pdf, spec, F, FB, black, drawSign, SIGN_H) {
 async function buildPdf(spec, o) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(pdfSafe(o.docTitle || 'Estimate')); pdf.setCreator('JEn Paota Estimates'); pdf.setProducer('JEn Paota Estimates');
+  if (!jbOk()) { jbBlock(); throw new Error('Open the original JenBuddy app'); }
+  pdf.setTitle(pdfSafe(o.docTitle || 'Estimate')); pdf.setCreator('JEn Paota Estimates'); pdf.setProducer('JEn Paota Estimates'); jbMark(pdf);
   const F = await pdf.embedFont(StandardFonts.Helvetica), FB = await pdf.embedFont(StandardFonts.HelveticaBold);
   const black = rgb(0, 0, 0);
   const imgs = {};
@@ -6572,6 +6575,7 @@ function refreshCalc(full) {
   if (full) { const mc = $('#matCard'); if (mc) mc.innerHTML = matCard(e); }
 }
 function doBuild() {
+  if (!jbOk()) { jbBlock(); return; }
   const e = App.est, N = App.settings.norms; fiLearnHead(e); if (e.type === 'ma') return;
   const go2 = () => {
     if (e.type === 'fb') {
@@ -7329,7 +7333,8 @@ function viewMore() {
   <div class="card"><div class="h3">Backup</div><p class="hint">Estimates stay on this phone or computer. Download a backup now and then, and send it to staff to copy your estimates and rates onto their device.</p>
     <label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 10px"><input type="checkbox" id="bkSigns" style="width:20px;height:20px;margin:1px 0 0;flex:none"><span>Include signature images in the backup. Leave this off when the backup is going to staff.</span></label>
     <div class="btnrow"><button class="btn btn-ink" data-act="backup">Download backup</button><label class="btn btn-quiet">Restore from backup<input type="file" accept=".json,application/json" data-file="backup" hidden></label></div></div>
-  <p class="hint">Version ${APP_VER}. ${App.estimates.length} estimates saved, storage: ${Store.mode}.</p></div>`;
+  <p class="hint">Version ${APP_VER}. ${App.estimates.length} estimates saved, storage: ${Store.mode}.</p>
+  <p class="hint">JenBuddy — made by Rakesh Jajda, J.En. (O&amp;M) JVVNL Paota. Original app: rakeshjajra96.github.io/JENBUDDY</p></div>`;
 }
 async function doBackup() {
   const maps = {}; for (const e of App.estimates) { const m = App.maps[e.id] !== undefined ? App.maps[e.id] : await Store.get('map:' + e.id); if (m) maps[e.id] = m; }
@@ -7552,11 +7557,43 @@ function onChange(ev) {
 }
 
 /* ---------- start ---------- */
+/* ---------- JenBuddy runs only from its own link (or a local file); every PDF / Excel carries a hidden build mark ---------- */
+function jbH(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+function jbOk() {
+  if (typeof location !== 'object') return true;
+  const l = location, h = l.hostname || '';
+  return l.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h) || jbH(h) === 'jgylld';
+}
+function jbTag() {
+  let u = 'local', h = '';
+  try { u = (CL.cfg && CL.cfg.session && CL.cfg.session.user_id) || (PROFILE && PROFILE.key) || 'local'; } catch (e) { }
+  try { h = location.hostname || location.protocol; } catch (e) { }
+  return 'JB-' + String(APP_VERSION).replace(/\D/g, '') + '-' + jbH(u) + '-' + jbH(h);
+}
+function jbMark(pdf) {
+  try { pdf.getInfoDict().set(PDFLib.PDFName.of(String.fromCharCode(74, 66)), PDFLib.PDFHexString.fromText(jbTag())); } catch (e) { }
+}
+function jbBlock() {
+  if (document.getElementById('jbStop')) return;
+  const L = 'https://rakeshjajra96.github.io/JENBUDDY/';
+  document.querySelectorAll('#lock').forEach(x => x.remove()); document.body.classList.remove('booting');
+  document.body.insertAdjacentHTML('beforeend', `<div class="lock lg" id="jbStop"><div class="lg-card" role="dialog" aria-labelledby="jbT">
+    <h1 id="jbT">JenBuddy</h1>
+    <p class="lg-sub">This copy of JenBuddy is running on another website.</p>
+    <p style="margin:10px 0;line-height:1.5">JenBuddy is made by Rakesh Jajda, J.En. (O&amp;M) JVVNL Paota. Please use the original app.</p>
+    <a class="lg-go" href="${L}" style="display:flex;align-items:center;justify-content:center;text-decoration:none"><span class="lg-go-t">Open the original JenBuddy</span></a>
+    <button type="button" class="btn btn-quiet" id="jbBk" style="width:100%;margin-top:10px">Download my saved estimates</button>
+    <p class="hint" style="margin-top:8px">Estimates made on this website are in that file. In the original JenBuddy, use "Restore from backup" to bring them in.</p>
+  </div></div>`);
+  document.body.classList.add('locked');
+  const b = document.getElementById('jbBk'); if (b) b.onclick = () => { try { doBackup(); } catch (e) { } };
+}
 async function boot() {
   await Store.init(); await loadAll();
   if (typeof clInit === 'function') await clInit();       // cloud settings first, so the entry screen knows about sign-in
   await userLoad(); await fiLoad();
   $('#sirTag').textContent = App.settings.sirLabel;
+  if (!jbOk()) { jbBlock(); return; }
   appGate();
   document.addEventListener('click', onClick); document.addEventListener('input', onInput);
   // tapping a number box selects what is in it, so the new figure replaces the old one
@@ -8983,7 +9020,7 @@ function lockScreen(msg) {
         <div class="lg-links"><button type="button" data-act="lgask" data-k="forgot">Forgot password?</button><button type="button" data-act="lgnew">New J.En.? Create account</button></div>
         <a class="lg-help" href="${supportHref()}" target="_blank" rel="noopener">Any query? WhatsApp <b>${SUPPORT_WA}</b> for support</a>
       </div>
-      <p class="lg-foot">Once signed in, the app works without the internet.</p>
+      <p class="lg-foot">Once signed in, the app works without the internet.<br>JenBuddy — made by Rakesh Jajda, J.En. (O&amp;M) JVVNL Paota</p>
     </div>`);
     document.body.classList.add('locked');
     const pw = $('#lkPw'), em = $('#lkEm');
@@ -10543,7 +10580,7 @@ async function sldMake() {
     const { PDFDocument, StandardFonts } = PDFLib;
     const pdf = await PDFDocument.create();
     const F = await pdf.embedFont(StandardFonts.Helvetica), FB = await pdf.embedFont(StandardFonts.HelveticaBold);
-    await sldBuild(pdf, F, FB, e);
+    await sldBuild(pdf, F, FB, e); jbMark(pdf);
     const bytes = await pdf.save();
     closeSheet();
     deliver(bytes, 'SLD_' + (h.applicant || h.locality || 'note_sheet').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'SLD and note sheet');
@@ -11594,7 +11631,7 @@ async function tfrMake() {
   }
   t.date = fiToday(); f.tfr = Object.assign({}, t); vrSave();
   closeSheet();
-  deliver(await pdf.save(), 'TFR_' + (t.applicant || h.applicant || f.name).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'TFR');
+  jbMark(pdf); deliver(await pdf.save(), 'TFR_' + (t.applicant || h.applicant || f.name).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 36) + '.pdf', 'application/pdf', 'TFR');
 }
 /* How much more KVA a feeder takes at a point before its %Vr reaches the limit.
    A load of K KVA at row i rides every span from that point to the GSS (rows i..last),
@@ -12426,6 +12463,7 @@ function clSoon() { clearTimeout(CL.timer); CL.timer = setTimeout(() => clSync()
 
 /* ---------------- talking to the cloud ---------------- */
 async function clFetch(path, opt) {
+  if (typeof location === 'object' && location.protocol !== 'file:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && jbH(location.hostname) !== 'jgylld') throw new Error('This copy of JenBuddy cannot use the cloud. Open the original JenBuddy link.');
   const c = CL.cfg, o = opt || {};
   const h = Object.assign({ apikey: c.key, 'Content-Type': 'application/json' }, o.headers || {});
   if (c.session && c.session.access_token && !o.noAuth) h.Authorization = 'Bearer ' + c.session.access_token;
