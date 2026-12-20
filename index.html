@@ -995,7 +995,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 19:41';
+const APP_VERSION = '20.12.2026 19:58';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -5776,7 +5776,7 @@ function viewHome() {
   const estTiles = isHTM() ? [['c33', I.ht, '33 KV connection', 'Cable / line, CT-PT, TFR'], ['dpr', I.sis, 'New 33/11 KV S/S', 'DPR with B/C ratio'], ['sh33', I.sh, '33 KV line shifting', 'Overhead / U/G, dismantle'], ['ma', I.ma, 'Material', 'Allotment estimate']] : [['nc', I.nc, 'New connection', 'LT / HT / S-S'], ['sh', I.sh, 'Line shifting', 'Dismantle and re-use'], ['sis', I.sis, 'SIS', 'T/F augmentation'], ['fb', I.sh, 'Feeder bifurcation', 'Bay, line, reconductoring'],
     ['cm', I.cm, 'AG / SIP / PHED', 'Drip, 1-Ph, metering'], ['mip', I.mip, 'MIP', 'Below 50 KVA'], ['ma', I.ma, 'Material', 'Allotment estimate'], ['ht', I.ht, 'HT (LIP)', 'Cable, S/S, CT-PT metering']];
   return `<div class="wrap">${warn}<div id="instBar">${typeof installBar === 'function' ? installBar() : ''}</div>
-  <div class="hero"><div class="hero-t"><small>${hi}</small><b>${esc((U.user && U.user.name) || 'J.En. (' + wingW() + ')')}</b><span>${esc(App.settings.office)}</span></div>
+  <div class="hero"><div class="hero-t"><small>${hi}</small><b>${esc(U.user && U.user.name && !/^[JA]\.En\. \((O&M|HTM)\)$/.test(U.user.name) ? U.user.name : roleName(U.user && U.user.role))}</b><span>${esc(App.settings.office)}</span></div>
     <button class="icon hero-m" data-act="menu" aria-label="Menu">${I.menu}</button></div>
   <div class="stats"><div><b>${month.length}</b><span>estimates this month</span></div>
     <div><b>${mVal >= 1e7 ? 'Rs. ' + (mVal / 1e7).toFixed(2) + ' Cr' : mVal >= 1e5 ? 'Rs. ' + (mVal / 1e5).toFixed(2) + ' L' : fmtRs(mVal)}</b><span>value this month</span></div>
@@ -8718,6 +8718,7 @@ FI_ACTS.fiimp = () => openSheet(`<p class="hint">Any Excel, CSV or PDF with the 
    No server: each person runs the same app on his own phone. Work moves between them as a small
    file (or a WhatsApp message) that the other side opens in his app. Roles decide what a screen shows. */
 const ROLES = { jen: 'J.En. (O&M)', aen: 'A.En. (O&M)' };
+function roleName(r) { return (r === 'aen' ? 'A.En.' : 'J.En.') + ' (' + wingW() + ')'; }   // HTM office: J.En. (HTM)
 /* ============ OFFICES — one app, many sub-divisions ============ */
 const OFF = { list: [], active: 'paota' };
 /* ---- the ready offices (Paota, Nareda) belong to their owner's account only ---- */
@@ -8805,7 +8806,7 @@ function officeForm(edit, firstRun) {
       ${fldv('Circle (S.E. office)', 'ofCircle', o.circle || '', 'span2')}
       ${fldv('Division (X.En. office)', 'ofXenA', xenA, '')}${fldv('Division in Hindi', 'ofXenHi', o.xenHindi || '')}
       ${fldv('Sub-division (A.En. office)', 'ofAenA', aenA, '')}${fldv('Sub-division in Hindi', 'ofAenHi', o.aenHindi || '')}
-      ${fldv('Your office — J.En.', 'ofName', jenA, '', 'text')}${fldv('Your office in Hindi', 'ofHi', o.hindi || '')}
+      ${fldv('Your office — place only (e.g. Paota)', 'ofName', jenA, '', 'text')}${fldv('Your office in Hindi', 'ofHi', o.hindi || '')}
       ${fldv('Short name on signatures', 'ofDis', dis, '')}<div></div></div>
     <p class="hint" style="margin:-4px 0 8px">The rate list is JVVNL SIR 1298 (30.11.2026). If your discom's rates differ, change them in Rate list.</p>
     <div class="card" style="margin:8px 0;background:var(--tint)"><div class="h4">How it will print</div><div id="ofPrev" class="small" style="line-height:1.8"></div></div>
@@ -8836,8 +8837,12 @@ function officeForm(edit, firstRun) {
     prev();
   });
 }
+function placeOnly(t) {                              // "Junior Engineer HTM POATA" -> "POATA": the designation is added by the app
+  return String(t || '').replace(/\b(junior|assistant|executive)\s+engineer\b/gi, ' ').replace(/\b[jax]\.?\s?en\.?(?=\s|\(|$)/gi, ' ')
+    .replace(/\(?\b(htm|o\s*&\s*m)\b\)?/gi, ' ').replace(/\boffice\s+of\s+the\b/gi, ' ').replace(/\bjvvnl\b/gi, ' ').replace(/[,\s]+/g, ' ').trim();
+}
 async function officeSave(edit) {
-  const jenA = $('#ofName').value.trim(), aenA = $('#ofAenA').value.trim(), xenA = $('#ofXenA').value.trim();
+  const jenA = placeOnly($('#ofName').value), aenA = placeOnly($('#ofAenA').value), xenA = placeOnly($('#ofXenA').value);
   if (!jenA) { toast('Type your area'); return; }
   if (!aenA || !xenA) { toast('Put the division and the sub-division too'); return; }
   const dis = $('#ofDis').value.trim() || 'JPD';
@@ -9002,7 +9007,7 @@ function lockScreen(msg) {
 function askPin(r) {
   const need = U.pins[r];
   if (!need) { setUser(r); return; }
-  $('#lock').innerHTML = `<div class="lock-in"><div class="lock-logo">${I.bolt}</div><h1>${esc(ROLES[r])}</h1><p>Enter the PIN</p>
+  $('#lock').innerHTML = `<div class="lock-in"><div class="lock-logo">${I.bolt}</div><h1>${esc(roleName(r))}</h1><p>Enter the PIN</p>
     <input id="pinIn" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
     <div class="btnrow"><button class="btn btn-volt" data-act="pinok" data-r="${r}" style="width:100%">Open</button></div></div>`;
   setTimeout(() => { const p = $('#pinIn'); if (p) p.focus(); }, 80);
@@ -9093,7 +9098,7 @@ function taskSave(sendIt) {
   if (sendIt && t.mob) taskSend(U.tasks[0].id);
 }
 function taskMsg(t) {
-  return `JEn (O&M) Paota — TASK\n#${t.id}\n${TASK_KINDS[t.kind] || 'Task'}: ${t.title}\n${t.detail ? t.detail + '\n' : ''}Feeder: ${t.feeder}${t.due ? `\nDue: ${dISO(t.due)}` : ''}\n\nKaam poora hone par app me Done dabaye ya reply karein.\n${SIGN()}`;
+  return `${PROFILE.bar || 'J.En.'} — TASK\n#${t.id}\n${TASK_KINDS[t.kind] || 'Task'}: ${t.title}\n${t.detail ? t.detail + '\n' : ''}Feeder: ${t.feeder}${t.due ? `\nDue: ${dISO(t.due)}` : ''}\n\nKaam poora hone par app me Done dabaye ya reply karein.\n${SIGN()}`;
 }
 function taskSend(id) { const t = U.tasks.find(x => x.id === id); if (!t) return; fiPreviewSend(taskMsg(t), t.fi || 'FI', t.mob); }
 function taskDone(id) {
@@ -9106,13 +9111,13 @@ function taskDone2(id) {
   t.status = 'done'; t.note = $('#tn').value.trim(); t.doneAt = Date.now(); tasksSave(); closeSheet(); renderTasks();
   if (!isJEn()) {
     const jen = App.settings.jenMob;
-    const msg = `JEn (O&M) Paota\nTASK DONE #${t.id}\n${t.title}\nFeeder: ${t.feeder}\n${t.note ? 'Note: ' + t.note + '\n' : ''}${U.user.name || ''}`;
+    const msg = `${PROFILE.bar || 'J.En.'}\nTASK DONE #${t.id}\n${t.title}\nFeeder: ${t.feeder}\n${t.note ? 'Note: ' + t.note + '\n' : ''}${U.user.name || ''}`;
     fiPreviewSend(msg, 'Update to J.En.', jen);
   }
 }
 function taskPaste() {
   openSheet(`<p class="hint">Paste the J.En.'s WhatsApp message here and the task is created on its own.</p>
-    <textarea id="tp" class="ta" rows="8" placeholder="JEn (O&M) Paota — TASK…"></textarea>
+    <textarea id="tp" class="ta" rows="8" placeholder="${esc(PROFILE.bar || 'J.En.')} — TASK…"></textarea>
     <div class="btnrow"><button class="btn btn-volt" data-act="tpaste2">Add task</button><button class="btn btn-quiet" data-act="closesheet">Cancel</button></div>`, 'Add task');
 }
 function taskPaste2() {
@@ -9169,7 +9174,7 @@ async function approveDo(id, ok) {
   e.approvedAt = Date.now(); if (ok) { e.signOn = Object.assign({}, e.signOn, { aen: true }); }
   touch(); closeSheet();
   deliver(new TextEncoder().encode(estPack(e)), `${ok ? 'Approved' : 'Returned'}_${(e.head.applicant || e.type).replace(/\W+/g, '_').slice(0, 24)}.jenest`, 'application/json', 'File');
-  fiPreviewSend(`${PROFILE.aen || 'A.En. (O&M)'}\nEstimate ${ok ? 'APPROVED' : 'RETURNED'}\n${e.head.title || ''}\n${e.head.applicant || ''}\nAmount: ${fmtRs(estTotal(e))}${e.aenNote ? '\nNote: ' + e.aenNote : ''}\n\nFile saath bheji hai.`, 'J.En.', App.settings.jenMob);
+  fiPreviewSend(`${PROFILE.aen || roleName('aen')}\nEstimate ${ok ? 'APPROVED' : 'RETURNED'}\n${e.head.title || ''}\n${e.head.applicant || ''}\nAmount: ${fmtRs(estTotal(e))}${e.aenNote ? '\nNote: ' + e.aenNote : ''}\n\nFile saath bheji hai.`, 'J.En.', App.settings.jenMob);
   renderEditor();
 }
 
@@ -9495,7 +9500,7 @@ function sldNotes(e, extra) {
     const top = (e.rows || []).filter(r => num(r.q && r.q.req)).sort((a, b) => num(b.q.req) * num(b.rate) - num(a.q.req) * num(a.rate)).slice(0, 4)
       .map(r => `${fmtQty(r.q.req)} ${r.unit} ${r.name}`);
     return [
-      `Material is required for ${h.scope || h.title || 'the work'}${s.locality ? ' at ' + s.locality : ''} under J.En. (O&M) ${PROFILE.subdiv || ''}.`,
+      `Material is required for ${h.scope || h.title || 'the work'}${s.locality ? ' at ' + s.locality : ''} under J.En. (${wingW()}) ${PROFILE.subdiv || ''}.`,
       `The work cannot be held up for want of material and the same is not available in the sub-division store.`,
       `Estimate of the material has been prepared as per ${App.settings.sirLabel}. Main items: ${top.length ? top.join(', ') : '____'}.`,
       `Submitted for approval and allotment of the above material.`];
@@ -12241,7 +12246,7 @@ const LT_EN = {
   fimeeting: { sub: d => 'Review meeting of feeder in-charges',
     addr: d => `All Feeder In-charges,<br>${esc(d.area && !/[\u0900-\u097F]/.test(d.area) ? d.area : 'J.En. (' + wingW() + ') ' + (PROFILE.subdiv || '') + ' area')},<br>${esc(PROFILE.discom || 'JVVNL')}.`,
     cc: d => [`Assistant Engineer (${wingW()}), ${PROFILE.discom || 'JVVNL'}, ${PROFILE.aenArea || PROFILE.subdiv || ''}`, 'Office copy'],
-    body: d => [`A review meeting of all feeder in-charges will be held ${d.mdate ? 'on ' + enDate(d.mdate) : 'on ____'} at ${d.mtime ? enTime(d.mtime) : '____'} in the office of the Junior Engineer (O&M), ${PROFILE.subdiv || ''}. The following points will be discussed:`,
+    body: d => [`A review meeting of all feeder in-charges will be held ${d.mdate ? 'on ' + enDate(d.mdate) : 'on ____'} at ${d.mtime ? enTime(d.mtime) : '____'} in the office of the Junior Engineer (${wingW()}), ${PROFILE.subdiv || ''}. The following points will be discussed:`,
       '__LIST__' + (!d.agenda || /[\u0900-\u097F]/.test(d.agenda) ? EN_AGENDA : d.agenda),
       'All feeder in-charges must attend with up-to-date figures for their feeders. Absence will be viewed seriously.'] },
   estsanction: { sub: d => `Sanction of estimate — ${B(d.work)}`, body: d => [
@@ -12263,24 +12268,24 @@ function ltHtmlEn(k) {
   const jen = PROFILE.subdiv || '', aen = PROFILE.aenArea || jen, xen = PROFILE.xenArea || '';
   const isLetter = LT.tab === 'letter';
   const to = en.addr ? `<div class="to">${en.addr(d)}</div>` : isLetter
-    ? `<div class="to">To,<br>The Assistant Engineer (O&amp;M),<br>${esc(dis)}, ${esc(aen)}.</div>`
+    ? `<div class="to">To,<br>The Assistant Engineer (${esc(wingW())}),<br>${esc(dis)}, ${esc(aen)}.</div>`
     : `<div class="to">${esc(d.to || '____')}${d.post ? `<br>Designation: ${esc(d.post)}` : ''}${d.place ? `<br>${esc(d.place)}` : ''}${d.mob ? `<br>Mobile: ${esc(d.mob)}` : ''}</div>`;
   const cc = [];
   if (en.cc) { if (d.cc !== false) en.cc(d).forEach(c => cc.push(c)); }
   else if (isLetter) { if (d.cc !== false) cc.push(`Executive Engineer (O&M), ${dis}, ${xen}`); cc.push('Office copy'); }
-  else if (d.cc) { cc.push(`Executive Engineer (O&M), ${dis}, ${xen}`); cc.push(`Assistant Engineer (O&M), ${dis}, ${aen}`); cc.push('Concerned file'); }
+  else if (d.cc) { cc.push(`Executive Engineer (O&M), ${dis}, ${xen}`); cc.push(`Assistant Engineer (${wingW()}), ${dis}, ${aen}`); cc.push('Concerned file'); }
   const paras = en.body(d).map(p => String(p).startsWith('__LIST__')
     ? `<ol class="ltlist">${String(p).slice(8).split('\n').map(x => x.trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ol>`
     : `<p>${esc(String(p)).replace(/\n/g, '<br>')}</p>`).join('');
   return `<div class="ltpage" lang="en">
     <div class="lthead">${esc(full)}</div>
-    <div class="ltoff">${esc(App.settings.office || ('Office of the Junior Engineer (O&M), ' + dis + ', ' + jen))}</div><hr>
+    <div class="ltoff">${esc(App.settings.office || ('Office of the Junior Engineer (' + wingW() + '), ' + dis + ', ' + jen))}</div><hr>
     <div class="ltno"><span>No.: ${esc(d.no || '')}</span><span>Date: ${esc(d.dt || ltToday())}</span></div>
     ${to}
     <div class="ltsub">Subject: ${esc(en.sub(d))}</div>
     ${isLetter && !en.addr ? '<p>Sir,</p>' : ''}
     ${paras}
-    <div class="ltsign">Junior Engineer (O&amp;M)<br>${esc(dis)}, ${esc(jen)}</div>
+    <div class="ltsign">Junior Engineer (${esc(wingW())})<br>${esc(dis)}, ${esc(jen)}</div>
     ${cc.length ? `<div class="ltcc"><b>Copy for information and necessary action:</b><ol>${cc.map(c => `<li>${esc(c)}</li>`).join('')}</ol></div>` : ''}
   </div>`;
 }
