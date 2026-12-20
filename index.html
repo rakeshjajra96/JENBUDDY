@@ -775,6 +775,10 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 .lg-go .lg-spin{display:none;position:absolute;right:16px;top:50%;width:18px;height:18px;margin-top:-9px;border:2.5px solid rgba(21,37,58,.3);border-top-color:#15253A;border-radius:50%;animation:lgSpin .7s linear infinite}
 .lg-go.busy .lg-spin{display:block}
 .lg-go.ok{background:linear-gradient(180deg,#3CCB7F,#27A866);color:#fff}
+.lg-inst{display:block;width:100%;height:46px;margin:0 0 14px;border-radius:12px;border:1px dashed #F2B705;background:rgba(242,183,5,.08);color:#F2B705;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.lg-inst-t{margin:0 0 12px;color:#8FA5BB;font-size:12.5px;line-height:1.5;text-align:left}.lg-inst-t b{color:#CFE0FF}
+.lg-seg{display:flex;gap:8px}.lg-seg label{flex:1;display:flex;align-items:center;gap:8px;height:46px;padding:0 12px;border:1px solid #33475E;border-radius:12px;background:#0F1C2A;color:#fff;font-size:14px;font-weight:600;letter-spacing:0;cursor:pointer}
+.lg-f .lg-seg input{width:auto;height:auto;padding:0;margin:0;accent-color:#F2B705;box-shadow:none}
 .lg-trust{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);color:#8FA5BB;font-size:12.5px;line-height:1.5;text-align:left}
 .lg-trust svg{flex:none;margin-top:1px;color:#3CCB7F}
 .lg-foot{margin:0;color:#7F93A8;font-size:12.5px;text-align:center}
@@ -823,7 +827,7 @@ details.adv .grid2{margin:0}
 .support .sp-t b{display:block;font-size:15px}.support .sp-t span{display:block;font-size:13.5px;color:#4A3D00}
 .support .sp-go{margin-left:auto;font:700 14px/1 var(--fh);background:var(--volt);border:1px solid var(--volt-deep);border-radius:8px;padding:10px 12px;color:#1F1800;white-space:nowrap}
 [data-theme="dark"] .support{background:#2A2410;color:#FFE9A3}[data-theme="dark"] .support .sp-t span{color:#E9D58A}
-.lg-links{display:flex;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:13.5px}.lg-links button{white-space:nowrap;background:none;border:0;padding:6px 0;color:#CFE0FF;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lg-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;margin:12px 2px 0;font-size:13.5px}.lg-links button{white-space:nowrap;background:none;border:0;padding:6px 0;color:#CFE0FF;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .lg-help{display:block;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(242,183,5,.14);border:1.5px solid rgba(242,183,5,.6);color:#FFD23F;font-size:13.5px;line-height:1.45;text-decoration:none;text-align:center}
 .lg-help b{color:#fff}
 .lncard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:#EAF2FF;border:2px solid #9DB9E8;color:var(--ink)}
@@ -991,7 +995,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 09:25';
+const APP_VERSION = '20.12.2026 19:01';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -8785,6 +8789,7 @@ function wingW() { return isHTM() ? 'HTM' : 'O&M'; }
 function hiW() { return isHTM() ? '(एच.टी.एम.)' : '(ओ एंड एम)'; }
 function officeForm(edit, firstRun) {
   const o = edit ? (OFF.list.find(x => x.key === OFF.active) || {}) : { fi: true, vr: true };
+  if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { o.wing = CL.cfg.join.wing; o.subdiv = CL.cfg.join.office; }
   if (firstRun) App.sheetLock = 1;                      // cannot be closed until it is filled
   const jenA = o.subdiv || '', aenA = o.aenArea || areaOf(o.aen, jenA), xenA = o.xenArea || areaOf(o.xen, '');
   const dis = o.dis || ((o.jen || '').match(/\(O&M\)\s+(\S+),/) || [0, 'JPD'])[1];
@@ -8916,6 +8921,11 @@ function lgTick() {
   const w = lgWaitLeft(); const t = b.querySelector('.lg-go-t');
   if (w) { t.textContent = `Try again in ${w}s`; b.disabled = true; setTimeout(lgTick, 1000); } else { t.textContent = 'Sign in'; b.disabled = false; }
 }
+function lgInstall() {                               // on the sign-in page too, so a new J.En. gets the home screen icon first
+  if (typeof isHosted !== 'function' || !isHosted() || isStandalone()) return '';
+  return deferredInstall ? '<button type="button" class="lg-inst" data-act="instgo">Install JenBuddy on this phone</button>'
+    : '<p class="lg-inst-t">Tip: Chrome menu (three dots) &rarr; <b>Install app</b> puts JenBuddy on your home screen like any other app.</p>';
+}
 function lgShake(msg) {
   const c = document.querySelector('.lg-card'); if (!c) return;
   let e = c.querySelector('.lg-err'); if (!e) { e = document.createElement('p'); e.className = 'lg-err'; e.setAttribute('role', 'alert'); c.querySelector('.lg-sub').after(e); }
@@ -8947,6 +8957,7 @@ function lockScreen(msg) {
         <h1 id="lgT">JenBuddy</h1>
         <p class="lg-sub">J.En. Estimates · VR &amp; TFR · SLD · Letters</p>
         ${msg ? `<p class="lg-err" role="alert">${esc(msg)}</p>` : ''}
+        <div id="lgInst">${lgInstall()}</div>
         <div class="lg-form">
           <label class="lg-f"><span>Email</span>
             <input id="lkEm" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc((CL.cfg && CL.cfg.email) || '')}" placeholder="you@example.com"></label>
@@ -8958,8 +8969,8 @@ function lockScreen(msg) {
           <button class="lg-go" data-act="locksignin" ${wait ? 'disabled' : ''}><span class="lg-go-t">${wait ? `Try again in ${wait}s` : 'Sign in'}</span><span class="lg-spin" aria-hidden="true"></span></button>
         </div>
         <div class="lg-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-          <span>Encrypted sign-in. Your work stays in your own space — no one else can open it. Accounts are given by the app's admin.</span></div>
-        <div class="lg-links"><button type="button" data-act="lgask" data-k="forgot">Forgot password?</button><button type="button" data-act="lgask" data-k="new">Need an account?</button></div>
+          <span>Encrypted sign-in. Your work stays in your own space — no one else can open it. New J.En.: make your account with the joining code from your group.</span></div>
+        <div class="lg-links"><button type="button" data-act="lgask" data-k="forgot">Forgot password?</button><button type="button" data-act="lgnew">New J.En.? Create account</button></div>
         <a class="lg-help" href="${supportHref()}" target="_blank" rel="noopener">Any query? WhatsApp <b>${SUPPORT_WA}</b> for support</a>
       </div>
       <p class="lg-foot">Once signed in, the app works without the internet.</p>
@@ -9163,6 +9174,7 @@ const U_ACTS = {
   lgask: (t, d) => {                                 // the admin makes accounts and resets passwords: a ready WhatsApp message
     const em = (($('#lkEm') || {}).value || '').trim();
     const msg = d.k === 'forgot' ? `Hello, I forgot my JenBuddy password. Please reset it. My email: ${em || '(type your email)'}`
+      : d.k === 'code' ? `Hello, I am a J.En. and want to join JenBuddy. Please send the joining code.\nName: \nOffice (J.En. O&M or HTM): `
       : `Hello, I am a J.En. and want a JenBuddy account. Name: \nOffice (J.En. O&M or HTM): \nEmail: ${em}`;
     window.open(waLink(SUPPORT_WA, msg), '_blank', 'noopener');
   },
@@ -9188,10 +9200,51 @@ const U_ACTS = {
         : /fetch|network/i.test(e.message) ? 'No internet — the first sign-in needs the network.'
         : e.status === 429 || /rate limit|too many|security purposes/i.test(e.message) ? 'Many people are signing in from this network right now. Please try again in a few minutes.'
         : /not confirmed/i.test(e.message) ? 'This account is not switched on yet. Please WhatsApp the admin.'
+        : /banned/i.test(e.message) ? 'This account has been stopped by the admin. Please WhatsApp the admin.'
         : e.status >= 500 ? 'The cloud is not answering right now. Please try again in a little while, or WhatsApp the admin.' : e.message;
       CL.cfg.email = em;                                  // keep what was typed for the next try
       const l = $('#lock'); if (l) l.remove(); lockScreen(m);
       const p = $('#lkPw'); if (p) p.focus();
+    }
+  },
+  lgnew: () => {                                     // self sign-up with the joining code (server: jenbuddy-join)
+    const f = document.querySelector('.lg-form'); if (!f) return;
+    const em = (($('#lkEm') || {}).value || '').trim();
+    f.innerHTML = `<label class="lg-f"><span>Your name</span><input id="jnName" autocomplete="name" placeholder="e.g. Rakesh Jajda"></label>
+      <label class="lg-f"><span>Mobile</span><input id="jnMob" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile"></label>
+      <div class="lg-f"><span>You are</span><div class="lg-seg"><label><input type="radio" name="jnWing" value="om" checked> J.En. (O&amp;M)</label><label><input type="radio" name="jnWing" value="htm"> J.En. (HTM)</label></div></div>
+      <label class="lg-f"><span>Your office (place)</span><input id="jnOff" placeholder="e.g. Paota"></label>
+      <label class="lg-f"><span>Email</span><input id="lkEm" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(em)}" placeholder="you@example.com"></label>
+      <label class="lg-f"><span>Password (at least 8 letters)</span><input id="lkPw" type="password" autocomplete="new-password" placeholder="Make a password"></label>
+      <label class="lg-f"><span>Joining code</span><input id="jnCode" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="From your J.En. group"></label>
+      <button class="lg-go" data-act="lgjoin"><span class="lg-go-t">Create account</span><span class="lg-spin" aria-hidden="true"></span></button>`;
+    const L = document.querySelector('.lg-links'); if (L) L.innerHTML = '<button type="button" data-act="lgback">Have an account? Sign in</button><button type="button" data-act="lgask" data-k="code">No code? Ask the admin</button>';
+    const e = document.querySelector('.lg-err'); if (e) e.remove();
+    setTimeout(() => { const n = $('#jnName'); if (n) n.focus(); }, 150);
+  },
+  lgback: () => { const l = $('#lock'); if (l) l.remove(); document.body.classList.remove('locked'); lockScreen(); },
+  lgjoin: async () => {
+    const v = id => (($('#' + id) || {}).value || '').trim();
+    const name = v('jnName'), mobile = v('jnMob').replace(/\D/g, '').slice(-10), office = v('jnOff'), email = v('lkEm').toLowerCase(), pw = ($('#lkPw') || {}).value || '', code = v('jnCode');
+    const wing = (document.querySelector('input[name="jnWing"]:checked') || {}).value === 'htm' ? 'htm' : 'om';
+    const bad = name.length < 2 ? 'Type your name' : mobile.length !== 10 ? 'Type your 10-digit mobile number' : office.length < 2 ? 'Type your office, e.g. Paota'
+      : !/^\S+@\S+\.\S+$/.test(email) ? 'Type a correct email' : pw.length < 8 ? 'Password: at least 8 letters' : !code ? 'Type the joining code from your group' : '';
+    if (bad) { lgShake(bad); return; }
+    const b = document.querySelector('[data-act="lgjoin"]'), t = b && b.querySelector('.lg-go-t');
+    if (b) { b.disabled = true; b.classList.add('busy'); t.textContent = 'Making your account…'; }
+    try {
+      await clFetch('/functions/v1/jenbuddy-join', { method: 'POST', body: { action: 'join', name, mobile, wing, office, email, password: pw, code }, noAuth: true });
+      CL.cfg.join = { name, mobile, wing, office };
+      await clPassword(email, pw, false);
+      lgFails(0);
+      if (b) { b.classList.remove('busy'); b.classList.add('ok'); t.textContent = 'Welcome, ' + name.split(' ')[0]; }
+      await clAfterSignIn();
+      await new Promise(r => setTimeout(r, 450));
+      const l = $('#lock'); if (l) { l.classList.add('lg-out'); setTimeout(() => { l.remove(); document.body.classList.remove('locked'); appGate(); }, 260); }
+      else appGate();
+    } catch (e) {
+      if (b) { b.disabled = false; b.classList.remove('busy'); t.textContent = 'Create account'; }
+      lgShake(/fetch|network/i.test(e.message) ? 'No internet — making an account needs the network.' : e.status === 404 ? 'Sign-up is not open yet. Please WhatsApp the admin.' : e.message || 'Could not make the account. Please try again.');
     }
   },
   lgeye: (t) => {
@@ -11888,7 +11941,7 @@ let deferredInstall = null;
 function isWrapped() { return /median|gonative|webintoapp|twa|wv\)/i.test(navigator.userAgent) || !!(window.median || window.gonative); }
 function isStandalone() { return isWrapped() || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; }
 function isHosted() { return /^https?:$/.test(location.protocol); }
-window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); deferredInstall = ev; const b = $('#instBar'); if (b) b.innerHTML = installBar(); });
+window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); deferredInstall = ev; const g = $('#lgInst'); if (g) g.innerHTML = lgInstall(); const b = $('#instBar'); if (b) b.innerHTML = installBar(); });
 window.addEventListener('appinstalled', () => { deferredInstall = null; App.settings.instHide = 1; Store.set('settings', App.settings); const b = $('#instBar'); if (b) b.innerHTML = ''; toast('Installed — now open JEn Paota from the home screen icon'); });
 function installBar() {
   if (!isHosted() || isStandalone() || sessionStorage.getItem('instHide')) return '';   // "Not now" lasts only till the app is closed
@@ -11901,7 +11954,7 @@ VR_ACTS.instgo = async () => {
   if (!deferredInstall) { VR_ACTS.insthow(); return; }
   deferredInstall.prompt();
   try { const r = await deferredInstall.userChoice; if (r && r.outcome === 'accepted') toast('Installing…'); } catch (e) { }
-  deferredInstall = null; const b = $('#instBar'); if (b) b.innerHTML = installBar();
+  deferredInstall = null; const b = $('#instBar'); if (b) b.innerHTML = installBar(); const g = $('#lgInst'); if (g) g.innerHTML = lgInstall();
 };
 VR_ACTS.insthide = async () => { sessionStorage.setItem('instHide', '1'); const b = $('#instBar'); if (b) b.innerHTML = ''; };
 async function instCheck() {
@@ -12566,15 +12619,62 @@ function cloudCard() {
       <p class="hint">Your estimates are kept in the cloud. Check what the cloud holds, then take everything again onto this phone.</p>
       <div class="btnrow"><button class="btn btn-ink btn-sm" data-act="clcensus">Check what is in my cloud</button>
         <button class="btn btn-quiet btn-sm" data-act="clreload">Take everything again from the cloud</button></div>
-      <div id="clCensus"></div>`
+      <div id="clCensus"></div>
+      ${clIsAdmin() ? `<div class="h4" style="margin-top:14px">Admin — JenBuddy users</div>
+        <p class="hint">Who has joined, the joining code, stop an account, or set a new password for someone who forgot it.</p>
+        <div class="btnrow"><button class="btn btn-volt btn-sm" data-act="admusers">Open the user list</button></div>` : ''}`
     : `<p class="hint">Keep every estimate safe even if the phone is lost, and have the same data on the office PC.</p>
       ${c.url && c.key ? '' : `<div class="grid2">${fldv('Cloud project address', 'clUrl', c.url || '', 'span2')}${fldv('Project key (anon)', 'clKey', c.key || '', 'span2')}</div>`}
       <div class="grid2">${fldv('Your email', 'clEmail', c.email || '', 'span2', 'email')}${fldv('Password (at least 6 letters)', 'clPass', '', 'span2', 'password')}</div>
       <div class="btnrow"><button class="btn btn-volt btn-sm" data-act="clsignin">Sign in</button></div>
-      <p class="hint">Your account is made by the app's admin. Use the email and password you were given — the same on your other phone or the office PC.</p>`}
+      <p class="hint">New J.En.: make your account from the sign-in page with the joining code from your group. Then use the same email and password on your other phone or the office PC.</p>`}
     ${CL.err ? `<p class="warnline">${esc(CL.err)}</p>` : ''}</div>`;
 }
 function clRedraw() { const el = document.getElementById('cloudCard'); if (el) el.outerHTML = cloudCard(); }
+/* ---------------- admin: users, joining code, stop / allow, new password (server: jenbuddy-join) ---------------- */
+function clIsAdmin() {
+  const uid = CL.cfg && CL.cfg.session && CL.cfg.session.user_id; if (!uid) return false;
+  if (CL.cfg.admFor === uid) return !!CL.cfg.adm;
+  if (!CL._admChk && navigator.onLine) {
+    CL._admChk = 1;
+    clRefresh().then(() => clFetch('/rest/v1/app_admins?select=user_id')).then(r => { CL.cfg.admFor = uid; CL.cfg.adm = !!(r && r.length); clSave(); CL._admChk = 0; if (CL.cfg.adm) clRedraw(); })
+      .catch(() => { CL._admChk = 0; });
+  }
+  return false;
+}
+async function admCall(body) { await clRefresh(); return clFetch('/functions/v1/jenbuddy-join', { method: 'POST', body }); }
+function admLink() { return isHosted() ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://rakeshjajra96.github.io/JENBUDDY/'; }
+function admShareHref(code) {
+  const t = `JenBuddy — the J.En. estimate app (estimates, VR & TFR, SLD, letters)\n\n1. Open this link in Chrome: ${admLink()}\n2. Tap "Install JenBuddy on this phone" — the icon comes on your home screen\n3. Tap "New J.En.? Create account"\n4. Fill your name, mobile, office, email and a password\n5. Joining code: ${code}\n\nAny query: WhatsApp ${SUPPORT_WA}`;
+  return 'https://wa.me/?text=' + encodeURIComponent(t);
+}
+async function admLoad() {
+  const box = $('#admBox'); if (!box) return;
+  try { CL.admData = await admCall({ action: 'list' }); admDraw(); }
+  catch (e) { box.innerHTML = `<p class="warnline">${esc(/fetch|network/i.test(e.message) ? 'No internet — the user list needs the network.' : e.message)}</p>`; }
+}
+function admDraw() {
+  const box = $('#admBox'), R = CL.admData; if (!box || !R) return;
+  const M = R.members || [], code = ((R.codes || []).find(c => c.active) || {}).code || '';
+  const day = x => x ? new Date(x).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : '—';
+  const stopped = m => m.status === 'blocked' || m.banned, on = M.filter(m => !stopped(m)).length;
+  box.innerHTML = `<div class="card" style="margin:0 0 10px"><div class="h4">Joining code</div>
+      <p class="hint">A new J.En. types this code while making the account. If it spreads outside, change it — the old code stops at once.</p>
+      <div class="grid2">${fldv('Joining code', 'admCode', code, '')}<div class="btnrow" style="align-self:end"><button class="btn btn-ink btn-sm" data-act="admcode">Save code</button></div></div>
+      <div class="btnrow"><a class="btn btn-volt btn-sm" href="${admShareHref(code)}" target="_blank" rel="noopener">Share link and code on WhatsApp</a></div></div>
+    <p class="small" style="margin:6px 2px 10px">${M.length} accounts · ${on} active · ${M.reduce((t, m) => t + (m.estimates || 0), 0)} estimates in the cloud</p>
+    ${M.map(m => { const id = esc(m.user_id), st = stopped(m);
+      return `<div class="card" style="margin:0 0 8px"><div class="h4">${esc(m.name || m.email || 'No name')}${m.admin ? ' · admin' : ''}</div>
+        <p class="small" style="line-height:1.6;margin:2px 0 6px">${esc([m.wing === 'htm' ? 'J.En. (HTM)' : m.wing === 'om' ? 'J.En. (O&M)' : '', m.office].filter(Boolean).join(', ') || 'Office not given')}${m.mobile ? ' · ' + esc(m.mobile) : ''}<br>${esc(m.email || '')}<br>
+          Joined ${day(m.created_at)} · ${m.estimates || 0} estimates · last sign-in ${day(m.last_sign_in)}</p>
+        ${st ? '<p class="warnline">Stopped — cannot sign in. The data is kept.</p>' : ''}
+        <div class="btnrow">${m.mobile ? `<a class="call" href="tel:+91${esc(m.mobile)}">Call</a><a class="call wa" href="${waLink(m.mobile)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${m.admin ? '' : st ? `<button class="btn btn-ink btn-sm" data-act="admallow" data-u="${id}">Allow again</button>`
+            : `<button class="btn btn-quiet btn-sm" data-act="admstop" data-u="${id}">${CL.admSure === m.user_id ? 'Sure? Tap again to stop' : 'Stop account'}</button>`}
+          <button class="btn btn-quiet btn-sm" data-act="admpass" data-u="${id}">New password</button></div>
+        <div id="admPw_${id}"></div></div>`; }).join('')}`;
+}
+function admPwGen() { const d = new Uint32Array(1); crypto.getRandomValues(d); return 'Jen@' + String(10000 + d[0] % 90000); }
 async function clLogin(create) {
   if ($('#clUrl')) { CL.cfg.url = $('#clUrl').value.trim(); CL.cfg.key = $('#clKey').value.trim(); }
   const email = (($('#clEmail') || {}).value || '').trim(), pass = ($('#clPass') || {}).value || '';
@@ -12737,6 +12837,33 @@ const CL_ACTS = {
     closeSheet(true); CL.cfg.session = null; await Store.set('cloud', CL.cfg); clBadge('off');
     U.user = null; await Store.set('user', null); App.view = 'home';
     document.body.classList.add('booting'); lockScreen();
+  },
+  admusers: async () => { CL.admSure = null; openSheet('<div id="admBox"><p class="hint">Opening the user list…</p></div>', 'JenBuddy users'); await admLoad(); },
+  admcode: async () => {
+    const c = (($('#admCode') || {}).value || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!/^[A-Z0-9]{4,20}$/.test(c)) { toast('Code: 4 to 20 letters or numbers'); return; }
+    try { await admCall({ action: 'code', code: c }); toast('Joining code saved: ' + c); await admLoad(); } catch (e) { toast(e.message); }
+  },
+  admstop: async (t, d) => {
+    if (CL.admSure !== d.u) { CL.admSure = d.u; admDraw(); return; }
+    CL.admSure = null;
+    try { await admCall({ action: 'block', user_id: d.u }); toast('Account stopped — the data is kept'); await admLoad(); } catch (e) { toast(e.message); admDraw(); }
+  },
+  admallow: async (t, d) => { try { await admCall({ action: 'unblock', user_id: d.u }); toast('Account allowed again'); await admLoad(); } catch (e) { toast(e.message); } },
+  admpass: (t, d) => {
+    const box = document.getElementById('admPw_' + d.u); if (!box) return;
+    box.innerHTML = `<div class="grid2" style="margin-top:8px">${fldv('New password (at least 8 letters)', 'admPwIn', admPwGen(), '')}<div class="btnrow" style="align-self:end"><button class="btn btn-ink btn-sm" data-act="admpassok" data-u="${esc(d.u)}">Set it</button></div></div>`;
+  },
+  admpassok: async (t, d) => {
+    const pw = (($('#admPwIn') || {}).value || '').trim();
+    if (pw.length < 8) { toast('At least 8 letters'); return; }
+    try {
+      await admCall({ action: 'pass', user_id: d.u, password: pw });
+      const m = ((CL.admData || {}).members || []).find(x => x.user_id === d.u) || {}, box = document.getElementById('admPw_' + d.u);
+      const msg = `Your new JenBuddy password: ${pw}\nSign in with your email ${m.email || ''}. You can change it in Settings → Cloud → Change my password.`;
+      if (box) box.innerHTML = `<p class="hint" style="margin-top:8px">Password set. Send it to ${esc(m.name || 'the J.En.')}:</p><div class="btnrow">${m.mobile ? `<a class="btn btn-volt btn-sm" href="${waLink(m.mobile, msg)}" target="_blank" rel="noopener">Send on WhatsApp</a>` : `<a class="btn btn-volt btn-sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Share on WhatsApp</a>`}</div>`;
+      toast('New password set');
+    } catch (e) { toast(e.message); }
   },
   clcons: async (t) => { CL.cfg.withConsumers = t.checked; await Store.set('cloud', CL.cfg); if (t.checked) { await clUploadAll(); clSoon(); } },
   clpack: async () => {
