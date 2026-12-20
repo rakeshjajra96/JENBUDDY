@@ -1000,7 +1000,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '20.12.2026 21:56';
+const APP_VERSION = '20.12.2026 22:20';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -1486,7 +1486,7 @@ function parseSIR(text) {
     const key = p[0] || ('s' + (++n));
     const sirUnit = p[3].toUpperCase();
     let rate = parseFloat(p[4]);
-    if (sirUnit === 'KM' || sirUnit === 'MT') rate = cut3(rate / 1000);
+    if (sirUnit === 'KM' || sirUnit === 'MT') rate = +(rate / 1000).toFixed(6);   // exact per Mtr / per Kg (Rakesh 20.12.2026: not cut to 3 decimals); shown with 3 decimals
     out.push({ key, cat, name: p[1], tn: p[2], unit: UNIT_MAP[sirUnit] || p[3], rate, sno: p[5] || '', sirUnit, sirRate: parseFloat(p[4]) });
   });
   return out;
