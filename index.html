@@ -1011,7 +1011,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '21.12.2026 12:45';
+const APP_VERSION = '21.12.2026 14:36';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2859,12 +2859,15 @@ function specSH33(est, cfg) {
   lad('T2', 'TOTAL', Nn(L.T2, 'amt', 'SUM({G:T1},{G:OH})'), true);
   lad('ST', 'Add compensation / statutory charges @1%', Nn(L.ST, 'amt', 'ROUND({G:T2}*1%,3)'));
   lad('T3', 'TOTAL PROJECT COST', Nn(L.T3, 'amt', 'SUM({G:T2},{G:ST})'), true);
-  let tot = '{G:T3}';
-  if (opt.gst !== false) { lad('GST', 'Add G.S.T. @18% (on the charges, before the credits)', Nn(L.GST, 'amt', 'ROUND({G:T3}*18%,3)')); lad('T4', 'TOTAL', Nn(L.T4, 'amt', 'SUM({G:T3},{G:GST})'), true); tot = '{G:T4}'; }
+  const tot = '{G:T3}';
   const less = [];
   if (C.length) { lad('C25', D.length ? 'Less credit @25% of dismantled material not re-used (C - D)' : 'Less credit @25% of dismantled material (C)', Nn(L.C25, 'amt', D.length ? 'ROUND(({G:TC}-{G:TD})*25%,3)' : 'ROUND({G:TC}*25%,3)')); less.push('{G:C25}'); }
   if (D.length) { lad('C100', 'Less credit @100% of re-used material (D)', Nn(L.C100, 'amt', '{G:TD}')); less.push('{G:C100}'); }
-  lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', less.length ? `${tot}-SUM(${less.join(',')})` : tot, { b: true }), true);
+  if (opt.gst !== false) {
+    lad('TN', 'TOTAL AFTER CREDITS', Nn(L.TN, 'amt', less.length ? `${tot}-SUM(${less.join(',')})` : tot), true);
+    lad('GST', 'Add G.S.T. @18% (on the total after the credits)', Nn(L.GST, 'amt', 'ROUND(MAX(0,{G:TN})*18%,3)'));
+    lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', 'SUM({G:TN},{G:GST})', { b: true }), true);
+  } else lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', less.length ? `${tot}-SUM(${less.join(',')})` : tot, { b: true }), true);
   spec.sign = signCols(est, cfg, true);
   spec.ladder = L;
   return spec;
@@ -2910,14 +2913,14 @@ function ladderSH(rows, opt) {
   const ST = r3(T2 * 0.01), T3 = r3(T2 + ST);
   const nos = Math.max(0, num(opt.tfShift)), rate = num(opt.tfShiftRate) || 3000;
   const TFS = r3(nos * rate);
-  const TG = r3(T3 + TFS);                                   // GST goes on the charges, before the credits (circular A(f), A(i))
-  const GST = opt.gst === false ? 0 : r3(TG * 0.18);
-  const T4 = r3(TG + GST);
+  const TG = r3(T3 + TFS), T4 = TG;
   const C25 = r3((b - c) * 0.25);
   const C50 = r3(dep * 0.50);
   const C100 = c;
-  const NET = r3(T4 - C25 - C50 - C100);
-  return { a, b, c, dep, LAB, DIS, CIV, civRow, civRows, civTw, civX, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, TG, GST, T4, C25, C50, C100, NET };
+  const TN = r3(TG - C25 - C50 - C100);                    // credits come off first (Rakesh 21.12.2026, for every office) ...
+  const GST = opt.gst === false ? 0 : r3(Math.max(0, TN) * 0.18);   // ... and GST is taken last, on what is left
+  const NET = r3(TN + GST);
+  return { a, b, c, dep, LAB, DIS, CIV, civRow, civRows, civTw, civX, ug, V, T1, OH, T2, ST, T3, nos, rate, TFS, TG, GST, T4, C25, C50, C100, TN, NET };
 }
 
 
@@ -4800,16 +4803,16 @@ function specSH(est, cfg) {
   lad('T3', 'TOTAL', Nn(L.T3, 'amt', 'SUM({G:T2},{G:ST})'), true);
   const add = ['{G:T3}'], less = [];
   if (L.nos) { lad('TFS', `TRANSFORMER SHIFTING CHARGES @ Rs.${L.rate} x ${L.nos} No.`, Nn(L.TFS, 'amt', `${L.nos}*${L.rate}`)); add.push('{G:TFS}'); }
-  if (opt.gst !== false) {
-    if (L.nos) lad('TG', 'TOTAL', Nn(L.TG, 'amt', `SUM(${add.join(',')})`), true);
-    lad('GST', 'G.S.T. @18%', Nn(L.GST, 'amt', L.nos ? 'ROUND({G:TG}*18%,3)' : 'ROUND({G:T3}*18%,3)'));
-    lad('T4', 'TOTAL', Nn(L.T4, 'amt', L.nos ? 'SUM({G:TG},{G:GST})' : 'SUM({G:T3},{G:GST})'), true);
-  } else if (L.nos) lad('T4', 'TOTAL', Nn(L.T4, 'amt', `SUM(${add.join(',')})`), true);
-  const tot = opt.gst !== false || L.nos ? '{G:T4}' : '{G:T3}';
+  if (L.nos) lad('T4', 'TOTAL', Nn(L.T4, 'amt', `SUM(${add.join(',')})`), true);
+  const tot = L.nos ? '{G:T4}' : '{G:T3}';
   lad('C25', 'LESS CREDIT @25% OF MATERIAL TO BE DISMANTLED (b - c)', Nn(L.C25, 'amt', 'ROUND(({I:TA}-{K:TA})*25%,3)')); less.push('{G:C25}');
   if (L.C50) { lad('C50', 'LESS CREDIT @50% OF TRANSFORMER DEPOSITED IN STORE (' + opt.depTF.kvaLabel + ')', Nn(L.C50, 'amt', `ROUND(${num(opt.depTF.rate)}*50%,3)`)); less.push('{G:C50}'); }
   lad('C100', 'LESS CREDIT @100% OF MATERIAL TO BE RE-USED (c)', Nn(L.C100, 'amt', '{K:TA}')); less.push('{G:C100}');
-  lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', `${tot}-SUM(${less.join(',')})`, { b: true }), true);
+  if (opt.gst !== false) {
+    lad('TN', 'TOTAL AFTER CREDITS', Nn(L.TN, 'amt', `${tot}-SUM(${less.join(',')})`), true);
+    lad('GST', 'G.S.T. @18% ON THE TOTAL AFTER CREDITS', Nn(L.GST, 'amt', 'ROUND(MAX(0,{G:TN})*18%,3)'));
+    lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', 'SUM({G:TN},{G:GST})', { b: true }), true);
+  } else lad('NET', 'NET AMOUNT', Nn(L.NET, 'amt', `${tot}-SUM(${less.join(',')})`, { b: true }), true);
   spec.sign = signCols(est, cfg, true);
   spec.ladder = L;
   return spec;
@@ -6549,9 +6552,9 @@ function chargesCard(e) {
     if (L.ug) lines.push([L.ug.verm ? `Vermiculite on ${L.ug.vLen} Mtr cable route` : 'Civil @10% on U/G cable', L.V]);
     lines.push(['Total', L.T1, 'tot'], ['20% overhead', L.OH], ['Total', L.T2, 'tot'],
       ['1% statutory', L.ST], ['Total', L.T3, 'tot']);
-    if (L.nos) lines.push([`T/F shifting @ Rs.${L.rate} x ${L.nos}`, L.TFS]);
-    if (o.gst !== false) lines.push(['GST @18%', L.GST]);
-    lines.push(['Total', L.T4, 'tot'], ['Less 25% of (b - c)', L.C25]); if (L.C50) lines.push(['Less 50% T/F deposited in store', L.C50]); lines.push(['Less 100% re-used (c)', L.C100]);
+    if (L.nos) lines.push([`T/F shifting @ Rs.${L.rate} x ${L.nos}`, L.TFS], ['Total', L.T4, 'tot']);
+    lines.push(['Less 25% of (b - c)', L.C25]); if (L.C50) lines.push(['Less 50% T/F deposited in store', L.C50]); lines.push(['Less 100% re-used (c)', L.C100]);
+    if (o.gst !== false) lines.push(['Total after credits', L.TN, 'tot'], ['GST @18% on the total after credits', L.GST]);
     lines.push(['Net amount', L.NET, 'gt']);
     const CIVIL_LIKELY = /^(c11_|c33_|lattice|stj|cjk)/;
     const used = e.rows.filter(r => num(r.q.req) && !isTowerRow(r) && !UG_CABLE.test(r.key) && !UG_CABLE33.test(r.key)), hasTw = e.rows.some(r => num(r.q.req) && isTowerRow(r));
@@ -6560,7 +6563,7 @@ function chargesCard(e) {
     return `<div class="h3">Charges</div><table class="lad"><tbody>${lines.map(([l, v, c]) => `<tr${c ? ` class="${c}"` : ''}><td>${esc(l)}</td><td>${fmtAmt(v)}</td></tr>`).join('')}</tbody></table>${note}
       <div class="opts">${sel(hasTw ? 'Civil @10% also on (besides the towers)' : 'Civil charges @10% on item', 'opt.civilKey', o.civilKey || '', civOpts)}
       <p class="hint" style="margin:-4px 0 8px">Civil @10% is always taken on every tower / lattice structure, and the U/G cable gets its own vermiculite (or civil 10%) line. Pick an item here only if one more item needs civil — e.g. the S/S structure.</p>
-      ${chk('Add GST @18% (on the charges, before the credits)', 'opt.gst', o.gst !== false)}</div>`;
+      ${chk('Add GST @18% (taken last, on the total after the credits)', 'opt.gst', o.gst !== false)}</div>`;
   }
   const L = ladderSIS(e.rows);
   const lines = [['Total of A', L.MA, 'tot'], ['Add 10% labour', L.LAB], ['Add 10% dismantling (on B)', L.DIS], ['Total', L.T1, 'tot'], ['Add 20% overhead', L.OH], ['Total', L.T2, 'tot'], ['Add 1% statutory', L.ST], ['Total', L.T3, 'tot'],
