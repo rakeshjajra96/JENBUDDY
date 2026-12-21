@@ -631,6 +631,8 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 .actbar-in{flex-wrap:wrap}
 .split-wrap{flex:1 0 100%;order:9}
 .split-wrap:empty{display:none}
+/* phone: the total gets its own line, so the buttons never cover the "Rs" */
+@media (max-width:560px){.actbar-in .tot-big.tot-row{flex:1 0 100%;display:flex;align-items:baseline;gap:8px}.tot-big.tot-row small{display:inline}}
 .split{margin:8px 0 0}
 .split-k{margin:5px 0 0}
 @media (max-width:420px){.split-k span:nth-child(n+4){display:none}}
@@ -1011,7 +1013,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '21.12.2026 14:36';
+const APP_VERSION = '21.12.2026 16:45';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -3727,7 +3729,7 @@ function c33Map(page, F, FB, x0, y0, w, h, s, e) {
   const xTail = n ? pts[pts.length - 1].x : xE;
   line(xS, yL, xTail, yL, 1.4);
   const fitW = (t, f, sz, mw) => { let s2 = pdfSafe(t); if (f.widthOfTextAtSize(s2, sz) <= mw) return s2; while (s2.length > 1 && f.widthOfTextAtSize(s2 + '...', sz) > mw) s2 = s2.slice(0, -1); return s2 + '...'; };
-  if (!n) txt(fitW('33 KV ' + String(hd.feeder || '').toUpperCase() + ' FEEDER', FB, 7.5, xE - xS - 16), xS + 8, yL + 5, 7.5, FB);
+  if (!n) txt(fitW('33 KV ' + fdrBase(hd.feeder).toUpperCase() + ' FEEDER', FB, 7.5, xE - xS - 16), xS + 8, yL + 5, 7.5, FB);
   let xT = n ? pts.find(p => p.tap).x : xS + (xE - xS) * 0.45;
   const dense = n && room <= 0;                         // more connections than fit with their names: crosses only, details in the VR sheets
   if (dense) { txt(fitW(`${n} HT CONNECTIONS / S/S ON THIS FEEDER - DETAILS IN THE VR SHEETS`, FB, 7, xE - xS - 16), xS + 8, yL + 8, 7, FB);
@@ -4660,6 +4662,7 @@ function groupIN(intStr) {
   return (neg ? '-' : '') + rest + last3;
 }
 function fmtAmt(v) { const s = r3(v).toFixed(3); const [i, d] = s.split('.'); return groupIN(i) + '.' + d; }
+function fmtAmt2(v) { const s = (Math.round(num(v) * 100) / 100).toFixed(2); const [i, d] = s.split('.'); return groupIN(i) + '.' + d; }   // rupees and paise (outstanding lists)
 function fmtRs(v) { const s = Math.round(num(v)).toString(); return 'Rs. ' + groupIN(s); }
 function fmtQty(v) { v = num(v); if (!v) return ''; return String(r3(v)); }
 function fmtRate(v) { v = num(v); const s = String(r3(v)); return s.indexOf('.') < 0 ? v.toFixed(2) : (s.split('.')[1].length === 1 ? v.toFixed(2) : s); }
@@ -5100,7 +5103,7 @@ function buildSheetXml(spec, fonts, fontIdx, xfs, xfIdx) {
   const font = (sz, b) => { const k = sz + '|' + (b ? 1 : 0); if (!(k in fontIdx)) { fontIdx[k] = fonts.length; fonts.push({ sz, b }); } return fontIdx[k]; };
   if (!fonts.length) font(10, false);
   const style = o => { // o: {sz,b,border,al,va,wrap,fmt}
-    const f = font(o.sz || 10, !!o.b); const nf = o.fmt === 'amt' ? 164 : o.fmt === 'rate' ? 165 : 0;
+    const f = font(o.sz || 10, !!o.b); const nf = o.fmt === 'amt' ? 164 : o.fmt === 'amt2' ? 4 : o.fmt === 'rate' ? 165 : 0;
     const k = [f, o.border ? 1 : 0, o.al || 'l', o.va || 'c', o.wrap ? 1 : 0, nf].join('|');
     if (!(k in xfIdx)) { xfIdx[k] = xfs.length; xfs.push({ f, border: o.border ? 1 : 0, al: o.al || 'l', va: o.va || 'c', wrap: !!o.wrap, nf }); }
     return xfIdx[k];
@@ -5257,7 +5260,7 @@ function pdfSafe(s) {
 function dataUrlBytes(u) { const b64 = u.split(',')[1]; const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 
 function cellText(cell) {
-  if (cell.t === 'n') return cell.fmt === 'amt' ? fmtAmt(cell.v) : cell.fmt === 'rate' ? fmtRate(cell.v) : cell.fmt === 'k6' ? String(+num(cell.v).toFixed(6)) : fmtQty(cell.v);
+  if (cell.t === 'n') return cell.fmt === 'amt' ? fmtAmt(cell.v) : cell.fmt === 'amt2' ? fmtAmt2(cell.v) : cell.fmt === 'rate' ? fmtRate(cell.v) : cell.fmt === 'k6' ? String(+num(cell.v).toFixed(6)) : fmtQty(cell.v);
   return pdfSafe(cell.v);
 }
 function wrapText(text, font, size, width) {
@@ -6001,7 +6004,7 @@ function renderEditor() {
     <div><div id="readyBan">${e.built ? `<div class="ready"><b>✓ Estimate ready — ${fmtRs(estTotal(e))}</b><span>Check the material list below. Change any quantity if needed, then tap <b>PDF</b> or <b>Excel</b> at the bottom.</span></div>` : ''}</div>
     <div id="edRight">${rightSide(e)}</div></div>
   </div></div>
-  <div class="actbar"><div class="actbar-in" id="actIn">${e.built ? `<div class="tot-big"><small id="totLbl">${['nc', 'ma', 'mip', 'cm', 'ht', 'c33', 'dpr'].includes(e.type) ? 'Grand total' : 'Net amount'}</small><b id="totBig">${fmtRs(estTotal(e))}</b></div>
+  <div class="actbar"><div class="actbar-in" id="actIn">${e.built ? `<div class="tot-big tot-row"><small id="totLbl">${['nc', 'ma', 'mip', 'cm', 'ht', 'c33', 'dpr'].includes(e.type) ? 'Grand total' : 'Net amount'}</small><b id="totBig">${fmtRs(estTotal(e))}</b></div>
     ${isJEn() ? `<button class="btn btn-ink btn-sm" data-act="sendappr">To A.En.</button>` : ''}${isAEn() ? `<button class="btn btn-ink btn-sm" data-act="appr">Approve</button>` : ''}${e.type === 'fb' || e.type === 'dpr' ? '' : '<button class="btn btn-quiet btn-sm" data-act="sld">SLD</button>'}<button class="btn btn-quiet btn-sm" data-act="preview">Preview</button><button class="btn btn-quiet btn-sm" data-act="xlsx">Excel</button><button class="btn btn-volt btn-sm${App._justBuilt ? ' pulse' : ''}" data-act="pdf">PDF</button>
     <div id="splitBar" class="split-wrap">${costSplit(e)}</div>`
     : `<div class="tot-big"><small id="totLbl">Next step</small><b id="totBig" style="font-size:16px">Fill 1 and 2, then build</b></div><button class="btn btn-volt" data-act="build" style="flex:1;min-width:170px">Build estimate</button>`}</div></div>`;
@@ -6762,7 +6765,7 @@ function addRow(key) {
 
 /* ---------- export ---------- */
 function specHTML(spec) {
-  const fmt = c => c.t === 'n' ? (c.fmt === 'amt' ? fmtAmt(c.v) : c.fmt === 'rate' ? fmtRate(c.v) : c.fmt === 'k6' ? String(+num(c.v).toFixed(6)) : fmtQty(c.v)) : esc(c.v);
+  const fmt = c => c.t === 'n' ? (c.fmt === 'amt' ? fmtAmt(c.v) : c.fmt === 'amt2' ? fmtAmt2(c.v) : c.fmt === 'rate' ? fmtRate(c.v) : c.fmt === 'k6' ? String(+num(c.v).toFixed(6)) : fmtQty(c.v)) : esc(c.v);
   const ttl = spec.titles.map(t => t.t != null ? `<div class="pv-t" style="font-size:${Math.max(11, t.size * 1.25)}px;font-weight:${t.b ? 700 : 400}">${esc(t.t)}</div>`
     : `<div class="pv-lr"><span>${esc(t.l || '')}</span><span>${esc(t.r || '')}</span></div>`).join('');
   const body = spec.rows.map(r => r.kind === 'gap' ? `<tr class="pv-gap"><td colspan="${spec.cols.length}"></td></tr>`
@@ -7333,7 +7336,7 @@ async function onFile(t) {
     if (kind === 'sirimp') { await sirImport(file); return; }
     if (kind === 'setupimp') { closeSheet(true); await setupImport(file); return; }
     if (kind === 'fidir-merge' || kind === 'fidir-replace') { closeSheet(true); await fiImportDir(file, kind === 'fidir-replace' ? 'replace' : 'merge'); return; }
-    if (kind === 'appr') { await openApproval(file); return; }
+    if (kind === 'appr') { closeSheet(true); await openApproval(file); return; }   // the Approvals sheet closes, the estimate opens
     if (kind === 'backup') { await restoreBackup(file); return; }
     const im = await readImage(file);
     if (kind === 'map') {
@@ -7460,7 +7463,7 @@ function renderRateList() {
     html += `<button class="rrow${edited ? ' chg' : ''}" data-rate="${esc(it.key)}"><span>${esc(it.name)}</span><small>TN ${esc(it.tn || '-')}${it.sno ? ', SIR ' + esc(it.sno) : ''}, per ${esc(it.unit)}</small><span class="rt">${fmtRate(it.rate)}</span></button>`;
     cnt++;
   });
-  $('#rlist').innerHTML = html || '<p class="empty" style="padding:14px">Nothing matches.</p>';
+  $('#rlist').innerHTML = html || `<p class="empty" style="padding:14px">${App.f.edited && !words.length ? 'No rate changed by you now. Tap "Changed by me" again to see the full list.' : 'Nothing matches.'}</p>`;
 }
 function openRate(key) {
   const it = App.cat.byKey[key], base = sirBase().find(b => b.key === key); if (!it) return;
@@ -7676,7 +7679,7 @@ function onClick(ev) {
     case 'saverate': saveRate(d.key); break;
     case 'ratesold': ratesOldBack(); break;
     case 'ratesoldok': App.ratesOld = {}; Store.set('ratesOld', {}); render(); break;
-    case 'resetrate': delete App.overrides[d.key]; Store.set('rates', App.overrides); rebuildCat(); closeSheet(); render(); toast('Back to SIR rate'); break;
+    case 'resetrate': delete App.overrides[d.key]; Store.set('rates', App.overrides); if (!Object.keys(App.overrides).length) App.f.edited = false; rebuildCat(); closeSheet(); render(); toast('Back to SIR rate'); break;
     case 'delcustom': App.custom = App.custom.filter(c => c.key !== d.key); Store.set('custom', App.custom); rebuildCat(); closeSheet(); render(); break;
     case 'addcustom': openCustom(); break;
     case 'sirimp': sirImpSheet(); break;
@@ -7684,7 +7687,7 @@ function onClick(ev) {
     case 'sirundo': sirUndo(); break;
     case 'savecustom': { const name = $('#c_name').value.trim(), rate = num($('#c_rate').value); if (!name || !(rate > 0)) { toast('Enter a name and a rate above zero'); break; }
       App.custom.push({ key: 'u' + Date.now().toString(36), cat: 'My items', name, unit: $('#c_unit').value, rate, sno: $('#c_sno').value.trim(), tn: '' }); Store.set('custom', App.custom); rebuildCat(); closeSheet(); render(); toast('Item added'); break; }
-    case 'resetall': ask('Put every rate back to the SIR list? Your own items stay.', 'Reset rates', true).then(ok => { if (!ok) return; closeSheet(); App.overrides = {}; Store.set('rates', {}); rebuildCat(); render(); }); break;
+    case 'resetall': ask('Put every rate back to the SIR list? Your own items stay.', 'Reset rates', true).then(ok => { if (!ok) return; closeSheet(); App.overrides = {}; App.f.edited = false; Store.set('rates', {}); rebuildCat(); render(); }); break;
     case 'delsign': App.signs[d.role] = null; Store.del('sign:' + d.role); render(); break;
     case 'resetnorms': App.settings.norms = Object.assign({}, DEFAULT_NORMS); saveSettings(); render(); toast('Rules reset'); break;
     case 'backup': doBackup(); break;
@@ -8254,8 +8257,8 @@ async function outPdf(g, share) {
     cols: [7, 18, 44, 16].map(w => ({ w })), rows: [], sign: [{ role: 'jen', label: App.settings.jen }] };
   spec.rows.push({ kind: 'head', cells: ['S.No', 'K. No.', 'Consumer Name', 'Outstanding (Rs.)'].map(h => ({ v: h, t: 's' })) });
   g.cases.forEach((c, i) => spec.rows.push({ kind: 'item', cells: [
-    { v: String(i + 1), t: 's', al: 'c' }, { v: c.kno, t: 's', al: 'c' }, { v: c.name || '', t: 's', al: 'l', wrap: true }, { v: c.amt, t: 'n', fmt: 'amt', al: 'r' }] }));
-  spec.rows.push({ kind: 'lad', cells: [{ v: 'TOTAL', t: 's', cs: 3, al: 'l', b: true }, { v: sumC(g.cases), t: 'n', fmt: 'amt', al: 'r', b: true }] });
+    { v: String(i + 1), t: 's', al: 'c' }, { v: c.kno, t: 's', al: 'c' }, { v: c.name || '', t: 's', al: 'l', wrap: true }, { v: c.amt, t: 'n', fmt: 'amt2', al: 'r' }] }));
+  spec.rows.push({ kind: 'lad', cells: [{ v: 'TOTAL', t: 's', cs: 3, al: 'l', b: true }, { v: sumC(g.cases), t: 'n', fmt: 'amt2', al: 'r', b: true }] });
   const bytes = await buildPdf(spec, { signOn: { jen: !!App.signs.jen }, signImgs: App.signs, docTitle: 'Outstanding ' + g.f.name });
   const name = `Outstanding_${g.f.name.replace(/[^A-Za-z0-9]+/g, '_')}_${o.date.replace(/\./g, '-')}.pdf`;
   if (share) { const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -8753,10 +8756,15 @@ function qsFeederName(x) {
 }
 function qsMob(s) { const m = String(s || '').match(QS_MOB); return m ? { mob: m[2].replace(/\D/g, '').slice(-10), rest: String(s).replace(m[0], m[1] + ' ') } : { mob: '', rest: String(s || '') }; }
 const QS_LABEL = /(?:^|\s)(?:f\.\s?i\.?|fi|feeder\s*in-?\s*charge|in-?\s*charge|lineman|l\/m|mob(?:ile)?(?:\s*no)?|ph(?:one)?(?:\s*no)?|m\.?\s?no|contact(?:\s*no)?)\s*[:\-.]?(?=\s|$)/gi;
+const QS_LABEL_END = /(?:^|\s)(?:f\.\s?i\.?|fi|feeder\s*in-?\s*charge|in-?\s*charge|lineman|l\/m|mob(?:ile)?(?:\s*no)?|ph(?:one)?(?:\s*no)?|m\.?\s?no|contact(?:\s*no)?)\s*[:\-.]?\s*$/i;
 function qsIsCode(p) { return /^[a-z]{0,4}[\s\-/]?\d[\d\-/]{2,}[a-z]?$/i.test(p) && !QS_MOB.test(p); }
 /* one typed / pasted feeder piece: "Theekriya - Ramesh 98290 12345" */
 function qsPiece(s) {
-  const mm = qsMob(s); let t = mm.rest.replace(/[()[\]]/g, ' | ').replace(QS_LABEL, ' | ');
+  const mm = qsMob(s); let t = mm.rest.replace(/[()[\]]/g, ' | ');
+  // a word like "FI" inside the feeder name ("Shiv FI Colony - Ramesh") stays in the name: before the first separator
+  // only a label at the end counts ("Theekriya FI: Ramesh"); after it, labels are dropped as before
+  const sp1 = t.match(/\s*(?:\||,|;|\t|\s[-–—]\s|\s\/\s|:)\s*/);
+  t = sp1 ? t.slice(0, sp1.index).replace(QS_LABEL_END, ' | ') + t.slice(sp1.index).replace(QS_LABEL, ' | ') : t.replace(QS_LABEL, ' | ');
   const parts = t.split(/\s*(?:\||,|;|\t|\s[-–—]\s|\s\/\s|:)\s*/).map(qsClean).filter(p => p && !/^\d{1,3}$/.test(p));
   let code = '', txt = [];
   parts.forEach(p => { if (!code && qsIsCode(p)) code = p; else txt.push(p); });
@@ -8802,7 +8810,10 @@ function qsParse(txt, defGss) {
     if (!s) return;
     const ci = s.indexOf(':'), sp = s.match(/\s*(?::|\s[-–—]\s)\s*/);
     const left = sp ? s.slice(0, sp.index) : s, right = sp ? s.slice(sp.index + sp[0].length) : '';
-    const leftGss = (QS_GSS_A.test(left.trim()) || QS_GSS_Z.test(left.trim()) || (QS_KVLINE.test(left.trim()) && gssKvOf(left))) && !QS_MOB.test(left);
+    // inside a GSS block, "GSS Road - Ramesh 98290 12345" (one feeder, its FI and mobile) is a feeder named "GSS Road", not a new GSS
+    const oneFdr = gss && QS_MOB.test(right) && !/[,;|:]|\s[-–—]\s|\s\/\s/.test(qsMob(right).rest);
+    const leftGss = (QS_GSS_A.test(left.trim()) || QS_GSS_Z.test(left.trim()) || (QS_KVLINE.test(left.trim()) && gssKvOf(left))) && !QS_MOB.test(left)
+      && !/feeder\.?$/i.test(left.trim()) && !oneFdr;
     if (leftGss || (ci >= 0 && !qsClean(s.slice(ci + 1)) && !QS_MOB.test(s) && !/^(f\.?i|in.?charge|lineman|mob)/i.test(s.trim()))) {
       const g = qsGssName(left); if (!g) { bad.push(s); return; }
       gss = g; last = null; noteKv(left, g);
@@ -9042,7 +9053,7 @@ function officeForm(edit, firstRun) {
       ${fldv('Sub-division (A.En. office)', 'ofAenA', aenA, '')}${fldv('Sub-division in Hindi', 'ofAenHi', o.aenHindi || '')}
       ${fldv('Your office — place only (e.g. Paota)', 'ofName', jenA, '', 'text')}${fldv('Your office in Hindi', 'ofHi', o.hindi || '')}
       ${fldv('Short name on signatures', 'ofDis', dis, '')}<div></div></div>
-    <p class="hint" style="margin:-4px 0 8px">The rate list is JVVNL SIR 1298 (30.11.2026). If your discom's rates differ, change them in Rate list.</p>
+    <p class="hint" style="margin:8px 0">The rate list is JVVNL SIR 1298 (30.11.2026). If your discom's rates differ, change them in Rate list.</p>
     <div class="card" style="margin:8px 0;background:var(--tint)"><div class="h4">How it will print</div><div id="ofPrev" class="small" style="line-height:1.8"></div></div>
     <label class="chk"><input type="checkbox" id="ofFi"${o.fi ? ' checked' : ''}><span>Feeder in-charge part (directory, outstanding, tasks)</span></label>
     <label class="chk"><input type="checkbox" id="ofVr"${o.vr ? ' checked' : ''}><span>VR and TFR part</span></label>
@@ -9603,7 +9614,7 @@ function rowQty(e, key, col, fallback) {
 function sldInfo(e) {
   if (e.type === 'c33') { const i = e.inp || {}, h = e.head || {}, C = c33Sld(e), c = String(i.cat == null ? 'LIP' : i.cat).trim();
     return { tot: { oh: C.ohLen, lt: 0, cable: C.cable, poles: C.sup }, canDraw: true, type: 'c33', kv: 33, segs: null, ug: C.m === 'UG', ou: C.m === 'OU', ul: C.m === 'UL', htLen: C.ohLen || C.ugLen, ugLen: C.ugLen,
-      tapNo: String((e.sld || {}).tapNo || '').trim(), applicant: h.applicant || '', load: `CD ${num(i.cd) || '___'} KVA${c ? ' (' + c + ')' : ''}`, locality: h.locality || '', feeder: h.feeder || '', gss: h.gss || '' }; }
+      tapNo: String((e.sld || {}).tapNo || '').trim(), applicant: h.applicant || '', load: `CD ${num(i.cd) || '___'} KVA${c ? ' (' + c + ')' : ''}`, locality: h.locality || '', feeder: fdrBase(h.feeder), gss: h.gss || '' }; }
   const i = e.type === 'sis' ? sisView(e) : (e.inp || {}), h = e.head || {};
   const ht = e.type === 'ht';
   const ug = i.htMode === 'UG' || (ht && num(i.cableLen) > 0);
@@ -9632,9 +9643,10 @@ function sldInfo(e) {
     poles: ht ? rowQty(e, 'pole9_200', 'ht', 2) : e.type === 'sis' ? num(info.linePoles) + num(info.dp) : ug ? 0 : is33(e) && i.sup === 'mix' ? (M => M.t36 + M.t42 + M.pcc)(supMix33(e)) : rowQty(e, is33(e) ? supKey33(i) : 'pole9_200', is33(e) ? 'req' : 'ht', num(info.linePoles) + num(info.dp)), dp: num(info.dp),
     ssPoles: e.type === 'sis' ? (ph === '3' && mount === 'D' ? 2 : 1) : rowQty(e, 'pole9_200', 'ss', num(info.ssPoles)), ltPoles: rowQty(e, 'pole9_200', 'lt', num(info.ltPoles)), type: e.type, dis: e.type === 'sh' ? num(i.dDist) : 0,
     preset: (e.opt && e.opt.preset) || '',
-    canDraw: !!(ht || e.type === 'sh' || htLen > 0 || kva > 0 || e.type === 'sis'), applicant: h.applicant || '', load: h.load || '', locality: h.locality || '', feeder: h.feeder || '', gss: h.gss || '' };
+    canDraw: !!(ht || e.type === 'sh' || htLen > 0 || kva > 0 || e.type === 'sis'), applicant: h.applicant || '', load: h.load || '', locality: h.locality || '', feeder: fdrBase(h.feeder), gss: h.gss || '' };
 }
 const pcs = n => (num(n) === 1 ? '1 No.' : num(n) + ' Nos');
+const fdrBase = n => String(n == null ? '' : n).trim().replace(/\s+feeder\.?$/i, '');   // "Demo Feeder" -> "Demo", so the drawing never says "Demo Feeder FEEDER"
 const poleW = n => `${pcs(n)} PCC pole${num(n) === 1 ? '' : 's'}`;
 const phW = p => (p === '1' ? 'single' : 'three');
 /* line material of an SIS / shifting stretch, as the estimate builds it */
@@ -11396,7 +11408,7 @@ function vrAfter(f) {
   else {                                               // same point: the KVA is added into that row
     const i = Math.max(0, at - 1), r = rows[i];
     if (!r) return null;
-    rows[i] = Object.assign({ d: r.d, k: r3(num(r.k) + num(p.kva)), n: 'P/P' }, r.b ? { b: 1 } : {});
+    rows[i] = Object.assign({ d: r.d, k: r3(num(r.k) + num(p.kva)), n: r.n ? r.n + ' + P/P' : 'P/P' }, r.b ? { b: 1 } : {}, r.c ? { c: r.c } : {});   // keep the DTC name and its own conductor, mark the added load
   }
   return { rows, calc: vrCalc(rows, f), at: p.mode === 'new' ? at : Math.max(0, at - 1) };
 }
@@ -11667,9 +11679,9 @@ function vrTitle(f, after) {
   if (vrIs33(f)) {
     const g = gssOf(f), gn = (g && g.gss) || f.gss || '', kv = (g && g.kv) || '';
     const p = VR.prop || {};
-    return `Vr of 33KV ${f.name} Feeder${gn ? ` Emanating From ${kv ? kv + ' ' : ''}S/S ${gn}` : ''}${after ? ` after applied ${p.name || 'proposed load'}` : ''}`;
+    return `Vr of 33KV ${fdrBase(f.name)} Feeder${gn ? ` Emanating From ${kv ? kv + ' ' : ''}S/S ${gn}` : ''}${after ? ` after applied ${p.name || 'proposed load'}` : ''}`;
   }
-  return `Vr of Existing 11 KV ${f.name} Feeder${after ? ' after proposed load' : ''}`; }
+  return `Vr of Existing 11 KV ${fdrBase(f.name)} Feeder${after ? ' after proposed load' : ''}`; }
 async function vrOut(asPdf) {
   const f = VR.cur, a = vrAfter(f);
   const specs = [vrSpec(f, f.rows, vrTitle(f, false))];
