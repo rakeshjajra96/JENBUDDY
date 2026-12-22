@@ -734,6 +734,10 @@ body.drwon .tour-hole,body.drwon .tour-tip{display:none}
 .drwb .drwhc ol{margin:0 0 10px;padding-left:22px;font-size:15px;line-height:1.45}
 .drwb .drwhc li{margin:4px 0}
 .drwb .drwhc .btn{width:100%;margin-top:6px}
+.drwsync{margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:#FFF6D6;color:#3A2E00;border:1px solid #F2D27A}
+.drwsync b{font-size:15px}
+.drwsync ul,.drwsyncl{margin:6px 0 8px;padding-left:20px;font-size:14.5px;line-height:1.5}
+.drwsync .btnrow{margin-top:6px}
 @media (orientation:landscape) and (max-height:560px){
   .drwb .drwbar{padding:4px 10px;padding-top:calc(4px + env(safe-area-inset-top))}
   .drwb .drwbtn,.drwb .drwdone{min-height:40px}
@@ -1078,7 +1082,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '22.12.2026 12:29';
+const APP_VERSION = '22.12.2026 22:48';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -10041,7 +10045,7 @@ function sldSheetUI(e) {
         ${photo ? '<button class="btn btn-sm btn-quiet" data-act="sldrot" data-dir="l" aria-label="Rotate left">⟲ Rotate</button><button class="btn btn-sm btn-quiet" data-act="sldrot" aria-label="Rotate right">Rotate ⟳</button><button class="btn btn-sm btn-danger" data-act="sldimgdel">Remove</button>' : ''}
         <label class="chk" style="margin:0"><input type="checkbox" data-act="sldscan"${x.scan !== false ? ' checked' : ''}><span>Keep only the drawing (removes paper, lines and shadows)</span></label></div>`
       : x.mode === 'draw' ? `${drwOk(x.drw) ? '' : '<p class="hint">Draw the SLD with your finger. Lines come out straight, and the board shows each step. It prints like the SLDs JenBuddy draws.</p>'}
-      <div class="btnrow"><button class="btn btn-sm ${drwOk(x.drw) ? 'btn-ink' : 'btn-volt'}" data-act="sldboard">${drwOk(x.drw) ? 'Change the drawing' : 'Open the drawing board'}</button></div>${drwSyncLine(e, x)}`
+      <div class="btnrow"><button class="btn btn-sm ${drwOk(x.drw) ? 'btn-ink' : 'btn-volt'}" data-act="sldboard">${drwOk(x.drw) ? 'Change the drawing' : 'Open the drawing board'}</button></div>${drwSyncLine(e, x)}${drwEstLine(e, x)}`
       : x.mode === 'auto' && !s.canDraw ? '<p class="hint">This estimate has no line or S/S to draw from — use a photo or leave the space blank.</p>' : ''}
     ${e.type === 'sh' && x.mode === 'auto' ? `<div class="f"><span>New route</span><div class="seg3">
         <button class="${x.route !== 'V' ? 'on' : ''}" data-act="sldroute" data-r="U">Round the plot (3 sides)</button>
@@ -11114,6 +11118,10 @@ const SLD_ACTS = {
   sldmode: (t, d) => { const e = App.est; sldGrab(); const x = e.sld || (e.sld = {}), was = x.mode; x.mode = d.m; touch(); sldSheetUI(e);
     if (d.m === 'draw' && was !== 'draw' && !drwOk(x.drw)) drwOpen(); },              // nothing drawn yet: straight to the board
   sldboard: () => drwOpen(),
+  drwsync: () => { const e = App.est; sldGrab(); drwSyncAsk(e); },
+  drwsyncgo: () => drwSyncDo(App.est, !!(document.getElementById('drwRe') || {}).checked),
+  drwredo: () => { sldGrab(); drwOpen({ fromEst: true }); },
+  drwfitp: () => { const e = App.est; sldGrab(); const x = e.sld || {}, f = drwFitPoles(x.drw, e); if (f) { x.drw = f; touch(); toast('The pole marks now match the estimate'); } sldSheetUI(e); },
   sldroute: (t, d) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).route = d.r; touch(); sldSheetUI(e); },
   sldscan: async (t) => { const e = App.est; sldGrab(); (e.sld || (e.sld = {})).scan = t.checked; touch();
     const raw = App.sldRaw && App.sldRaw[e.id];
@@ -11150,6 +11158,7 @@ const DRW_SEG = [['oh', 'New line'], ['lt', 'LT line'], ['ug', 'U/G cable'], ['e
 const DRW_NODE = [['pt', 'Plain point'], ['pole', 'New pole'], ['epole', 'Existing pole'], ['tap', 'Tapping pole'], ['dp', 'DP set'], ['tf', 'T/F S/S'],
   ['cut', 'Cut point'], ['ring', 'New purpose pole'], ['load', 'Load'], ['gss', 'GSS'], ['txt', 'Words only']];
 const drwNew = k => k === 'oh' || k === 'lt' || k === 'ug';
+const DRW_TN = ['pole', 'cut', 'ring', 'dp'];                 // points where the new line can make an L turn
 const drwHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function drwOk(d) { return !!(d && typeof d === 'object' && Array.isArray(d.n) && Array.isArray(d.g) && (d.n.length || d.g.length)); }
 /* a saved drawing read safely: anything broken is dropped, never an error */
@@ -11161,6 +11170,7 @@ function drwClean(d) {
     if (!n || !isFinite(n.x) || !isFinite(n.y) || !isFinite(n.i) || ids.has(+n.i)) return; ids.add(+n.i);
     const m = { i: +n.i, x: Math.min(DRW_W, Math.max(0, +n.x)), y: Math.min(DRW_H, Math.max(0, +n.y)), k: kN.has(n.k) ? n.k : 'pt', l: n.l ? ptClean(n.l) : '', s: ['r', 'l', 'a', 'b'].includes(n.s) ? n.s : 'r' };
     if (n.t != null) m.t = String(n.t).slice(0, 60);
+    if (n.tn && DRW_TN.includes(m.k)) m.tn = 1;
     o.n.push(m);
   });
   (Array.isArray(d.g) ? d.g : []).forEach(g => {
@@ -11351,25 +11361,403 @@ function drwSyncLine(e, x) {
   return `<p class="warnline">${esc([noL.length ? `The note sheet speaks of ${pw(noL)}, not named on the drawing.` : '', noN.length ? `The drawing has ${pw(noN)}, not in the note sheet.` : ''].filter(Boolean).join(' '))}</p>`;
 }
 
+/* ---------- the drawing made from the estimate ----------
+   The board opens with the SLD of the estimate already on it, as points and lines the J.En. can drag, change, add to or
+   rub out: the existing feeder (solid), the new line dotted (poles as points to drag when there are a few, else a count on
+   the line), the U/G cable, the T/F, metering and load; line shifting has A and B on the feeder, the stretch between
+   them to dismantle (solid, struck through) and the new route round the premises (dotted). id0: ids start there, so a
+   drawing made again never takes the ids (and names) of the one it replaces. */
+function drwFromEst(e, id0) {
+  let s = null; try { s = sldInfo(e); } catch (er) { s = null; }
+  const d = { v: 1, n: [], g: [], nid: Math.max(1, Math.round(num(id0)) || 1) }, h = e.head || {}, x = e.sld || {}, kv = drwKv(e), W = drwWant(e, s);
+  const N = drwMkN(d), G = drwMkG(d);
+  const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const legs = (nodes, k, lens, poles) => drwLegs(d, nodes, k, lens, poles);
+  const fname = `${kv} ${fdrBase(h.feeder) || ''} FEEDER`.replace(/\s+/g, ' ').toUpperCase();
+  // ----- line shifting: A and B on the feeder, A to B comes out, the new route goes round the premises -----
+  if (e.type === 'sh') {
+    const i = e.inp || {}, P = shPts(x), mode = i.htMode === 'UG' ? 'UG' : i.htMode === 'OU' ? 'OU' : 'OH', V = x.route === 'V';
+    const dLen = num(i.dDist), ohLen = mode === 'UG' ? 0 : num(i.htDist), ugLen = mode === 'OH' ? 0 : num(i.ugLen);
+    const LY = 66, ax = 192, bx = 388, RY = 168;
+    const gss = N(45, LY, 'gss', { s: 'b' }), end = N(505, LY, 'pt');
+    const A = N(ax, LY, mode === 'UG' ? 'cut' : 'epole', { l: P.A }), B = N(bx, LY, mode === 'OH' ? 'epole' : 'cut', { l: P.B });
+    G(gss, A, 'ex', { t: fname }); G(B, end, 'ex');
+    G(A, B, 'dis', { len: dLen || '', p: W.dis });
+    const np = W.oh;
+    let ns = [notesSafe(e, x)].flat(); const needC = ns.some(t => ptToks(t).includes(P.C)), kva = shSS(i, e.opt) ? num(i.tfKVA) : 0;
+    const corner = mode === 'OH' ? 'pole' : 'pt', tq = mode === 'OH' ? Math.max(0, Math.floor(num(i.turns))) : 0;
+    let route, C = null;
+    if (V) { C = N((ax + bx) / 2, RY - 20, mode === 'UG' ? 'pt' : mode === 'OU' ? 'ring' : 'pole', { l: P.C }); route = [A, C, B]; }
+    else {
+      const P1 = N(ax, RY, mode === 'OU' ? 'ring' : corner), P2 = N(bx, RY, corner);
+      route = [A, P1, P2];
+      if (needC || kva) { C = N(bx, (LY + RY) / 2, corner, { l: P.C }); route.push(C); }
+      route.push(B);
+      N((ax + bx) / 2 - 52, (LY + RY) / 2, 'txt', { t: "APPLICANT'S PREMISES" });
+    }
+    (V ? [C] : route.slice(1, 3)).slice(0, tq).forEach(n => { if (n && n.k === 'pole') n.tn = 1; });     // the L turns at the bends of the route
+    const sg = tq ? turnSegs(i, ohLen) : null, sides = String(x.sides || '').split(/[^0-9.]+/).map(num).filter(v => v > 0);
+    /* lengths along the route, never made up: each stretch between L turns when the turn distances are typed, else each
+       side when the sides are typed (SLD screen), else the total on the longest piece; L turns with no distances: none */
+    const lensFor = (rt, L, k) => {
+      const dd = rt.slice(1).map((n, j) => dist(rt[j], n)), out = dd.map(() => '');
+      const put = (pc, v) => { if (!(num(v) > 0) || !pc.length) return; const j = pc.reduce((a2, b2) => (dd[b2] > dd[a2] ? b2 : a2), pc[0]); out[j] = r3(num(v)); };
+      const split = brk => { const parts = []; let cur = []; dd.forEach((w, j) => { cur.push(j); if (brk(rt[j + 1]) || j === dd.length - 1) { parts.push(cur); cur = []; } }); return parts; };
+      if (k === 'oh' && sg) { const parts = split(n => n.tn); parts.forEach((pc, q) => put(pc, q < parts.length - 1 ? sg[q] : r3(sg.slice(q).reduce((a2, b2) => a2 + b2, 0)))); return out; }
+      if (k === 'oh' && tq) return out;
+      const sd = split(n => rt.indexOf(n) > 0 && n !== B && !(n === C && !V));      // the sides of the route, bend to bend (round the plot, C sits on a side)
+      if (sides.length === sd.length && Math.abs(sides.reduce((a2, b2) => a2 + b2, 0) - num(L)) < 0.5) { sd.forEach((pc, q) => put(pc, sides[q])); return out; }
+      put(dd.map((w, j) => j), L); return out;
+    };
+    if (mode === 'OU') {                                 // overhead to the first bend, cable on from there
+      const oh = route.slice(0, 2), ug = route.slice(1);
+      legs(oh, 'oh', [ohLen], np);
+      legs(ug, 'ug', lensFor(ug, ugLen, 'ug'), 0);
+    } else {
+      const k = mode === 'UG' ? 'ug' : 'oh', L = mode === 'UG' ? ugLen : ohLen;
+      legs(route, k, lensFor(route, L, k), np);
+    }
+    if (kva && C) { const tf = N(Math.min(DRW_W - 40, C.x + 86), C.y, 'tf'); G(C, tf, 'oh', { p: 0 }); }
+    return d;
+  }
+  // ----- every other estimate: GSS and feeder across the top, the new line down from the tapping pole -----
+  const FY = 24, TFY = 150, tx = 210;
+  const gss = N(50, FY, 'gss', { s: 'b' }), end = N(505, FY, 'pt');
+  if (!s || !s.canDraw) { G(gss, end, 'ex', { t: fname }); return d; }
+  const hi = e.inp || {}, hOH = s.ht ? num(hi.htDist) : 0, hUG = s.ht ? num(hi.cableLen) : 0;
+  const ouLike = !!((s.ou && num(s.htLen)) || (s.ht && hOH && hUG));        // overhead first, then the cable (HT: line, then the service cable)
+  const tap = N(tx, FY, s.ug && s.ugTap && !ouLike ? 'ring' : 'tap', s.takeoff === 'N' && (!s.ug || ouLike) ? { t: 'NEW TAPPING POINT' } : {});
+  G(gss, tap, 'ex', { t: fname }); G(tap, end, 'ex');
+  const meter = !s.kva && (s.ht || s.type === 'c33');
+  const endK = s.kva ? 'tf' : 'pt', endY = meter ? TFY - 28 : TFY;
+  const endO = s.kva ? (s.oldKVA ? { t: `${s.kva} KVA (IN PLACE OF ${s.oldKVA} KVA)` } : s.nTF > 1 ? { t: `${s.nTF} x ${s.kva} KVA` } : {})
+    : meter ? { t: s.type === 'c33' ? '33 KV CT-PT SET + HT TVM' : 'CT-PT SET + HT TVM' } : {};
+  const htLen = num(s.htLen), ugLen = num(s.ugLen), ohL = ouLike ? (s.ht ? hOH : htLen) : htLen;
+  // the L turns where the estimate has them; with no distances typed they are spread evenly until the J.En. types them
+  const tq = Math.max(0, Math.floor(num(hi[e.type === 'sis' ? 'nlTurns' : 'turns'])));
+  let segs = s.type === 'c33' ? (s.ou || (!s.ug && !s.ul) ? turnSegs(hi, num(hi.htDist)) : null) : s.segs, segsReal = Array.isArray(segs) && segs.length > 1;
+  if (!segsReal && tq > 0 && tq <= 6 && ohL > 0 && (ouLike || !s.ug)) {      // where the turns stand is not typed: drawn evenly, with no lengths made up
+    const q = Math.floor(ohL / (tq + 1)); segs = q > 0 ? Array.from({ length: tq + 1 }, (v, j) => (j < tq ? q : r3(ohL - q * tq))) : null; }
+  if (!(Array.isArray(segs) && segs.length > 1)) segs = null;
+  const segL = segsReal ? segs : [];
+  let arrH = false;                                     // the line comes into its end sideways: what follows (LT line, MIP box) carries on that way
+  const turnRun = (sg, yEnd, last) => {                 // the line with its L turns, to scale, ending at the point made by last()
+    const sumV = sg.filter((v, j) => j % 2 === 0).reduce((a, b) => a + b, 0) || 1, sumH = sg.filter((v, j) => j % 2 === 1).reduce((a, b) => a + b, 0) || 1;
+    const lastH = sg.length % 2 === 0, need = s.mip ? 251 : (!meter && num(s.ltLen)) ? 180 : 60, uMax = lastH && yEnd === endY ? Math.max(tx + 50, DRW_W - need) : DRW_W - 60;
+    if (lastH && yEnd === endY) arrH = true;
+    const kv2 = (yEnd - FY) / sumV, kh = (uMax - 10 - tx) / sumH;
+    let u = tx, v = FY; const nodes = [tap];
+    sg.forEach((L, j) => {
+      const step = Math.max(18, L * (j % 2 === 0 ? kv2 : kh));
+      if (j % 2 === 0) v = Math.min(yEnd, v + step); else u = Math.min(uMax, u + step);
+      nodes.push(j === sg.length - 1 ? last(u, v) : N(u, v, 'pole', { tn: 1 }));
+    });
+    return nodes;
+  };
+  let E = null;
+  if (ouLike) {
+    const ugL = (s.ht ? hUG : ugLen) || '';
+    if (segs) { const nodes = turnRun(segs, 96, (u, v) => N(u, v, 'cut')), cut = nodes[nodes.length - 1]; legs(nodes, 'oh', segL, W.oh); E = N(cut.x, endY, endK, endO); G(cut, E, 'ug', { len: ugL }); }
+    else { const cut = N(tx, 88, 'cut'); legs([tap, cut], 'oh', [ohL], W.oh); E = N(tx, endY, endK, endO); G(cut, E, 'ug', { len: ugL }); }
+  }
+  else if (s.ug) { E = N(tx, endY, endK, endO); G(tap, E, 'ug', { len: htLen || ugLen || '' }); }
+  else if (htLen && segs) { const nodes = turnRun(segs, endY, (u, v) => (E = N(u, v, endK, endO))); legs(nodes, 'oh', segL, W.oh); }
+  else if (htLen) { E = N(tx, endY, endK, endO); legs([tap, E], 'oh', [htLen], W.oh); }
+  else if (s.kva) { E = N(tx, 96, endK, endO); G(tap, E, 'oh', { len: num(s.jumper) || '', p: 0, t: 'JUMPER' }); }
+  if (!E) return d;
+  if (meter) {                                          // HT / 33 KV: metering, the consumer's own T/F, the load
+    const tf = N(E.x, Math.min(DRW_H - DRW_KEY - 24, E.y + 52), 'tf', { t: "CONSUMER'S T/F" }); G(E, tf, 'ex');
+    const ld = N(E.x + (E.x + 120 <= DRW_W - 20 ? 112 : -112), tf.y, 'load'); G(tf, ld, 'ex');
+  } else if (s.mip) {                                  // MIP: armoured cable to the MIP box, then the load
+    const dir = arrH || E.x + 270 <= DRW_W ? 1 : -1, m = s.mip;
+    const box = N(E.x + dir * 160, E.y, 'pt', { t: ['MIP BOX', m.ct ? 'LT CT' : '', m.lttvm ? 'LT TVM' : ''].filter(Boolean).join(' + '), s: 'b' });
+    G(E, box, 'lt', { len: m.cable || '', p: 0, t: 'LT ARMD CABLE' }); const ld = N(E.x + dir * 245, E.y, 'load'); G(box, ld, 'ex');
+  } else if (num(s.ltLen)) {                           // LT line out of the S/S to the load
+    const dir = arrH || E.x + 170 <= DRW_W ? 1 : -1, ld = N(E.x + dir * 160, E.y, 'load');
+    legs([E, ld], 'lt', [num(s.ltLen)], W.lt);
+  } else { const ld = N(E.x, Math.min(DRW_H - DRW_KEY - 18, E.y + 56), 'load'); G(E, ld, 'ex'); }
+  return d;
+}
+/* makers of points and lines in a drawing object (ids follow on from d.nid) */
+function drwMkN(d) { return (u, v, k, o) => { const n = Object.assign({ i: d.nid++, x: Math.round(Math.min(DRW_W - 6, Math.max(6, u))), y: Math.round(Math.min(DRW_H - DRW_KEY - 4, Math.max(6, v))), k: k || 'pt', l: '', s: 'r' }, o || {}); d.n.push(n); return n; }; }
+function drwMkG(d) { return (a, b, k, o) => { const g = Object.assign({ i: d.nid++, a: a.i, b: b.i, k, len: '', p: '', t: '', f: 0 }, o || {}); d.g.push(g); return g; }; }
+/* a line through the given points: corner poles count; the rest of the poles spread by length (up to 10 as points
+   to drag, more as a count on each part); each straight part carries its length (and its words, xs) on its middle piece */
+function drwLegs(d, nodes, k, lens, poles, xs) {
+  const N = drwMkN(d), G = drwMkG(d), dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const dl = nodes.slice(1).map((n, j) => dist(nodes[j], n)), T = dl.reduce((a, b) => a + b, 0), pk = k === 'oh' || k === 'lt';
+  const corner = nodes.slice(1, -1).filter(n => n.k === 'pole' || n.k === 'ring' || n.k === 'dp').length, free = pk ? Math.max(0, Math.round(num(poles)) - corner) : 0;
+  const raw = dl.map(v => free * v / T), cnt = raw.map(Math.floor), left = free - cnt.reduce((a, b) => a + b, 0);
+  raw.map((r, j) => [r - cnt[j], j]).sort((p, q) => q[0] - p[0]).slice(0, left).forEach(([, j]) => cnt[j]++);
+  const many = free > 10;
+  nodes.slice(1).forEach((B, j) => {
+    const A = nodes[j], L = lens[j] || '', c = cnt[j], X = (xs && xs[j]) || {}, lab = o => Object.assign(o, X.t ? { t: X.t, f: X.f ? 1 : 0 } : {});
+    if (many || !c) { G(A, B, k, lab({ len: L, p: pk ? c : '' })); return; }
+    let prev = A; const mid = Math.floor(c / 2);
+    for (let q = 1; q <= c + 1; q++) { const nx = q <= c ? N(A.x + (B.x - A.x) * q / (c + 1), A.y + (B.y - A.y) * q / (c + 1), 'pole') : B; G(prev, nx, k, q - 1 === mid ? lab({ p: 0, len: L }) : { p: 0, len: '' }); prev = nx; }
+  });
+}
+/* the pole marks the estimate asks for: on the new line's main run, on the LT line, and on the line to dismantle */
+function drwWant(e, s) {
+  const o = { oh: 0, lt: 0, dis: 0 }, span = drwSpan(e);
+  if (s === undefined) { try { s = sldInfo(e); } catch (er) { s = null; } }
+  if (e.type === 'sh') {
+    const i = e.inp || {}, mode = i.htMode === 'UG' ? 'UG' : i.htMode === 'OU' ? 'OU' : 'OH', ohLen = mode === 'UG' ? 0 : num(i.htDist), dLen = num(i.dDist), dSpan = is33(e) ? (num(i.dSpan) || 50) : span;
+    if (ohLen) { let np = 0;
+      try { const li = (e.info && e.info.linePoles != null) ? e.info : buildLineParts(Object.assign({ htDist: ohLen, htPhase: i.htPhase, turns: i.turns, takeoff: i.takeoff, withSS: shSS(i, e.opt), tfKVA: i.tfKVA, mount: i.mount, withTF: false, fuse: false }, taOf(i)), App.settings.norms).info; np = num(li.linePoles) + num(li.dp); } catch (er) { np = 0; }
+      o.oh = np || Math.max(0, Math.ceil(ohLen / span) - 1); }
+    const nd = is33(e) && i.dKv !== '11' ? Math.max(1, Math.ceil((dLen || 2 * dSpan) / dSpan - 1e-9) - 1) : Math.max(1, Math.round((dLen || 2 * dSpan) / dSpan) - 1);
+    o.dis = Math.min(nd, 12);
+    return o;
+  }
+  if (!s || !s.canDraw) return o;
+  const hi = e.inp || {}, hOH = s.ht ? num(hi.htDist) : 0, hUG = s.ht ? num(hi.cableLen) : 0, ouLike = !!((s.ou && num(s.htLen)) || (s.ht && hOH && hUG));
+  const sp = s.type === 'c33' ? num((s.tot || {}).poles) : num(s.poles);        // 33 KV connection: its towers / poles
+  o.oh = ouLike ? Math.max(0, sp - 1) : s.ug ? 0 : num(s.htLen) ? sp : 0;
+  o.lt = !s.mip && num(s.ltLen) ? num(s.ltPoles) : 0;
+  return o;
+}
+
+/* ---------- the drawing and the estimate, both ways ----------
+   As in the staking tools of power utilities, the sketch is the design: what the J.En. changes on the drawing — a line's
+   length, an L turn (the new line bending at a pole), a U/G cable, the LT line, the length to dismantle, the T/F size in
+   its box — can be carried into the estimate, which is then built again (poles, cut points, stays … by the usual norms),
+   and the pole marks on the drawing follow the estimate. Nothing changes in the estimate unless the J.En. says so. */
+const drwJumper = g => /JUMPER/i.test(g.t || '');
+function drwJmp(d) {
+  const at = id => d.g.filter(g => g.a === id || g.b === id), kind = id => (d.n.find(n => n.i === id) || {}).k, out = new Set();
+  d.g.forEach(g => { if (drwJumper(g)) { out.add(g.i); return; }
+    if (g.k !== 'oh' || num(g.len) || num(g.p)) return;
+    [[g.a, g.b], [g.b, g.a]].forEach(([t, o]) => { if (kind(t) === 'tf' && at(t).length === 1 && at(o).length >= 3) out.add(g.i); }); });
+  return out;
+}
+/* the stretches of new line a length belongs to: pieces joined through plain span poles (or plain points) are one stretch */
+function drwRuns(d) {
+  const byId = new Map(d.n.map(n => [n.i, n])), at = id => d.g.filter(g => g.a === id || g.b === id), seen = new Set(), runs = [];
+  const through = (id, k) => { const n = byId.get(id), gs = at(id); return !!n && gs.length === 2 && gs.every(g => g.k === k) && (n.k === 'pole' || n.k === 'pt') && !n.tn && !n.l && !(n.t != null && n.t !== ''); };
+  const J = drwJmp(d);
+  d.g.filter(g => drwNew(g.k) && !J.has(g.i)).forEach(g0 => {
+    if (seen.has(g0.i)) return; seen.add(g0.i); const run = [g0];
+    [g0.a, g0.b].forEach(start => { let id = start, prev = g0;
+      while (through(id, g0.k)) { const nx = at(id).find(g => g !== prev); if (!nx || seen.has(nx.i)) break; seen.add(nx.i); run.push(nx); prev = nx; id = nx.a === id ? nx.b : nx.a; } });
+    runs.push({ k: g0.k, gs: run, len: r3(run.reduce((a, g) => a + num(g.len), 0)) });
+  });
+  return runs;
+}
+/* stretches still wanting a length — a short link with no poles from the line to a T/F, off the main run, is a jumper */
+function drwNoLen(d, e) {
+  const byId = new Map(d.n.map(n => [n.i, n])), P = drwPath(d, 'oh', e), main = new Set(P ? P.gs.map(g => g.i) : []), span = drwSpan(e);
+  return drwRuns(d).filter(r => !(r.len > 0) && !(r.k === 'oh' && !r.gs.some(g => main.has(g.i)) && r.gs.every(g => !drwPoles(g, span))
+    && r.gs.some(g => [g.a, g.b].some(id => (byId.get(id) || {}).k === 'tf'))));
+}
+/* how far a line bends at a point between its two pieces (of kind k), in degrees; 0 = straight on */
+function drwBend(d, id, k) {
+  const n = d.n.find(q => q.i === id); if (!n) return 0;
+  const gs = d.g.filter(g => (g.a === id || g.b === id) && (!k || g.k === k)); if (gs.length !== 2) return 0;
+  const o = gs.map(g => d.n.find(q => q.i === (g.a === id ? g.b : g.a))); if (!o[0] || !o[1]) return 0;
+  let t = Math.abs(Math.atan2(o[1].y - n.y, o[1].x - n.x) - Math.atan2(n.y - o[0].y, n.x - o[0].x)) * 180 / Math.PI;
+  if (t > 180) t = 360 - t; return t;
+}
+/* the main run of one kind of line: the longest way through its pieces, starting at the end on the feeder */
+function drwPath(d, k, e) {
+  const J = drwJmp(d), gs = d.g.filter(g => g.k === k && !J.has(g.i)); if (!gs.length) return null;
+  const byId = new Map(d.n.map(n => [n.i, n])), adj = new Map();
+  gs.forEach(g => [[g.a, g.b], [g.b, g.a]].forEach(([p, q]) => { if (!byId.has(p) || !byId.has(q)) return; if (!adj.has(p)) adj.set(p, []); adj.get(p).push({ g, to: q }); }));
+  if (!adj.size) return null;
+  const len = g => { const A = byId.get(g.a), B = byId.get(g.b); return Math.hypot(A.x - B.x, A.y - B.y); };
+  const far = s0 => { let best = { w: -1, ids: [s0], gs: [] }, steps = 0;
+    const go = (id, w, ids, used) => { if (++steps > 5000) return; if (w > best.w) best = { w, ids: ids.slice(), gs: used.slice() };
+      (adj.get(id) || []).forEach(({ g, to }) => { if (used.includes(g) || ids.includes(to)) return; ids.push(to); used.push(g); go(to, w + len(g), ids, used); ids.pop(); used.pop(); }); };
+    go(s0, 0, [s0], []); return best; };
+  const keys = [...adj.keys()], ends = keys.filter(id => adj.get(id).length === 1);
+  const p1 = far(ends.length ? ends[0] : keys[0]), p2 = far(p1.ids[p1.ids.length - 1]);
+  let ids = p2.ids, pcs = p2.gs; if (!pcs.length) return null;
+  const P = e && e.type === 'sh' ? shPts(e.sld || {}) : null;
+  const onF = id => { const n = byId.get(id); return n.k === 'tap' || n.k === 'gss' || d.g.some(g => (g.a === id || g.b === id) && (g.k === 'ex' || g.k === 'dis')); };
+  const score = id => { const n = byId.get(id); return (P && n.l === P.A ? 8 : 0) - (P && n.l === P.B ? 8 : 0) + (n.k === 'tap' ? 4 : 0) + (onF(id) ? 2 : 0); };
+  const A = byId.get(ids[0]), B = byId.get(ids[ids.length - 1]), sa = score(A.i), sb = score(B.i);
+  if (sb > sa || (sb === sa && (B.y < A.y - 1 || (Math.abs(B.y - A.y) <= 1 && B.x < A.x)))) { ids = ids.slice().reverse(); pcs = pcs.slice().reverse(); }
+  return { ids, gs: pcs, nodes: ids.map(id => byId.get(id)) };
+}
+/* pole marks along a main run: its inside poles and the poles counted on its pieces */
+function drwPathPoles(d, P, e) {
+  const span = drwSpan(e);
+  return P.nodes.slice(1, -1).filter(n => n.k === 'pole' || n.k === 'ring' || n.k === 'dp').length + P.gs.reduce((a, g) => a + drwPoles(g, span), 0);
+}
+/* what a drawing says for the estimate */
+function drwRead(d0, e) {
+  const d = drwClean(d0), J = drwJmp(d), sum = k => r3(d.g.filter(g => g.k === k && !J.has(g.i)).reduce((a, g) => a + num(g.len), 0));
+  const o = { oh: sum('oh'), ug: sum('ug'), lt: sum('lt'), dis: sum('dis'), turns: 0, ta: [], kva: null, gap: [], has: {} };
+  ['oh', 'ug', 'lt', 'dis'].forEach(k => { o.has[k] = d.g.some(g => g.k === k && !J.has(g.i)); });
+  const P = drwPath(d, 'oh', e);
+  if (P) {
+    const last = P.nodes.length - 1, key = P.nodes.map((n, j) => j > 0 && j < last && !!n.tn && DRW_TN.includes(n.k));
+    let run = 0, part = 0, ok = true; const ta = [];
+    P.gs.forEach((g, j) => { const L = num(g.len); run += L; part += L;
+      if (key[j + 1] || j === P.gs.length - 1) { if (!(part > 0)) ok = false; if (key[j + 1]) ta.push(r3(run)); part = 0; } });
+    o.turns = ta.length; o.ta = ok && o.turns <= 6 ? ta : null;
+    if (!ok) o.gap.push('oh');
+  }
+  if (o.has.ug && !o.ug) o.gap.push('ug');
+  if (o.has.lt && !o.lt) o.gap.push('lt');
+  const newN = new Set(); d.g.forEach(g => { if (drwNew(g.k)) { newN.add(g.a); newN.add(g.b); } });
+  d.n.some(n => { if (n.k !== 'tf' || n.t == null || !newN.has(n.i)) return false; const m = String(n.t).match(/(\d+(?:\.\d+)?)\s*KVA/i); if (!m) return false; o.kva = num(m[1]); return true; });
+  o.ohKnown = !o.gap.includes('oh');                   // every stretch of the new line has its length: the total can be trusted
+  o.mode = o.has.oh && o.ug > 0 ? 'OU' : o.ug > 0 ? 'UG' : o.has.oh ? 'OH' : '';
+  return o;
+}
+/* which inputs of an estimate a drawing can change */
+function drwFields(e) {
+  const i = e.inp || {}, t = e.type;
+  if (t === 'nc' || t === 'cm' || t === 'mip') { const ph = (t === 'cm' ? i.phase : i.htPhase) === '1' ? '1' : '3';
+    return { oh: 'htDist', ug: 'ugLen', lt: t === 'mip' ? 'ltCable' : 'ltDist', turns: 'turns', ta: 'ta', modes: ['OH', 'UG', 'OU'], kva: i.withSS !== false ? 'tfKVA' : '', kvas: t === 'mip' ? [16, 25, 40, 63, 100] : TF_KVA[ph] }; }
+  if (t === 'sh') return { oh: 'htDist', ug: 'ugLen', lt: 'ltDist', dis: 'dDist', turns: 'turns', ta: 'ta', modes: ['OH', 'UG', 'OU'], kva: !is33(e) && shSS(i, e.opt) ? 'tfKVA' : '', kvas: TF_KVA[i.htPhase === '1' ? '1' : '3'] };
+  if (t === 'ht') return { oh: 'htDist', ug: 'cableLen', turns: 'turns', ta: 'ta' };
+  if (t === 'c33') return { oh: 'htDist', ug: 'ugLen', turns: 'turns', ta: 'ta', modes: ['OH', 'UG', 'OU'] };
+  if (t === 'sis') return { oh: 'nlHT', lt: 'nlLT', dis: 'dlHT', turns: 'nlTurns', ta: 'nta' };
+  return null;
+}
+/* what the drawing would change in the estimate: only what was changed on the drawing (the drawing the estimate makes
+   itself reads the same, so it is the yardstick), and never a value the estimate has already */
+function drwDiff(e, d) {
+  const F = drwFields(e); if (!F || !drwOk(d)) return [];
+  let cur, base; try { cur = drwRead(d, e); base = drwRead(drwFromEst(e), e); } catch (er) { return []; }
+  const i = e.inp || {}, out = [], m0 = F.modes ? (e.type === 'c33' ? c33Mode(i) : (i.htMode || 'OH')) : '';
+  let m1 = m0;
+  const uses = (m, k) => !F.modes || (k === 'oh' ? m === 'OH' || m === 'OU' : m === 'UG' || m === 'OU');
+  if (F.modes && cur.mode && cur.mode !== base.mode && F.modes.includes(cur.mode) && cur.mode !== m0 && (!uses(cur.mode, 'oh') || uses(m0, 'oh') || (cur.ohKnown && cur.oh > 0))) {
+    out.push({ k: 'mode', path: 'htMode', from: m0, to: cur.mode }); m1 = cur.mode; }
+  const add = (k, path, to, zero) => { const from = num(i[path]); if (!(to > 0 || (zero && to === 0)) || Math.abs(from - to) < 1e-6) return;
+    out.push({ k, path, from: k === 'oh' || k === 'ug' ? (uses(m0, k) ? from : 0) : from, to }); };
+  if (F.oh && uses(m1, 'oh') && cur.ohKnown && (cur.oh !== base.oh || m1 !== m0)) add('oh', F.oh, cur.oh);
+  if (F.ug && uses(m1, 'ug') && (cur.ug !== base.ug || m1 !== m0)) add('ug', F.ug, cur.ug);
+  if (F.turns && uses(m1, 'oh')) {
+    const tn = Math.max(0, Math.floor(num(i[F.turns]))), tas = []; for (let q = 1; q <= Math.min(tn, 6); q++) tas.push(num(i[F.ta + q]));
+    const eTa = !tn ? [] : turnSegs(Object.assign({ turns: tn }, F.ta === 'nta' ? ntaOf(i) : taOf(i)), num(i[F.oh])) ? tas : null;
+    const same = (p, q) => JSON.stringify(p) === JSON.stringify(q);
+    if ((cur.turns !== base.turns || (cur.ta && !same(cur.ta, base.ta))) && (cur.turns !== tn || (cur.ta && !same(cur.ta, eTa))))
+      out.push({ k: 'turns', path: F.turns, taKey: F.ta, from: { n: tn, ta: eTa }, to: { n: cur.turns, ta: cur.ta } });
+  }
+  if (F.lt && cur.lt !== base.lt) add('lt', F.lt, cur.lt, !cur.has.lt);
+  if (F.dis && cur.dis !== base.dis) add('dis', F.dis, cur.dis, !cur.has.dis);
+  if (F.kva && cur.kva != null && cur.kva !== base.kva && cur.kva !== num(i[F.kva])) {
+    if (F.kvas.includes(cur.kva)) out.push({ k: 'kva', path: F.kva, from: num(i[F.kva]), to: cur.kva });
+    else out.push({ k: 'note', t: `${cur.kva} KVA written in the T/F box is not a size here (${F.kvas.join(', ')} KVA) — the T/F was left as it is.` });
+  }
+  if (cur.gap.some(k => !base.gap.includes(k))) out.push({ k: 'note', t: 'Some red lines have no length yet — tap each and type its length to carry it into the estimate.' });
+  return out;
+}
+function drwDiffTxt(c, e) {
+  const M = { OH: 'Overhead', UG: 'U/G cable', OU: 'Overhead + U/G cable', UL: 'No new line' }, m = v => `${num(v)} m`;
+  const tw = (t, est) => (t.n ? `${t.n}${t.ta && t.ta.length ? ' (at ' + t.ta.map(v => num(v) + ' m').join(', ') + ')' : est ? ' (distances not typed)' : ' (stretch lengths not typed on the drawing)'}` : 'none');
+  if (c.k === 'mode') return `Line type: ${M[c.from] || c.from} → ${M[c.to] || c.to}`;
+  if (c.k === 'oh') return `${drwKv(e)} line: ${m(c.from)} → ${m(c.to)}`;
+  if (c.k === 'ug') return `U/G cable: ${m(c.from)} → ${m(c.to)}`;
+  if (c.k === 'lt') return `${e.type === 'mip' ? 'LT armoured cable' : 'LT line'}: ${m(c.from)} → ${m(c.to)}`;
+  if (c.k === 'dis') return `Line to dismantle: ${m(c.from)} → ${m(c.to)}`;
+  if (c.k === 'kva') return `Transformer: ${num(c.from)} KVA → ${c.to} KVA`;
+  if (c.k === 'turns') return `L turns: ${tw(c.from, 1)} → ${tw(c.to)}`;
+  return c.t || '';
+}
+function drwApply(e, list) {
+  const i = e.inp || (e.inp = {});
+  list.forEach(c => {
+    if (c.k === 'note') return;
+    if (c.k === 'turns') { i[c.path] = c.to.n; for (let q = 1; q <= 6; q++) i[c.taKey + q] = c.to.ta && q <= c.to.n ? c.to.ta[q - 1] : ''; return; }
+    i[c.path] = c.to;
+    if (c.k === 'kva') { const r = tfRuleInfo(e); i.tfMan = !!(r && r.kva && num(c.to) !== r.kva); }
+  });
+}
+/* the pole marks follow the estimate: on each main run the marks that only stand for a span go, and the estimate's count
+   is spread again by length; ends, bends, L turns, named points and junctions stay. null: nothing to change */
+function drwFitPoles(d0, e) {
+  if (!drwOk(d0)) return null;
+  const d = drwClean(d0), W = drwWant(e); let any = false;
+  [['oh', W.oh], ['lt', W.lt]].forEach(([k, want]) => {
+    const P = drwPath(d, k, e); if (!P) return;
+    const have = drwPathPoles(d, P, e), last = P.nodes.length - 1, deg = id => d.g.filter(g => g.a === id || g.b === id).length;
+    const keep = P.nodes.map((n, j) => j === 0 || j === last || n.k !== 'pole' || !!n.tn || !!n.l || (n.t != null && n.t !== '') || deg(n.i) !== 2 || drwBend(d, n.i) >= 15);
+    const nodes = P.nodes.filter((n, j) => keep[j]), kp = nodes.slice(1, -1).filter(n => n.k === 'pole' || n.k === 'ring' || n.k === 'dp').length;
+    if (have === want || have === Math.max(kp, want)) return;
+    const lens = [], xs = []; let L = 0, t = '', f = 0;
+    P.gs.forEach((g, j) => { L += num(g.len); if (!t && g.t) { t = g.t; f = g.f; } if (keep[j + 1]) { lens.push(L ? r3(L) : ''); xs.push({ t, f }); L = 0; t = ''; f = 0; } });
+    const gone = new Set(P.nodes.filter((n, j) => !keep[j]).map(n => n.i)), old = new Set(P.gs.map(g => g.i));
+    d.g = d.g.filter(g => !old.has(g.i)); d.n = d.n.filter(n => !gone.has(n.i));
+    drwLegs(d, nodes, k, lens, want, xs); any = true;
+  });
+  const dis = d.g.filter(g => g.k === 'dis');
+  if (e.type === 'sh' && dis.length === 1 && W.dis && num(dis[0].p) !== W.dis) { dis[0].p = W.dis; any = true; }
+  return any ? drwClean(d) : null;
+}
+/* on the SLD screen: does the drawing still say what the estimate says? */
+function drwEstLine(e, x) {
+  if (!drwOk(x.drw) || !drwFields(e)) return '';
+  let list = []; try { list = drwDiff(e, x.drw); } catch (er) { return ''; }
+  const ch = list.filter(c => c.k !== 'note'), notes = list.filter(c => c.k === 'note').map(c => `<p class="hint">${esc(c.t)}</p>`).join('');
+  if (ch.length) return `<div class="drwsync"><b>The drawing and the estimate differ</b><ul>${ch.map(c => `<li>${esc(drwDiffTxt(c, e))}</li>`).join('')}</ul>${notes}
+    <p class="hint" style="margin:0">Left: the estimate now. Right: what the drawing says.</p>
+    <div class="btnrow"><button class="btn btn-sm btn-volt" data-act="drwsync">Update the estimate</button><button class="btn btn-sm btn-quiet" data-act="drwredo">Draw again from the estimate</button></div></div>`;
+  let fit = null; try { fit = drwFitPoles(x.drw, e); } catch (er) { fit = null; }
+  if (fit) return `${notes}<p class="hint">The pole marks on the drawing are not the estimate's count. <button class="btn btn-sm btn-quiet" data-act="drwfitp">Match the estimate</button></p>`;
+  return notes;
+}
+/* after the board: change the estimate to what the drawing says? */
+function drwSyncAsk(e) {
+  const x = e.sld || {}, list = drwDiff(e, x.drw), ch = list.filter(c => c.k !== 'note');
+  if (!ch.length) { sldSheetUI(e); return; }
+  openSheet(`<p style="font-size:16px;margin:2px 0 6px">The drawing now says:</p>
+    <ul class="drwsyncl">${ch.map(c => `<li>${esc(drwDiffTxt(c, e))}</li>`).join('')}</ul>
+    ${list.filter(c => c.k === 'note').map(c => `<p class="hint">${esc(c.t)}</p>`).join('')}
+    <p class="hint">Change the estimate to match? Poles, cut points, stays and the other material are worked out again by your norms${e.built && e.edited ? ', and quantities you changed by hand in the material list are worked out again too' : ''}. The pole marks on the drawing then follow the estimate.</p>
+    <label class="chk" style="margin:8px 0 2px"><input type="checkbox" id="drwRe"${drwPlain(e, x.drw, ch) ? ' checked' : ''}><span>Then draw the SLD again from the updated estimate — straight stretches to scale, the L turns where they stand. Names and words you put on the drawing yourself would go.</span></label>
+    <div class="btnrow"><button class="btn btn-volt" data-act="drwsyncgo">Update the estimate</button><button class="btn btn-quiet" data-act="sld">Keep the estimate as it is</button></div>`, 'Update the estimate?');
+}
+/* the drawing is still the estimate's own (made from it, with no names, words or symbols of the J.En.'s): drawing it again
+   after the update loses nothing — the tick is on by default only then */
+function drwPlain(e, d0, ch) {
+  let f, f0; try { const v = clone(e); drwApply(v, ch || []); f = drwClean(drwFromEst(v)); f0 = drwClean(drwFromEst(e)); } catch (er) { return false; }
+  const d = drwClean(d0), kva = /^\s*\d+(\.\d+)?\s*KVA\s*$/i;
+  const words = z => new Set([].concat(z.n.map(n => n.l), z.n.map(n => n.t), z.g.map(g => g.t)).filter(w => w != null && w !== '' && !kva.test(w)));
+  const B = words(f), cnt = (z, k) => z.n.filter(n => n.k === k).length;
+  const fromEst = f0.n.filter(n => n.k === 'gss').every(g0 => d.n.some(n => n.k === 'gss' && Math.abs(n.x - g0.x) < 2 && Math.abs(n.y - g0.y) < 2));
+  return fromEst && [...words(d)].every(w => B.has(w)) && ['epole', 'tap', 'dp', 'tf', 'cut', 'ring', 'load', 'gss', 'txt'].every(k => cnt(d, k) <= cnt(f, k));
+}
+function drwSyncDo(e, redraw) {
+  if (!e || App.est !== e) return;
+  const x = e.sld || (e.sld = {}), list = drwDiff(e, x.drw).filter(c => c.k !== 'note');
+  if (!list.length) { sldSheetUI(e); return; }
+  const keep = clone(e.inp || {}), was = { edited: e.edited, stale: e.stale, built: e.built };
+  drwApply(e, list); e.stale = true; e.edited = false;
+  doBuild();
+  if (e.stale) { e.inp = keep; Object.assign(e, was); touch(); sldSheetUI(e); return; }     // the build said no — its message is on the screen; nothing changed
+  let again = false;
+  if (redraw) { const f = drwFromEst(e, drwClean(x.drw).nid); if (drwOk(f)) { x.drw = drwClean(f); again = true; } }
+  if (!again) { const f = drwFitPoles(x.drw, e); if (f) x.drw = f; }
+  touch(); sldSheetUI(e);
+  toast('Estimate updated from the drawing: ' + list.map(c => drwDiffTxt(c, e).split(':')[0]).join(', ') + (again ? ' — SLD drawn again to scale' : ''));
+}
+function notesSafe(e, x) { try { return x.notes && x.notes.length ? x.notes : myNotes(e, x); } catch (er) { return []; } }
+
 /* ---------- the drawing board ---------- */
 const DRW = { el: null, cv: null, d: null, e: null, s: null, sel: null, tool: 'draw', lk: 'oh', undo: [], z: 1, tx: 0, ty: 0, bs: 1, dpr: 1, ptr: new Map(), g: null, orig: null, raf: 0, fresh: null, edited: false, clearAt: 0, ro: null };
 const drwNode = id => DRW.d.n.find(n => n.i === id);
 const drwSnap = (v, g) => Math.round(v / (g || DRW_GRID)) * (g || DRW_GRID);
 function drwPush() { DRW.undo.push(JSON.stringify(DRW.d)); if (DRW.undo.length > 80) DRW.undo.shift(); }
-async function drwOpen() {
+async function drwOpen(opt) {
   const e = App.est; if (!e || DRW.el) return;
   sldGrab();
   const x = e.sld || (e.sld = {});
   if (!window.PDFLib) { toast('The drawing board needs the PDF library — reopen the app.'); return; }
   try { if (!SLDPV.fonts) { const dd = await PDFLib.PDFDocument.create(); SLDPV.fonts = [await dd.embedFont(PDFLib.StandardFonts.Helvetica), await dd.embedFont(PDFLib.StandardFonts.HelveticaBold)]; } }
   catch (er) { toast('The drawing board could not start: ' + er.message); return; }
-  Object.assign(DRW, { e, s: sldInfo(e), d: drwClean(x.drw), sel: null, tool: 'draw', lk: 'oh', undo: [], z: 1, g: null, fresh: null, edited: false, clearAt: 0, more: false });
+  Object.assign(DRW, { e, s: sldInfo(e), d: drwClean(x.drw), sel: null, tool: 'draw', lk: 'oh', undo: [], z: 1, g: null, fresh: null, edited: false, clearAt: 0, more: false, auto: false });
+  if (!drwOk(DRW.d)) { const a = drwFromEst(e); if (drwOk(a)) { DRW.d = drwClean(a); DRW.auto = true; } }      // nothing drawn yet: the estimate's SLD, ready to change
   DRW.ptr.clear(); DRW.orig = new Map(DRW.d.n.map(n => [n.i, n.l]));
   const el = document.createElement('div'); el.className = 'drwb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Draw the SLD');
   el.innerHTML = `<div class="drwbar"><button class="drwbtn" data-dw="undo" aria-label="Undo">↶ Undo</button><b class="drwttl">Draw the SLD</b><button class="btn btn-volt drwdone" data-dw="done">Done ✓</button></div>
     <div class="drwstep" aria-live="polite"></div>
     <div class="drwmain"><div class="drwcv"><canvas aria-label="Drawing board"></canvas><div class="drwmenu" hidden></div></div><div class="drwpan" hidden></div></div>
-    <div class="drwfoot"><button class="drwbtn drwltb" data-dw="ltmenu"></button><button class="drwbtn drwmv" data-dw="move">✥ Move</button><button class="drwbtn" data-dw="more">More ▾</button></div>
+    <div class="drwfoot"><button class="drwbtn drwltb" data-dw="ltmenu"></button><button class="drwbtn drwmv" data-dw="move">✥ Move</button><button class="drwbtn drwer" data-dw="erase">⌫ Erase</button><button class="drwbtn" data-dw="more">More ▾</button></div>
     <div class="drwhelp" hidden></div>`;
   document.body.appendChild(el); DRW.el = el; DRW.cv = el.querySelector('canvas'); document.body.classList.add('drwon');
   el.addEventListener('click', drwClick); el.addEventListener('input', drwInput);
@@ -11383,6 +11771,13 @@ async function drwOpen() {
   drwTools(); drwPanel(); drwSize(true);
   let seen = false; try { seen = localStorage.getItem('jbDrwHelp') === '1'; } catch (er) { }
   if (!seen) drwHelp(true);
+  if (opt && opt.fromEst) drwRedoEst();
+}
+/* the estimate's SLD drawn again on the board (Undo brings the old drawing back) */
+function drwRedoEst() {
+  const f = drwFromEst(DRW.e, DRW.d.nid); if (!drwOk(f)) { toast('This estimate has no line to draw yet'); return; }
+  drwPush(); DRW.d = drwClean(f); DRW.sel = null; DRW.fresh = null; DRW.edited = true; DRW.auto = true; DRW.tool = 'draw';
+  drwPanel(); drwRender(); toast('Drawn again from the estimate. ↶ Undo brings your drawing back.');
 }
 function drwClose() {
   if (!DRW.el) return;
@@ -11403,7 +11798,8 @@ function drwDone(quiet) {
   x.mode = 'draw';
   drwClose();
   if (changed || Object.keys(map).length) touch();
-  if (!quiet && App.est === e && App.sheetOpen) sldSheetUI(e);
+  if (!quiet && App.est === e && App.sheetOpen) { let df = []; try { df = changed ? drwDiff(e, x.drw).filter(c => c.k !== 'note') : []; } catch (er) { df = []; }
+    if (df.length) drwSyncAsk(e); else sldSheetUI(e); }
 }
 function drwSize(first) {
   if (!DRW.el) return;
@@ -11449,6 +11845,14 @@ function drwPaint() {
   }
   try { const doc = cvDoc(ctx, 1, DRW_H); drwMap(doc.pg, SLDPV.fonts[0], SLDPV.fonts[1], 0, 0, DRW_W, DRW_H, DRW.d, DRW.e, DRW.s); doc.done(); } catch (er) { console.error(er); }
   ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * DRW.tx, dpr * DRW.ty);
+  if (DRW.d.n.some(n => n.tn)) {                          // the L turns, numbered along the new line (on the board only)
+    const P = drwPath(DRW.d, 'oh', DRW.e), inner = P ? P.nodes.slice(1, -1) : [], fs = Math.max(6.5, 9 * px); let q = 0;
+    const tag = (n, t) => { ctx.font = `700 ${fs}px sans-serif`; const w = ctx.measureText(t).width + fs * 0.7, hh = fs * 1.25, bx = n.x + 7, by = n.y - 8 - hh;
+      ctx.fillStyle = '#1F5FD6'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, hh, hh / 2); else ctx.rect(bx, by, w, hh); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(t, bx + fs * 0.35, by + hh / 2 + 0.3); ctx.textBaseline = 'alphabetic'; };
+    inner.forEach(n => { if (n.tn && DRW_TN.includes(n.k)) tag(n, 'L' + (++q)); });
+    DRW.d.n.forEach(n => { if (n.tn && DRW_TN.includes(n.k) && !inner.includes(n)) tag(n, 'L'); });
+  }
   const sel = DRW.sel;
   { const pb = DRW.ty + DRW_H * S;                         // an upright phone: the empty space under the paper says how to get a bigger board
     if (DRW.ch - pb > 150 && DRW.cw < DRW.ch && !(DRW.el.querySelector('.drwpan') || {}).hidden === false) {
@@ -11489,14 +11893,17 @@ function drwDown(ev) {
   ev.preventDefault(); try { DRW.cv.setPointerCapture(ev.pointerId); } catch (er) { }
   const p = drwPt(ev); DRW.ptr.set(ev.pointerId, p);
   if (DRW.ptr.size === 2) {                             // a second finger: zoom and move; the line being drawn is dropped
-    const g0 = DRW.g; if (g0 && g0.kind === 'move' && g0.moved) { DRW.d = JSON.parse(g0.snap); }
+    const g0 = DRW.g; if (g0 && (((g0.kind === 'move' || g0.kind === 'gmove') && g0.moved) || (g0.kind === 'erase' && g0.hit))) { DRW.d = JSON.parse(g0.snap); }
     const [a, b] = [...DRW.ptr.values()], S = DRW.bs * DRW.z, mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
     DRW.g = { kind: 'pinch', d0: Math.max(10, Math.hypot(a.sx - b.sx, a.sy - b.sy)), z0: DRW.z, mu: (mx - DRW.tx) / S, mv: (my - DRW.ty) / S };
     drwRender(); return;
   }
   if (DRW.ptr.size > 2) return;
+  if (DRW.tool === 'erase') { DRW.g = { kind: 'erase', p0: p, last: p, snap: JSON.stringify(DRW.d), hit: false, moved: false }; return; }
   const t = DRW.tool === 'move' ? drwHit(p.u, p.v) : null;
-  if (DRW.tool === 'move') DRW.g = t && t.n ? { kind: 'move', id: t.n.i, p0: p, snap: JSON.stringify(DRW.d), moved: false } : { kind: 'pan', p0: p, tx: DRW.tx, ty: DRW.ty, moved: false };
+  if (DRW.tool === 'move') DRW.g = t && t.n ? { kind: 'move', id: t.n.i, p0: p, snap: JSON.stringify(DRW.d), moved: false }
+    : t && t.g ? { kind: 'gmove', p0: p, snap: JSON.stringify(DRW.d), moved: false, ends: [drwNode(t.g.a), drwNode(t.g.b)].map(n => ({ i: n.i, x: n.x, y: n.y })) }   // a whole line, both its ends
+    : { kind: 'pan', p0: p, tx: DRW.tx, ty: DRW.ty, moved: false };
   else DRW.g = { kind: 'stroke', p0: p, pts: [p], moved: false };
 }
 function drwMove(ev) {
@@ -11512,6 +11919,12 @@ function drwMove(ev) {
   if (!g.moved && Math.hypot(p.sx - g.p0.sx, p.sy - g.p0.sy) > 7) g.moved = true;
   if (g.kind === 'stroke') { const l = g.pts[g.pts.length - 1]; if (Math.hypot(p.sx - l.sx, p.sy - l.sy) >= 2) { g.pts.push(p); drwRender(); } }
   else if (g.kind === 'pan' && g.moved) { DRW.tx = g.tx + p.sx - g.p0.sx; DRW.ty = g.ty + p.sy - g.p0.sy; drwClamp(); drwRender(); }
+  else if (g.kind === 'erase' && g.moved) drwEraseAt(p, g, false);
+  else if (g.kind === 'gmove' && g.moved) {
+    const du = drwSnap(p.u - g.p0.u, 5), dv = drwSnap(p.v - g.p0.v, 5);
+    g.ends.forEach(o => { const n = drwNode(o.i); if (n) { n.x = Math.min(DRW_W, Math.max(0, o.x + du)); n.y = Math.min(DRW_H, Math.max(0, o.y + dv)); } });
+    drwRender();
+  }
   else if (g.kind === 'move' && g.moved) {
     const n = drwNode(g.id); if (!n) return;
     let x = Math.min(DRW_W, Math.max(0, drwSnap(p.u, 5))), y = Math.min(DRW_H, Math.max(0, drwSnap(p.v, 5)));
@@ -11526,11 +11939,42 @@ function drwUp(ev) {
   if (!g) return;
   if (g.kind === 'pinch' || g.kind === 'idle') { DRW.g = DRW.ptr.size ? { kind: 'idle' } : null; return; }
   DRW.g = null;
-  if (ev.type === 'pointercancel') { if (g.kind === 'move' && g.moved) DRW.d = JSON.parse(g.snap); drwRender(); return; }
+  if (g.kind === 'erase') {
+    if (ev.type === 'pointercancel') { if (g.hit) DRW.d = JSON.parse(g.snap); drwRender(); return; }
+    if (!g.moved) drwEraseAt(drwPt(ev), g, true);
+    if (g.hit) { DRW.undo.push(g.snap); if (DRW.undo.length > 80) DRW.undo.shift(); DRW.edited = true; }
+    drwPanel(); drwRender(); return;
+  }
+  if (ev.type === 'pointercancel') { if ((g.kind === 'move' || g.kind === 'gmove') && g.moved) DRW.d = JSON.parse(g.snap); drwRender(); return; }
   if (!g.moved) { drwTap(drwPt(ev)); return; }
   if (g.kind === 'stroke') drwStroke(g.pts);
-  else if (g.kind === 'move' && g.snap !== JSON.stringify(DRW.d)) { DRW.undo.push(g.snap); DRW.edited = true; }
+  else if ((g.kind === 'move' || g.kind === 'gmove') && g.snap !== JSON.stringify(DRW.d)) { DRW.undo.push(g.snap); DRW.edited = true; drwTurnsAfterMove(g); }
   drwRender(); drwPanel();
+}
+/* a pole pulled aside is one L turn (only the pole moved: its neighbours bend too, but that is the same deviation) */
+function drwTurnsAfterMove(g) {
+  if (g.kind !== 'move') return;
+  let before; try { before = JSON.parse(g.snap); } catch (er) { return; }
+  let msg = '';
+  [g.id].forEach(id => { const n = drwNode(id); if (!n || !DRW_TN.includes(n.k)) return;
+    const b0 = drwBend(before, id, 'oh'), b1 = drwBend(DRW.d, id, 'oh');
+    if (!n.tn && b0 < 40 && b1 >= 40) { n.tn = 1; msg = 'The new line now bends at a pole: it counts as an L turn. Tap the pole to change that.'; }
+    else if (n.tn && b0 >= 15 && b1 < 15) { delete n.tn; msg = 'The line runs straight at that pole again: no L turn there now.'; } });
+  if (msg) toast(msg);
+}
+/* the eraser: what the finger passes over goes — lines on a swipe; a tap takes a point too, with its lines */
+function drwEraseAt(p, g, tap) {
+  const S = DRW.bs * DRW.z, pts = [];
+  if (!tap && g.last) { const n = Math.max(1, Math.ceil(Math.hypot(p.sx - g.last.sx, p.sy - g.last.sy) / 6)); for (let q = 1; q <= n; q++) pts.push({ u: g.last.u + (p.u - g.last.u) * q / n, v: g.last.v + (p.v - g.last.v) * q / n }); }
+  else pts.push(p);
+  g.last = p;
+  let any = false;
+  pts.forEach(q => {
+    const t = drwHit(q.u, q.v, 14 / S); if (!t) return;
+    if (t.n) { if (!tap) return; const id = t.n.i; DRW.d.g = DRW.d.g.filter(s2 => s2.a !== id && s2.b !== id); DRW.d.n = DRW.d.n.filter(n => n.i !== id); any = true; }
+    else { DRW.d.g = DRW.d.g.filter(s2 => s2.i !== t.g.i); any = true; }
+  });
+  if (any) { g.hit = true; drwTidy(); DRW.sel = null; drwRender(); }
 }
 function drwTap(p) {
   const t = drwHit(p.u, p.v);
@@ -11631,6 +12075,7 @@ function drwStroke(raw) {
   for (let i = 0; i < last; i++) { const a = ids[i], b = ids[i + 1];
     if (a === b || d.g.some(g => (g.a === a && g.b === b) || (g.a === b && g.b === a))) continue;
     d.g.push({ i: d.nid++, a, b, k: lk, len: '', p: '', t: '', f: 0 }); }
+  if (lk === 'oh') ids.slice(1, -1).forEach((id, j) => { if (att[j + 1]) return; const n = drwNode(id); if (n && n.k === 'pole' && drwBend(d, id, 'oh') >= 40) n.tn = 1; });
   DRW.sel = null;
 }
 function drwDelNode(id, join) {
@@ -11656,14 +12101,18 @@ function drwSegName(k, e) { return k === 'oh' ? `New ${drwKv(e)} line` : ({ lt: 
 /* the next thing to do, read from what is on the board */
 function drwStep() {
   const d = DRW.d, e = DRW.e, sh = e.type === 'sh', nw = d.g.filter(g => drwNew(g.k)), M = sh ? 5 : 4;
-  if (DRW.tool === 'move') return { t: 'Move: drag a point to a new place — its lines go with it. Tap “Move” again to draw.' };
+  if (DRW.tool === 'move') return { t: 'Move: drag a pole or a point, or a whole line, to a new place — the lines joined to it stretch with it. Tap “Move” again to draw.' };
+  if (DRW.tool === 'erase') return { t: 'Erase: tap a line or a point to rub it out, or swipe across lines. ↶ Undo brings it back. Tap “Erase” again to draw.' };
+  if (DRW.auto && !DRW.edited) return { t: 'Drawn from your estimate. Tap ✥ Move to drag a pole or a line aside, tap anything to change it, draw more with your finger, or ⌫ Erase.' };
   if (!d.g.length) return { n: 1, M, t: 'Add the old feeder line at the top first.', act: ['feeder', `+ Add ${drwKv(e)} feeder`] };
   if (!nw.length) return { n: 2, M, t: sh ? 'With your finger, draw the new route from the feeder and back to it.' : 'Put your finger on the feeder and drag down. The line comes out straight.' };
   if (sh && !d.g.some(g => g.k === 'dis')) return { n: 3, M, t: 'Tap the old line between the two new joints and choose “Line to remove”.' };
   if (!sh && !d.n.some(n => n.k === 'tf' || n.k === 'load')) return { n: 3, M, t: 'Tap the end of the new line and choose “Transformer” or “Load”.' };
-  const left = nw.filter(g => !num(g.len)).length;
+  const left = drwNoLen(d, e).length;                 // stretches of new line with no length (pieces joined at span poles count once)
   if (left) return { n: 4, M, t: `Tap each red line and type its length in metre (${left} left).` };
   if (sh) { const P = shPts(e.sld || {}), L = d.n.map(n => n.l); if (!L.includes(P.A) || !L.includes(P.B)) return { n: 5, M, t: `Tap the two joints on the feeder and name them ${P.A} and ${P.B} — the note sheet uses these names.` }; }
+  let df = []; try { df = DRW.edited ? drwDiff(e, d).filter(c => c.k !== 'note') : []; } catch (er) { df = []; }
+  if (df.length) return { t: `Changed from the estimate — ${df.slice(0, 2).map(c => drwDiffTxt(c, e)).join('; ')}${df.length > 2 ? ` (+${df.length - 2} more)` : ''}.`, act: ['syncest', 'Update the estimate'] };
   return { t: 'All done. Check the drawing, then tap “Done”.', ok: 1 };
 }
 function drwTools() {
@@ -11673,6 +12122,7 @@ function drwTools() {
   b.innerHTML = `<span>${s.n ? `<em>Step ${s.n} of ${s.M}</em> ` : ''}${esc(s.t)}</span>${s.act ? `<button class="btn btn-sm btn-ink" data-dw="${s.act[0]}">${esc(s.act[1])}</button>` : ''}`;
   DRW.el.querySelector('.drwltb').innerHTML = `<i class="drwsw drwsw-${DRW.lk}"></i><span>${esc(drwSegName(DRW.lk, DRW.e))}</span> ▾`;
   DRW.el.querySelector('.drwmv').classList.toggle('on', DRW.tool === 'move');
+  DRW.el.querySelector('.drwer').classList.toggle('on', DRW.tool === 'erase');
 }
 /* the small menus over the board: which line to draw, and the rarely used things */
 function drwMenu(which) {
@@ -11682,8 +12132,8 @@ function drwMenu(which) {
   const row = (a, v, t, sub, on, sw) => `<button data-dw="${a}" data-v="${esc(v)}" class="${on ? 'on' : ''}">${sw ? `<i class="drwsw drwsw-${sw}"></i>` : ''}<span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
   if (which === 'lt') m.innerHTML = '<p>Next line you draw:</p>' + [['oh', 'red dots'], ['lt', 'red dots, LT'], ['ug', 'red coil'], ['ex', 'black'], ['dis', 'black with red cuts']]
     .map(([k, sub]) => row('lk', k, drwSegName(k, DRW.e), sub, DRW.lk === k, k)).join('');
-  else m.innerHTML = [row('feeder', '', `Add the ${drwKv(DRW.e)} feeder line`, 'across the top, from the GSS'), row('fit', '', 'Show the whole drawing', 'after zooming in'),
-    row('help', '', 'How to draw', 'the 4 steps again'), row('clear', '', 'Clear everything', 'Undo brings it back')].join('');
+  else m.innerHTML = (drwFields(DRW.e) ? row('syncest', '', 'Update the estimate from this drawing', 'lengths, L turns, U/G, LT, T/F — you see the changes first') : '') + [row('feeder', '', `Add the ${drwKv(DRW.e)} feeder line`, 'across the top, from the GSS'), row('fit', '', 'Show the whole drawing', 'after zooming in'),
+    row('fromest', '', 'Draw again from the estimate', 'your changes go; Undo brings them back'), row('help', '', 'How to draw', 'the 4 steps again'), row('clear', '', 'Clear everything', 'Undo brings it back')].join('');
   return true;
 }
 /* first time on the board: four lines on how it works */
@@ -11693,10 +12143,12 @@ function drwHelp(on) {
   const T = (DRW.s && DRW.s.tot) || {}, kv = drwKv(DRW.e);
   h.hidden = false;
   h.innerHTML = `<div class="drwhc"><h3>Draw the SLD with your finger</h3><ol>
+      <li>The board starts with the SLD of your estimate. Tap <b>✥ Move</b> and drag a pole, or a whole line, aside.</li>
       <li><b>Drag</b> your finger to draw a line. It comes out straight and joins the nearest pole.</li>
       <li><b>Tap the end</b> of a line to put a transformer, load or pole there.</li>
       <li><b>Tap a line</b> to type its length in metre.</li>
-      <li>Tap <b>Done</b>. It prints like the SLDs JenBuddy draws.</li></ol>
+      <li><b>L turn</b>: bend the new line at a pole (it shows L1, L2 …), or tap a pole and choose it.</li>
+      <li><b>⌫ Erase</b>: tap or swipe over what should go. Tap <b>Done</b> when it looks right — if you changed a length, an L turn, the cable or the T/F, JenBuddy offers to change the estimate to match.</li></ol>
     <p class="hint">Made a mistake? Tap <b>↶ Undo</b>. Zoom with two fingers.${window.innerHeight > window.innerWidth ? ' Turn the phone sideways for a bigger board.' : ''}${T.oh ? ` This estimate: ${kv} line ${T.oh} m${T.poles ? ', ' + T.poles + ' new poles' : ''}.` : ''}</p>
     <button class="btn btn-volt" data-dw="helpok">Got it</button></div>`;
   return true;
@@ -11720,6 +12172,7 @@ function drwPanel() {
     const extra = DRW_NODE.map(z => z[0]).filter(k => !DRW_MAIN_N.includes(k)), open = DRW.more || extra.includes(n.k);
     pan.innerHTML = `${head('What is at this point?')}
       <div class="drwchips">${DRW_MAIN_N.map(k => chip('nk', k, DRW_NAME[k], n.k === k)).join('')}${open ? extra.map(k => chip('nk', k, DRW_NAME[k], n.k === k)).join('') : '<button data-dw="nmore" class="drwlink">More types ▾</button>'}</div>
+      ${DRW_TN.includes(n.k) && DRW.d.g.some(q => q.k === 'oh' && (q.a === n.i || q.b === n.i)) ? `<div class="drwchips"><span class="drwlab">L turn at this pole? An L turn takes cut points and a stay in the estimate.</span>${chip('ntn', '1', 'Yes, L turn', !!n.tn)}${chip('ntn', '0', 'No', !n.tn)}</div>` : ''}
       <div class="drwrow2"><label class="f"><span>Name${P ? ` (${P.A} = start, ${P.B} = end of the old line)` : ' (optional)'}</span><input data-dwf="l" type="text" maxlength="4" autocapitalize="characters" style="text-transform:uppercase" value="${esc(n.l)}" placeholder="A, B …"></label>
         <div class="drwchips">${sug.map(v => chip('nl', v, v, n.l === v)).join('')}</div></div>
       <p class="warnline" id="drwWarn" hidden></p>
@@ -11765,6 +12218,9 @@ function drwClick(ev) {
     DRW.clearAt = 0; drwPush(); DRW.d = { v: 1, n: [], g: [], nid: DRW.d.nid }; DRW.sel = null; DRW.fresh = null; DRW.edited = true; drwPanel(); drwRender(); toast('Cleared. Undo brings it back.'); return;
   }
   if (a === 'move') { DRW.tool = DRW.tool === 'move' ? 'draw' : 'move'; drwTools(); return; }
+  if (a === 'erase') { DRW.tool = DRW.tool === 'erase' ? 'draw' : 'erase'; DRW.sel = null; drwPanel(); return; }
+  if (a === 'fromest') { drwRedoEst(); return; }
+  if (a === 'syncest') { const e = DRW.e; drwDone(true); if (App.est === e) drwSyncAsk(e); return; }
   if (a === 'lk') { DRW.lk = v; DRW.tool = 'draw'; drwTools(); return; }
   if (a === 'fit') { drwFit(); drwRender(); return; }
   if (a === 'close') { drwSelect(null); return; }
@@ -11776,7 +12232,9 @@ function drwClick(ev) {
     DRW.lk = 'oh'; DRW.tool = 'draw'; DRW.sel = null; drwPanel(); drwRender(); return;
   }
   if (n) {
-    if (a === 'nk') { drwEditStart(); const od = drwWords(Object.assign({}, n, { t: undefined }), DRW.e, DRW.s); n.k = v; if (n.t != null && (n.t === od || n.t === '')) delete n.t; }
+    if (a === 'nk') { drwEditStart(); const od = drwWords(Object.assign({}, n, { t: undefined }), DRW.e, DRW.s); n.k = v; if (n.t != null && (n.t === od || n.t === '')) delete n.t;
+      if (!DRW_TN.includes(v)) delete n.tn; else if (v === 'pole' && !n.tn && drwBend(DRW.d, n.i, 'oh') >= 40) n.tn = 1; }       // a new pole at a bend of the new line: an L turn
+    else if (a === 'ntn') { drwEditStart(); if (v === '1') n.tn = 1; else delete n.tn; }
     else if (a === 'nl') { if (!drwSetLabel(n, v)) return; }
     else if (a === 'ns') { drwEditStart(); n.s = v; }
     else if (a === 'ndel' || a === 'njoin') { drwDelNode(n.i, a === 'njoin'); drwPanel(); drwRender(); return; }
