@@ -967,6 +967,7 @@ table.qsum{width:100%;border-collapse:collapse;font-size:14.5px}
 table.qsum td{padding:9px 6px;border-bottom:1px solid var(--line,#E2E7EC);vertical-align:top}
 table.qsum td.n{width:26px;color:var(--muted,#5B6B7B);font-weight:700}
 table.qsum td.q{text-align:right;white-space:nowrap;font-weight:700}
+td.q:has(.qchip:nth-child(3)){white-space:normal}   /* New / Dismantle / Re-use chips wrap on a phone instead of pushing the page sideways */
 .qchip{display:inline-block;padding:2px 7px;border-radius:8px;background:#EEF2F6;font-size:12.5px;font-weight:800;margin:1px 0}
 .qchip.b{background:#FDE7E4;color:#9B2C1F}
 .qbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#FFF6D6;font-weight:700}
@@ -1126,7 +1127,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '23.12.2026 16:26';
+const APP_VERSION = '23.12.2026 21:42';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -7868,6 +7869,7 @@ function onChange(ev) {
   if (t.dataset.blk) { const r = App.est.rows[+t.dataset.i]; r.blk = t.value === 'A' ? 'A' : 'B'; r.flag = t.value === 'BT' ? 'T' : t.value === 'BM' ? 'M' : ''; App.est.edited = true; touch(); refreshCalc(); return; }
   if (t.dataset.bind && t.dataset.bind.startsWith('signDefault.')) { App.settings.signDefault[t.dataset.bind.split('.')[1]] = t.checked; saveSettings(); return; }
   if (t.dataset.bind === 'mapScan') { App.est.mapScan = t.checked; touch(); return; }
+  if (t.dataset.bind === 'inp.cd' && App.est && is33(App.est) && !App.est.inp.ct33) { rerenderKeepScroll(); return; }   // 33 KV: the CT-PT box and its suggestion follow the CD once it is typed
   if (t.dataset.bind && (t.tagName === 'SELECT' || t.type === 'checkbox')) onBind(t);
 }
 
