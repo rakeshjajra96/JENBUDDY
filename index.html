@@ -1126,7 +1126,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '23.12.2026 07:20';
+const APP_VERSION = '23.12.2026 16:26';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -13503,15 +13503,15 @@ const TH_ICON = {
   dark: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" stroke-linejoin="round"/></svg>'
 };
 function applyTheme() {
-  const mode = (App.settings && App.settings.theme) || 'auto';
+  const mode = (App.settings && App.settings.theme) || 'light';   // day look unless the user picks night or 'follow the phone'
   const dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0B1219' : '#15253A');
   const b = $('#thBtn'); if (b) { b.innerHTML = TH_ICON[mode]; b.title = mode === 'auto' ? 'Following the phone (tap for day)' : mode === 'light' ? 'Day look (tap for night)' : 'Night look (tap to follow the phone)'; }
 }
-if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (((App.settings || {}).theme || 'auto') === 'auto') applyTheme(); }); } catch (e) { } }
+if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (((App.settings || {}).theme || 'light') === 'auto') applyTheme(); }); } catch (e) { } }
 VR_ACTS.theme = () => {
-  const order = ['auto', 'light', 'dark'], cur = (App.settings.theme || 'auto');
+  const order = ['light', 'dark', 'auto'], cur = (App.settings.theme || 'light');
   App.settings.theme = order[(order.indexOf(cur) + 1) % 3];
   saveSettings(); applyTheme();
   toast(App.settings.theme === 'auto' ? 'Following the phone setting' : App.settings.theme === 'light' ? 'Day look' : 'Night look');
