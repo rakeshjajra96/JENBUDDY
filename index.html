@@ -1138,7 +1138,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '24.12.2026 09:56';
+const APP_VERSION = '24.12.2026 10:05';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -8134,7 +8134,7 @@ function gsCut(t0) {
 function gsHead(g) { return gsCut(ARC23.g[g]); }
 function specGS(e, c) {
   const h = e.head || {}, A = gsArea(), D = gsDiscom(), rows = (e.rows || []).filter(r => num(r.q) > 0);
-  const spec = { type: 'gs', orient: 'P', cols: [5, 9, 46, 7, 8, 11, 13].map(w => ({ w })), rows: [], nameCol: 2, repeatHead: true };
+  const spec = { type: 'gs', orient: 'P', cols: [5, 9, 46, 7, 8, 11, 13].map(w => ({ w })), rows: [], nameCol: 2, repeatHead: false };
   const work = (h.title || gsTitle(e) || '____').trim();
   spec.titles = [{ t: D[0] + ' VIDYUT VITRAN NIGAM LIMITED', size: 13, b: true, al: 'c' },
     { t: 'OFFICE OF THE ASSISTANT ENGINEER (HTM), ' + String(A || '____').toUpperCase(), size: 11, b: true, al: 'c' },
@@ -8147,12 +8147,13 @@ function specGS(e, c) {
   ['n', 'd'].forEach(sec => {
     const L = secRows(sec); if (!L.length) return;
     if (sec === 'd') { X.push({ kind: 'item', cells: [S(''), S(''), S('DISMANTLING ITEMS (ch. V & VI @ 60%, ch. VII @ 50% of erection rate; carriage to store at full rate)', { b: true, wrap: true }), S(''), S(''), S(''), S('')] }); lastG = null; lastS = null; }
+    const per = {}; L.forEach(r => { const it = r.a >= 0 ? arcAt(r.a) : null; if (it) per[it.g] = (per[it.g] || 0) + 1; });
     L.forEach(r => {
-      const it = r.a >= 0 ? arcAt(r.a) : null, g = it ? it.g : '', grpText = g && gsHead(g), ownRow = !it || !grpText || it.c === g;
+      const it = r.a >= 0 ? arcAt(r.a) : null, g = it ? it.g : '', grpText = g && gsHead(g), ownRow = !it || !grpText || it.c === g || per[g] === 1;
       if (!ownRow && g !== lastG) { X.push({ kind: 'item', cells: [S(++sn + '.', { al: 'c' }), S(g, { al: 'c' }), S(grpText, { wrap: true }), S(''), S(''), S(''), S('')] }); lastG = g; lastS = null; }
       if (!ownRow && it.s >= 0 && it.s !== lastS) { X.push({ kind: 'item', cells: [S(''), S(''), S(ARC23.s[it.s], { wrap: true }), S(''), S(''), S(''), S('')] }); lastS = it.s; }
       if (ownRow) { lastG = null; lastS = null; }
-      const part = (ownRow && it && grpText && it.c !== g ? grpText + ' — ' : '') + (it && String(r.d || '').length > 140 ? gsCut(r.d) : (r.d || '')) + (r.n ? ` (${r.n})` : '') + (r.sh != null && r.sh !== 1 ? ` — dismantling @ ${Math.round(r.sh * 100)}%` : '');
+      const part = (ownRow && it && grpText && it.c !== g ? grpText + ' — ' + (it.s >= 0 ? ARC23.s[it.s].replace(/^\(?[A-Za-z]\)\s*/, '') + ' — ' : '') : '') + (it && String(r.d || '').length > 140 ? gsCut(r.d) : (r.d || '')) + (r.n ? ` (${r.n})` : '') + (r.sh != null && r.sh !== 1 ? ` — dismantling @ ${Math.round(r.sh * 100)}%` : '');
       const id = 'g' + (k++); if (first == null) first = id; last = id;
       const f = r.sh != null && r.sh !== 1 ? `ROUND({E}*{F}*${+r.sh},2)` : 'ROUND({E}*{F},2)';
       X.push({ kind: 'item', id, cells: [S(ownRow ? ++sn + '.' : '', { al: 'c' }), S(r.c === '*' ? 'Extra *' : r.c, { al: 'c' }), S(part, { wrap: true }), S(r.u || '', { al: 'c' }),
@@ -8166,17 +8167,15 @@ function specGS(e, c) {
   note('NOTE:- 1. GST extra at applicable rates.');
   note('2. Any excess / extra items / work shall be payable as per ARC-2023.');
   let nn = 3;
-  if (rows.some(r => r.sec === 'd')) note(`${nn++}. Dismantling charges are 60% of the erection rate for items of chapters V and VI and 50% for chapter VII (ARC-2023 chapter notes); carriage of the dismantled material to the sub-division store is at the chapter III rate, payable after the A.En. certifies its receipt in the store.`);
+  if (rows.some(r => r.sec === 'd')) note(`${nn++}. Dismantling: 60% of the erection rate for chapters V and VI, 50% for chapter VII; carriage to the sub-division store at the chapter III rate, paid after the A.En. certifies receipt in store (ARC-2023 notes).`);
   if (rows.some(r => r.x)) note(`${nn++}. Items marked * are not in ARC-2023; their rates are as entered.`);
   X.push({ kind: 'gap', cells: [] });
   note('CERTIFIED THAT:-');
   note("'G'-Schedule has been checked technically and rates / specification compared with ARC-2023.");
   note('1- Administrative approval / technical sanction has been obtained vide order No. ____________ dt. ____________ and No. ____________ dt. ____________ respectively.');
   note('2- Sufficient budget is available for the above work. The detail is as under:-');
-  note('a. Budget allocated for the work during the year ________   Rs. ____________');
-  note('b. Expenditure already incurred   Rs. ____________');
-  note(`c. Expenditure of proposed 'G' Schedule   Rs. ${fmtAmt2(tot)}`);
-  note('d. Balance available   Rs. ____________');
+  note('a. Budget allocated for the work during the year ________  Rs. ____________          b. Expenditure already incurred  Rs. ____________');
+  note(`c. Expenditure of proposed 'G' Schedule  Rs. ${fmtAmt2(tot)}          d. Balance available  Rs. ____________`);
   const on = e.signOn || {}, sign = [];
   if (on.jen) sign.push({ role: 'jen', label: c.jen });
   sign.push({ role: 'aen', label: `Assistant Engineer (HTM), ${D[1]} Discom, ${A}` });
