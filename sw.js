@@ -1,5 +1,5 @@
 /* The page opens at once from the copy on the phone. A new version is fetched behind the screen, checked, and only then takes the old one's place. */
-const C='jen-pwa-202612251717',V=C.slice(-12).replace(/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/,'$3.$2.$1 $4:$5'),PAGE='./index.html',FILES=['./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const C='jen-pwa-202612251738',V=C.slice(-12).replace(/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/,'$3.$2.$1 $4:$5'),PAGE='./index.html',FILES=['./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{
   const get=async(u,o)=>{try{const r=await fetch(u,o);return r.ok?await r.text():''}catch(x){return ''}},good=t=>t.includes("APP_VERSION = '"+V+"'")&&/<\/html>\s*$/.test(t);
   let t=await get('./',{cache:'force-cache'});if(!good(t))t=await get(PAGE+'?v='+C,{cache:'reload'});             // the page just downloaded is not downloaded a second time
