@@ -480,7 +480,6 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 /* --- sheets --- */
 .sheet{border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(15,37,58,.22)}
 @media (min-width:700px){.sheet{border-radius:14px;box-shadow:var(--shadow-2)}}
-.ov{backdrop-filter:blur(2px)}
 
 /* --- tables --- */
 .lad thead th{background:var(--tint);border-bottom:1.5px solid var(--rule)}
@@ -488,7 +487,7 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 .vrtab tfoot tr.tot td{background:var(--tint)}
 
 /* --- editor bar --- */
-.edbar{background:rgba(239,242,244,.92);backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--rule)}
+.edbar{background:#EFF2F4;box-shadow:0 1px 0 var(--rule)}
 .actbar{box-shadow:0 -1px 0 var(--rule),0 -6px 18px rgba(15,37,58,.07)}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
@@ -542,7 +541,7 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 .tb-find kbd{display:none;font:600 10.5px/1 var(--fb);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:3px 5px;color:#C6D2DE}
 .tb-find span{display:none}
 @media (min-width:560px){.tb-find span{display:inline}.tb-find kbd{display:inline-block}}
-.pal{position:fixed;inset:0;z-index:70;display:flex;justify-content:center;padding:8vh 12px 12px;background:rgba(12,24,38,.45);backdrop-filter:blur(3px)}
+.pal{position:fixed;inset:0;z-index:70;display:flex;justify-content:center;padding:8vh 12px 12px;background:rgba(12,24,38,.55)}
 .pal-box{width:100%;max-width:620px;max-height:78vh;display:flex;flex-direction:column;background:var(--sheet);border-radius:16px;box-shadow:0 24px 60px rgba(10,22,36,.35);overflow:hidden}
 .pal-in{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--rule)}
 .pal-in svg{flex:none;color:var(--muted)}
@@ -590,7 +589,7 @@ body{background:linear-gradient(180deg,#EFF2F4 0,#E9EDEF 100%);background-attach
 [data-theme="dark"] .hint,[data-theme="dark"] .empty,[data-theme="dark"] .lead{color:var(--muted)}
 [data-theme="dark"] .chip{background:#1C2732;border-color:var(--rule-2);color:var(--ink)}
 [data-theme="dark"] .chip.on,[data-theme="dark"] .chip[aria-pressed="true"]{background:#E8EEF4;color:#101A24;border-color:#E8EEF4}
-[data-theme="dark"] .edbar{background:rgba(14,21,29,.9)}
+[data-theme="dark"] .edbar{background:#0E151D}
 [data-theme="dark"] .actbar{background:rgba(14,21,29,.94);box-shadow:0 -1px 0 var(--rule)}
 [data-theme="dark"] .tag{background:var(--tint);border-color:var(--tint-2);color:#B9C8D6}
 [data-theme="dark"] .tag.nc{background:#15263B;border-color:#28466B;color:#8EC0FF}
@@ -983,8 +982,7 @@ body{background:radial-gradient(1200px 500px at 50% -120px,rgba(242,183,5,.07),t
 .tb{background:linear-gradient(135deg,#0F1D2E 0%,#16283F 55%,#1C3452 100%) !important;position:relative;overflow:hidden}
 .tb::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;
   background-image:linear-gradient(rgba(255,255,255,.9) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.9) 1px,transparent 1px);background-size:28px 28px}
-.tb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#F2B705 30%,#FFE58A 50%,#F2B705 70%,transparent);opacity:.8;animation:wire 6s linear infinite;background-size:200% 100%}
-@keyframes wire{to{background-position:-200% 0}}
+.tb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#F2B705 30%,#FFE58A 50%,#F2B705 70%,transparent);opacity:.8;background-size:200% 100%}
 .tb-office{letter-spacing:.2px;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 /* cards: soft depth, rounder corners, a hairline edge */
 .card{border-radius:18px !important;border:1px solid rgba(20,40,60,.07) !important;box-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.06) !important}
@@ -1001,7 +999,7 @@ body{background:radial-gradient(1200px 500px at 50% -120px,rgba(242,183,5,.07),t
 /* inputs: a clear yellow focus ring */
 input:focus,select:focus,textarea:focus{outline:none !important;border-color:#F2B705 !important;box-shadow:0 0 0 3px rgba(242,183,5,.22) !important}
 /* bottom action bar: frosted glass */
-.actbar{background:rgba(255,255,255,.86) !important;backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-top:1px solid rgba(20,40,60,.08) !important}
+.actbar{background:#FDFDFD !important;border-top:1px solid rgba(20,40,60,.08) !important}
 /* numbers line up like on an instrument */
 #totBig,.qsum td.q,.tot-big b{font-variant-numeric:tabular-nums}
 /* "More details" and other fold-outs look like buttons you can press */
@@ -1016,10 +1014,10 @@ details.adv{border-top:0 !important;padding-top:4px !important}
 .stp{box-shadow:inset 0 0 0 1px rgba(20,40,60,.06)}
 .stp.on{box-shadow:0 4px 12px rgba(242,183,5,.35)}
 .stlbl>b{box-shadow:0 4px 10px rgba(21,37,58,.25)}
-@media (prefers-reduced-motion:reduce){.tb::after{animation:none}.tile{transition:none !important}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none !important}}
 html[data-theme="dark"] details.adv summary,body.dark details.adv summary{background:#1B2A3A;border-color:#2B3E52;color:#E8EEF4 !important}
 html[data-theme="dark"] details.adv summary::after{border-color:#E8EEF4}
-html[data-theme="dark"] .actbar{background:rgba(18,28,40,.88) !important}
+html[data-theme="dark"] .actbar{background:#121C28 !important}
 .lg-logo.lg-img{width:96px;height:96px;background:#fff;border:0;padding:0;overflow:hidden;border-radius:24px}
 .lg-logo.lg-img img{width:100%;height:100%;object-fit:contain}
 
@@ -1127,6 +1125,14 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 .gs-miss{margin-top:10px;border:1px solid #E9D3CF;background:#FBF6F5;border-radius:10px;padding:8px 10px;font-size:12.5px}
 .gs-miss ul{margin:4px 0 0;padding-left:18px}
 [data-theme="dark"] .gs-miss{background:transparent}
+/* long lists: rows off the screen are not laid out or painted */
+.rb-r{content-visibility:auto;contain-intrinsic-size:auto 132px}
+@media (min-width:760px){.rb-r{contain-intrinsic-size:auto 48px}}
+#rlist .rrow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+/* a new version is ready */
+.nv{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:65;display:flex;align-items:center;gap:10px;max-width:560px;margin:0 auto;background:#15253A;color:#fff;border:1px solid #F2B705;border-radius:14px;padding:9px 8px 9px 14px;box-shadow:0 10px 30px rgba(15,30,50,.35)}
+.nv span{flex:1;min-width:0;font-size:13px;line-height:1.35;color:#D5DEE7}.nv b{display:block;font-size:14.5px;color:#fff}
+.nv .nv-x{background:none;border:0;color:#B9C6D4;font-size:22px;line-height:1;padding:8px}
 </style>
 </head>
 <body class="booting">
@@ -1160,7 +1166,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '24.12.2026 22:40';
+const APP_VERSION = '25.12.2026 00:37';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -5633,7 +5639,8 @@ function tfOptions() { const o = [['', 'No old transformer taken out']]; ['3', '
 const Store = {
   mode: 'memory', mem: {}, db: null,
   GLOBAL: ['offices', 'activeOffice', 'settings:shared', 'cloud', 'clMeta', 'clDirty', 'ratePack', 'setupDone', 'dataUid'],
-  k(key) { return this.GLOBAL.includes(key) || PROFILE.key === 'paota' ? key : PROFILE.key + ':' + key; },
+  kOf(office, key) { return this.GLOBAL.includes(key) || office === 'paota' || office === '_global' ? key : office + ':' + key; },
+  k(key) { return this.kOf(PROFILE.key, key); },
   async init() {
     if (window.storage && typeof window.storage.get === 'function') { this.mode = 'claude'; return; }
     try {
@@ -5654,8 +5661,9 @@ const Store = {
       return v == null ? null : JSON.parse(v);
     } catch (e) { return null; }
   },
-  async set(k0, val) {
-    const k = this.k(k0), v = JSON.stringify(val);
+  set(k0, val) { return this.setRaw(this.k(k0), val); },
+  async setRaw(k, val) {
+    const v = JSON.stringify(val);
     try {
       if (this.mode === 'claude') await window.storage.set(k, v, false);
       else if (this.mode === 'device') await this.tx('readwrite', st => st.put(v, k));
@@ -5711,25 +5719,36 @@ async function loadAll(skipOffice) {
   { const T = App.settings.tpl || {}, sg = SIGN(), hd = 'JEn (' + wingW() + ') ' + ((PROFILE && PROFILE.subdiv) || '');
     Object.keys(T).forEach(k => { if (typeof T[k] === 'string') T[k] = T[k].split('J.En. (O&M), JVVNL Paota').join(sg).split('JEn (O&M) Paota').join(hd); }); }
   App.custom = (await Store.get('custom')) || [];
-  App.estimates = (await Store.get('estimates')) || [];
+  await estLock(async () => { const off = PROFILE.key; try { const got = await estRead(off); if (PROFILE.key === off) estTake(off, got); } catch (e) { toast('The estimates on this phone cannot be read just now. Close the app and open it again.'); } });
   App.learn = (await Store.get('learn')) || { rules: [], no: [] };
   if (typeof lnReset === 'function') { lnReset(); lnScanSoon(2500); }
   App.signs.jen = await Store.get('sign:jen'); App.signs.aen = await Store.get('sign:aen'); App.signs.xen = await Store.get('sign:xen');
   rebuildCat();
 }
 /* moving to another sub-division: drop everything held in memory and read that office's own data */
-async function officeReload() {
-  App.estimates = []; App.overrides = {}; App.custom = {}; App.custom = []; App.maps = {}; App.slds = {};
+async function officeReload(stay) {
+  if (EST.office === PROFILE.key) await saveAllNow();                     // the same office read again: its list stays until the new one is there
+  else { App.estimates = []; EST.office = null; EST.ids = new Set(); }
+  App.overrides = {}; App.custom = {}; App.custom = []; App.maps = {}; App.slds = {};
   App.signs = { jen: null, aen: null }; App.est = null; App.f = { saved: '', type: 'all', rates: '', edited: false, fi: '' };
   if (typeof FI === 'object') { FI.dir = null; FI.out = null; FI.alias = {}; FI.sel = {}; FI.selMode = false; FI.q = ''; FI.tab = 'dir'; }
   if (typeof VR === 'object') { VR.list = null; VR.cur = null; VR.prop = null; VR.q = ''; VR.tfr = null; }
   if (typeof U === 'object') { U.tasks = []; U.pins = (await Store.get('pins')) || {}; }
   await loadAll(true);
   if (typeof fiLoad === 'function') { try { await fiLoad(); } catch (e) { } }
-  App.view = 'home'; render();
+  if (!stay) App.view = 'home'; render();
 }
 const saveSettings = debounce(() => Store.set('settings', App.settings), 500);
-function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+function debounce(fn, ms) {
+  let t = 0, last = null; const run = () => { t = 0; const a = last || []; last = null; return fn(...a); };
+  const f = (...a) => { clearTimeout(t); last = a; t = setTimeout(run, ms); };
+  f.flush = () => { if (!t) return undefined; clearTimeout(t); return run(); };          // do now what is still waiting
+  return f;
+}
+/* everything typed is written now: before another office, a newer version or the other device's changes are taken in */
+async function saveAllNow() {
+  const w = [saveSettings.flush(), fiSave.flush(), vrSave.flush(), tasksSave.flush()]; await flushSave(); await Promise.all(w);
+}
 
 /* ---------- small UI helpers ---------- */
 let toastT;
@@ -5824,6 +5843,7 @@ function go(view, push) {
   App.view = view; document.body.classList.toggle('editing', view === 'editor');
   if (push !== false) hPush({ v: view });
   render(); window.scrollTo(0, 0);
+  if (view !== 'editor' && typeof CL === 'object' && CL.later) { CL.later = 0; saveAllNow().then(() => officeReload(true)); }          // came in from the other device while an estimate was open
 }
 window.addEventListener('popstate', e => {
   if (App.ignorePop) { App.ignorePop = false; if (App.pushAfterPop) { const st = App.pushAfterPop; App.pushAfterPop = null; history.pushState(st, ''); } return; }
@@ -5943,16 +5963,56 @@ async function openEstimate(id) {
 function startNew(type) {
   if (!canCreate()) { toast('Only the J.En. can start a new estimate'); return; } App.est = newEstimate(type); App.lastSaved = 0; go('editor'); }
 
+/* the list of estimates in memory: whose office it is, what is known to be on the phone, what he deleted */
+const EST = { office: null, ids: new Set(), gone: new Set() };
+async function estRead(office) {                          // the list as it is on the phone; a read that fails is an error, never an empty list
+  const k = Store.kOf(office, 'estimates'); if (Store.mode !== 'device') return (await Store.getRaw(k)) || [];
+  const get = () => Store.tx('readonly', st => st.get(k)); let v; try { v = await get(); } catch (e) { await new Promise(r => setTimeout(r, 300)); v = await get(); }
+  return v == null ? [] : JSON.parse(v);
+}
+function estTake(office, got) {                          // a list read from the phone; what was saved a moment ago is not lost to it
+  got = got.filter(e => !EST.gone.has(office + '|' + e.id));
+  if (EST.office === office) {
+    const at = new Map(got.map((e, i) => [e.id, i]));
+    App.estimates.forEach(e => { const i = at.get(e.id); if (i == null) { if (!EST.gone.has(office + '|' + e.id)) got.unshift(e); } else if (num(e.updated) > num(got[i].updated)) got[i] = e; });
+  }
+  App.estimates = got; EST.office = office; EST.ids = new Set(got.map(e => e.id));
+}
+/* reading the list and writing it back happen one after the other, never across each other */
+let _estQ = Promise.resolve();
+function estLock(fn) { const r = _estQ.then(fn, fn); _estQ = r.catch(() => { }); return r; }
+/* the next version of an estimate: later than the copy it was made from and than anything known of it (a deletion too), even if a clock is wrong */
+function estVer(e) { return Math.max(Date.now(), num(e.updated) + 1, Math.abs(num(CL.meta[clId(EST.office || PROFILE.key, 'est:' + e.id)])) + 1); }
+const estPut = L => L.map(e => ({ id: e.id, updated: e.updated }));      // what one write puts on the phone, whatever happens to the list meanwhile
+function estWrite() {
+  const off = EST.office, list = App.estimates;
+  list.forEach(e => { const m = num(CL.meta[clId(off, 'est:' + e.id)]); if (m < 0 && num(e.updated) <= -m) e.updated = 1 - m; });          // deleted once and put back by him (from a backup): later than the deletion
+  EST.ids = new Set(list.map(e => e.id)); EST.ids.forEach(id => EST.gone.delete(off + '|' + id)); const put = estPut(list);
+  return Store.setRaw(Store.kOf(off, 'estimates'), list).then(ok => { if (ok && clOn()) clMark(off, 'estimates', put); return ok; });
+}
+function estShort() { const have = new Set(App.estimates.map(e => e.id)); return [...EST.ids].some(id => !have.has(id) && !EST.gone.has(EST.office + '|' + id)); }
+async function estSave() {
+  if (EST.office && !estShort()) return estWrite();
+  const off = EST.office || PROFILE.key, mine = App.estimates;                       // the list is still being read, or is short: what is on the phone is put back first
+  return estLock(async () => {
+    let cur; try { cur = await estRead(off); } catch (e) { toast('Could not save: the list on this phone cannot be read just now. Keep the app open and try again.'); return false; }
+    const have = new Set(mine.map(e => e.id)), all = mine.concat(cur.filter(e => !have.has(e.id) && !EST.gone.has(off + '|' + e.id)));
+    if (EST.office === off || (!EST.office && PROFILE.key === off)) { App.estimates = all; EST.office = off; return estWrite(); }
+    const put = estPut(all), ok = await Store.setRaw(Store.kOf(off, 'estimates'), all); if (ok && clOn()) clMark(off, 'estimates', put); return ok;
+  });
+}
+function estGone(ids) { const off = EST.office || PROFILE.key; ids.forEach(id => EST.gone.add(off + '|' + id)); if (typeof clGone === 'function') clGone(off, ids); }
+
 const autoSave = debounce(() => flushSave(), 700);
 function touch() { if (App.est) { App.est._dirty = true; autoSave(); } }
 async function flushSave() {
   const e = App.est; if (!e || !e._dirty) return;
   if (!e.rows.length && !e.head.applicant && !e.head.locality && !e.head.scope) return;   // nothing worth keeping yet
-  e._dirty = false; e.updated = Date.now();
+  e._dirty = false; e.updated = estVer(e);
   const copy = clone(e); delete copy._dirty;
   const i = App.estimates.findIndex(x => x.id === e.id);
   if (i >= 0) App.estimates[i] = copy; else App.estimates.unshift(copy);
-  if (await Store.set('estimates', App.estimates)) { App.lastSaved = e.updated; const s = $('#saveState'); if (s) s.textContent = 'Saved'; }
+  if (await estSave()) { App.lastSaved = e.updated; const s = $('#saveState'); if (s) s.textContent = 'Saved'; }
 }
 
 /* ---------- HOME ---------- */
@@ -7559,7 +7619,10 @@ async function estRegister(asPdf) {
     deliver(bytes, base + '.pdf', 'application/pdf', 'Register');
   } else deliver(buildXlsx(spec, 'Register'), base + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Register');
 }
+let _svT = new Map(), _svTm = 0, _rqTm = 0;              // amounts of the record book, worked out once per visit
+function svTot(e) { let v = _svT.get(e.id); if (v == null) _svT.set(e.id, v = num(estTotal(e))); return v; }
 function viewSaved() {
+  _svT = new Map();
   const chip = (v, l) => `<button class="chip" data-ftype="${v}" aria-pressed="${App.f.type === v}">${l}</button>`;
   return `<div class="wrap"><h1 class="h2">Record book</h1>
     <input class="srch" id="sq" type="search" placeholder="Search by applicant, locality, feeder or estimate no." value="${esc(App.f.saved)}" aria-label="Search estimates">
@@ -7568,6 +7631,7 @@ function viewSaved() {
       <button class="btn btn-quiet btn-sm" data-act="regxls">Register (Excel)</button><button class="btn btn-quiet btn-sm" data-act="bulkdel">Delete estimates</button></div><div id="slist"></div></div>`;
 }
 function renderSavedList() {
+  if (!$('#slist')) return;
   const q = App.f.saved.toLowerCase();
   const list = App.estimates.slice().sort((a, b) => b.updated - a.updated).filter(e => (App.f.type === 'all' || e.type === App.f.type) &&
     (!q || JSON.stringify([e.head.applicant, e.head.locality, e.head.feeder, e.head.title, e.head.scope, e.head.estNo]).toLowerCase().includes(q)));
@@ -7585,12 +7649,12 @@ function renderSavedList() {
       <span class="rb-d">${esc(e.head.date || fmtDate(new Date(e.created || e.updated)))}${e.head.estNo ? '<i>No. ' + esc(e.head.estNo) + '</i>' : ''}</span>
       <span class="rb-p"><b>${esc(estName(e))}</b><i>${esc([e.head.locality, e.head.feeder].filter(Boolean).join(' · '))}</i></span>
       <span class="rb-t"><span class="tag ${e.type}">${tTag(e)}</span></span>
-      <span class="rb-a">${fmtRs(estTotal(e))}</span>
+      <span class="rb-a">${fmtRs(svTot(e))}</span>
       <span class="rb-s"><span class="st ${e.status || 'draft'}">${ST[e.status || 'draft']}</span></span>
       <button class="icon sm" data-act="estmenu" data-id="${e.id}" aria-label="More actions for ${esc(estName(e))}">&middot;&middot;&middot;</button></div>`;
   let n = 0;
   $('#slist').innerHTML = groups.map(g => {
-    const tot = g.rows.reduce((t, e) => t + num(estTotal(e)), 0);
+    const tot = g.rows.reduce((t, e) => t + svTot(e), 0);
     return `<section class="rb"><div class="rb-h"><h3>${g.label}</h3><span>${g.rows.length} entr${g.rows.length > 1 ? 'ies' : 'y'} · ${fmtRs(tot)}</span></div>
       <div class="rb-head"><span>#</span><span>Date</span><span>Party / work</span><span>Type</span><span>Amount</span><span>Status</span><span></span></div>
       ${g.rows.map(e => row(e, ++n)).join('')}</section>`;
@@ -7609,12 +7673,12 @@ async function dupEst(id) {
   if (map) { App.maps[c.id] = map; await Store.set('map:' + c.id, map); }
   const sd = App.slds[id] !== undefined ? App.slds[id] : await Store.get('sld:' + id);
   if (sd) { App.slds[c.id] = sd; await Store.set('sld:' + c.id, sd); }
-  await Store.set('estimates', App.estimates); closeSheet(); toast('Copy made. Opening it.'); setTimeout(() => openEstimate(c.id), 150);
+  await estSave(); closeSheet(); toast('Copy made. Opening it.'); setTimeout(() => openEstimate(c.id), 150);
 }
 async function delEst(id) {
   const ok = await ask('Delete this estimate? This cannot be undone.', 'Delete', true); if (!ok) return;
   closeSheet(); App.estimates = App.estimates.filter(x => x.id !== id); delete App.maps[id];
-  await Store.set('estimates', App.estimates); await Store.del('map:' + id); render(); toast('Deleted');
+  estGone([id]); await estSave(); await Store.del('map:' + id); render(); toast('Deleted');
 }
 
 /* ---------- RATES ---------- */
@@ -7629,6 +7693,7 @@ function viewRates() {
     <div class="list" id="rlist"></div></div>`;
 }
 function renderRateList() {
+  if (!$('#rlist')) return;
   const words = App.f.rates.toLowerCase().split(/\s+/).filter(Boolean);
   let cur = '', html = '', cnt = 0;
   App.cat.list.forEach(it => {
@@ -7680,7 +7745,7 @@ function viewMore() {
     <div><b>${lbl}</b><div class="btnrow" style="margin-top:6px"><label class="btn btn-sm btn-ink">${App.signs[role] ? 'Change' : 'Add photo'}<input type="file" accept="image/*" data-file="sign-${role}" hidden></label>${App.signs[role] ? `<button class="btn btn-sm btn-danger" data-act="delsign" data-role="${role}">Remove</button>` : ''}</div>
     ${chk('Tick by default on new estimates', 'signDefault.' + role, s.signDefault[role])}</div></div>`;
   return `<div class="wrap">
-  <h1 class="h2">Settings and tools</h1><div class="hint" style="margin:-4px 0 10px">JenBuddy version ${APP_VERSION}</div>
+  <h1 class="h2">Settings and tools</h1><div class="hint" style="margin:-4px 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">JenBuddy version ${APP_VERSION}${SWU.rg ? ' <button type="button" class="btn btn-quiet btn-sm" data-act="swcheck">Check for a new version</button>' : ''}</div>
   ${supportCard()}
   ${typeof cloudCard === 'function' ? cloudCard() : ''}
   ${typeof lnSettingsCard === 'function' ? lnSettingsCard() : ''}
@@ -7722,7 +7787,7 @@ async function restoreBackup(file) {
   const n = (d.estimates || []).length;
   const ok = await ask(`Add ${n} estimates from this backup and replace rates and settings with the backup copy?${d.signs ? ' Signatures in the backup will also be copied.' : ''}`, 'Restore'); if (!ok) return; closeSheet();
   const byId = {}; App.estimates.forEach(e => byId[e.id] = e); (d.estimates || []).forEach(e => { if (!byId[e.id] || byId[e.id].updated < e.updated) byId[e.id] = e; });
-  App.estimates = Object.values(byId); await Store.set('estimates', App.estimates);
+  App.estimates = Object.values(byId); await estSave();
   for (const [id, m] of Object.entries(d.maps || {})) { App.maps[id] = m; await Store.set('map:' + id, m); }
   if (d.regs) { try { await rgRestoreData(d.regs); } catch (e) { } }
   if (d.settings) { App.settings = Object.assign(clone(DEFAULT_SETTINGS), d.settings); await Store.set('settings', App.settings); }
@@ -7898,15 +7963,46 @@ function onSegChange(path) {
   if (e.built) e.stale = true;
   touch(); rerenderKeepScroll();
 }
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname)) { window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); }
+/* The page opens at once from the copy on the phone (sw.js). A new version is fetched behind the screen; it opens by itself
+   if nothing has been touched yet, else a small bar offers it. Left alone, it is there the next time the app is opened. */
+const SWU = { rg: null, at: 0, hid: 0 };
+function swNum(v) { const m = String(v || '').match(/(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)/); return m ? +(m[3] + m[2] + m[1] + m[4] + m[5]) : 0; }
+async function swNew() {                                 // the stamp of a newer version that is ready to open, or 0
+  try { const L = (await caches.keys()).map(k => +((k.match(/^jen-pwa-(\d{12})$/) || [])[1] || 0)).filter(Boolean); return L.length === 1 && L[0] > swNum(APP_VERSION) ? L[0] : 0; } catch (e) { return 0; }
+}
+async function swGo() { try { await saveAllNow(); } catch (e) { } location.reload(); }
+async function swSeen(back) {
+  const n = await swNew(); if (!n) return false;
+  let tried = ''; try { tried = sessionStorage.getItem('swTry') || ''; } catch (e) { }
+  const free = App.view === 'home' && !App.sheetOpen && !document.getElementById('lock') && document.visibilityState === 'visible';
+  if (free && tried !== String(n) && (back || (!App._used && performance.now() < 20000))) { try { sessionStorage.setItem('swTry', String(n)); } catch (e) { } await swGo(); return true; }
+  if (!document.getElementById('nv')) document.body.insertAdjacentHTML('beforeend', '<div class="nv" id="nv" role="status"><span><b>New version is ready</b>Your work is saved. It opens in a second.</span><button type="button" class="btn btn-volt btn-sm" data-act="swgo">Update</button><button type="button" class="nv-x" data-act="swlater" aria-label="Later">&times;</button></div>');
+  return true;
+}
+function swCheck() { SWU.at = Date.now(); return SWU.rg ? SWU.rg.update().catch(() => { }) : Promise.resolve(); }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname)) {
+  document.addEventListener('pointerdown', () => { App._used = 1; }, { capture: true, once: true });
+  document.addEventListener('keydown', () => { App._used = 1; }, { capture: true, once: true });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {                     // the new worker has taken over; its page counts once it has finished
+    const w = navigator.serviceWorker.controller; if (!w || w.state === 'activated') { swSeen(); return; }
+    w.addEventListener('statechange', () => { if (w.state === 'activated') swSeen(); });
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(rg => { SWU.rg = rg; swSeen(); return swCheck(); }).catch(() => { }));
+  window.addEventListener('online', () => swCheck());
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'hidden') { SWU.hid = Date.now(); return; }
+    if (SWU.hid && Date.now() - SWU.hid > 180000 && await swSeen(true)) return;           // back after a while: the newer version is opened
+    if (Date.now() - SWU.at > 600000) swCheck();
+  });
+}
 function onInput(ev) {
   const t = ev.target;
   if (t.dataset && (t.dataset.gsr != null || (t.dataset.gs != null && t.tagName !== 'SELECT' && t.type !== 'checkbox'))) { gsInput(t); return; }
   if (t.id === 'gsq') { gsSearch(t.value); return; }
   if (typeof rbOnInput === 'function' && rbOnInput(t)) return;
   if (t.id === 'aiq') { renderAI(t.value); return; }
-  if (t.id === 'sq') { App.f.saved = t.value; renderSavedList(); return; }
-  if (t.id === 'rq') { App.f.rates = t.value; renderRateList(); return; }
+  if (t.id === 'sq') { App.f.saved = t.value; clearTimeout(_svTm); _svTm = setTimeout(renderSavedList, 140); return; }
+  if (t.id === 'rq') { App.f.rates = t.value; clearTimeout(_rqTm); _rqTm = setTimeout(renderRateList, 140); return; }
   if (t.id === 'fq') { FI.q = t.value; renderDir(false); return; }
   if (t.id === 'vq') { VR.q = t.value; vrIndex(false); return; }
   if (t.dataset && t.dataset.htb) { const r = App.est.rows[t.dataset.htb][+t.dataset.i]; if (!r) return;
@@ -8012,8 +8108,12 @@ function gsFill(e) {
   e.signOn = Object.assign({ jen: false, aen: true, xen: true }, o(e.signOn));
   e.gs = Object.assign({ off: [] }, o(e.gs)); if (!Array.isArray(e.gs.off)) e.gs.off = [];
   if (!Array.isArray(e.rows)) e.rows = [];
+  if (gsPick(e) && e.head.titleAuto && /^Deposit work of 33 KV line shifting/.test(e.head.title || '')) e.head.title = gsTitle(e);
   return e;
 }
+/* the 33 KV line boxes: HTM wing only (an O&M schedule where they were filled on 24.12.2026 keeps them, so nothing of it is lost) */
+function gsLine33(i) { return isHTM() || num(i.nLen) > 0 || num(i.uLen) > 0 || num(i.oLen) > 0; }
+function gsPick(e) { const i = e.inp; return i.tpl === 'line' && !i.src && !i.up && !gsLine33(i); }          // O&M, no estimate chosen yet
 function gsTitle(e) {
   const h = e.head || {}, i = e.inp || {}, of = h.applicant ? ' of ' + h.applicant : '', at = h.locality ? ' at ' + h.locality : '';
   if (i.tpl === 'line') {
@@ -8029,7 +8129,7 @@ function gsTitle(e) {
       if (ssB && B.length > 1) return 'Construction work of ' + cl(ssB.l) + (B.some(b => b.ctx === 'l33') ? ' with 33 KV line' : '') + (B.some(b => b.ctx === 'l11') ? (B.some(b => b.ctx === 'l33') ? ' and' : ' with') + ' 11 KV interconnection' : '') + at;
       const big = B.slice().sort((x, y) => (y.it || []).length - (x.it || []).length)[0], t = cl(big ? big.l : i.up.title).replace(/\s*\((work\s+)?under\s+supervision\)/i, ''), ap = h.applicant && t.toLowerCase().includes(h.applicant.toLowerCase().slice(0, 10)) ? '' : of;
       return (/shifting/i.test(t) ? 'Deposit work of ' : /^(work|deposit|construction|laying|providing)\b/i.test(t) ? '' : 'Erection work of ') + t + ap + at; }
-    return 'Deposit work of 33 KV line shifting' + of + at;
+    return (gsLine33(i) ? 'Deposit work of 33 KV line shifting' : 'Erection work of 11 KV / LT line and S/S') + of + at;
   }
   if (i.tpl === 'cable') return 'Laying of 33 KV U/G cable' + of + at;
   if (i.tpl === 'risk') return 'High risk work of 33 KV line' + (h.feeder ? ' (' + h.feeder + ' feeder)' : '') + at;
@@ -8347,11 +8447,12 @@ function gsLineCard(e) {
     ${src.type === 'sh' ? gsF('Old poles taken out (if any)', 'inp.oPoles', i.oPoles || '', { n: 1, ph: '0' }) + '<div></div>' : ''}${hasCab ? ugBox : ''}${upBtn}</div></div>`;
   if (up) { const B = up.b || [], st = e.gs.blk || [], ok = st.reduce((t, x, j) => t + (x && B[j] && B[j].on !== false ? x.ok : 0), 0), nOn = B.reduce((t, b) => t + (b.on !== false ? (b.it || []).filter(x => x.s !== 'r' && !x.dup).length : 0), 0), nInc = st.reduce((t, x, j) => t + (x && B[j] && B[j].on !== false ? num(x.inc) : 0), 0);
     const parts = B.map((b, j) => `<div class="gs-blk${b.on === false ? ' off' : ''}"><label class="gs-blkc"><input type="checkbox" data-gs="inp.up.b.${j}.on"${b.on !== false ? ' checked' : ''}><span><b>${esc(b.l || 'Part ' + (j + 1))}</b><small>${gsBlkSt(st[j])}</small></span></label>
-      <select data-gs="inp.up.b.${j}.ctx" aria-label="Kind of work">${Object.keys(GS_CTXN).map(k => `<option value="${k}"${b.ctx === k ? ' selected' : ''}>${GS_CTXN[k]}</option>`).join('')}</select></div>`).join('');
+      ${gsCtxSel(`inp.up.b.${j}.ctx`, b.ctx)}</div>`).join('');
     return `<div class="card"><div class="h3">Items from an estimate</div><div class="grid2">
     <div class="span2 gs-upd"><b>${esc(up.name)}</b><span>${ok} of ${nOn} items taken${nInc ? ` · ${nInc} need no separate labour` : ''}${(e.gs.miss || []).length ? ' · the rest is listed below the items, with the reason' : ''}</span><button type="button" class="btn btn-quiet btn-sm" data-act="gsupoff">Remove</button></div>
     ${B.length ? `<div class="span2 gs-blks"><small>${B.length > 1 ? 'Parts found in the file — untick a part that is not in this work:' : 'Kind of work:'}</small>${parts}</div>` : ''}
     ${hasCab ? ugBox + gsF('Loop near the poles, in the cable length (m)', 'inp.upLoop', i.upLoop, { n: 1, ph: 'auto: as in the estimate, else 30 a run' }) + '<div></div>' : ''}${upBtn}${L.length ? pick : ''}</div></div>`; }
+  if (!gsLine33(i)) return '';                                          // O&M: the estimate is picked in the card at the top
   const m = i.nMode || 'OH', oh = m !== 'UG', ug = m !== 'OH';
   return `<div class="card"><div class="h3">Items from an estimate, or the 33 KV line</div><div class="grid2">${upBtn}${L.length ? pick : ''}
     <div class="h4 span2" style="margin-top:6px">Or fill the 33 KV line</div>
@@ -8362,6 +8463,18 @@ function gsLineCard(e) {
     ${gsF('Old line length (m)', 'inp.oLen', i.oLen, { n: 1, ph: '0 = none' })}${gsF('Its span (m)', 'inp.oSpan', i.oSpan, { n: 1 })}
     ${gsSeg('Old supports', 'inp.oSup', i.oSup === 'tower' ? 'tower' : 'pcc', [['pcc', 'PCC poles'], ['tower', 'Towers']])}${gsF('Old poles taken out', 'inp.oPoles', i.oPoles || '', { n: 1, ph: '0' })}
     </div><p class="hint">Supports, stays, cut points, insulators and conductor come from your 33 KV line norms, as in the 33 KV shifting estimate.</p></div>`;
+}
+/* O&M, first step: the estimate this G schedule is for */
+function gsPickCard() {
+  const L = gsSrcList();
+  return `<div class="card gs-upc"><div><b>Which estimate is this G schedule for?</b><small>${L.length ? 'Pick it, or upload its PDF / Excel — poles, line, S/S, cable and dismantling become the labour items by themselves.' : 'No estimate is saved in this office yet. Upload its PDF / Excel, or make it from Home first and tap <b>G schedule</b> there.'}</small></div>
+    ${L.length ? `<label class="f" style="flex:1 1 100%;margin:0"><select data-gs="inp.src" aria-label="Estimate"><option value="">— Pick an estimate —</option>${L.map(x => `<option value="${x.id}">${esc(gsSrcT(x))} · ${esc(estName(x))}${x.head && x.head.date ? ' · ' + esc(x.head.date) : ''}</option>`).join('')}</select></label>` : ''}
+    <button type="button" class="btn btn-volt btn-sm" data-act="gsupopen">Upload estimate (PDF / Excel)</button></div>`;
+}
+/* kinds of work a part can be: an O&M office has no 33 KV line; it stays in the list only when the uploaded file itself has one */
+function gsCtxSel(path, cx) {
+  const K = isHTM() ? ['l33', 'l11', 'ss'] : ['l11', 'ss'].concat(cx === 'l33' ? ['l33'] : []);
+  return `<select data-gs="${path}" aria-label="Kind of work">${K.map(k => `<option value="${k}"${cx === k ? ' selected' : ''}>${k === 'ss' && !isHTM() ? 'Bay at the GSS' : GS_CTXN[k]}</option>`).join('')}</select>`;
 }
 function gsRiskCard(e) {
   const i = e.inp;
@@ -8395,7 +8508,7 @@ function gsSbList(e) {
   const B = gsSrcBlocks(src), sb = i.sb || [], st = e.gs.blk || []; if (!B.length) return '<p class="hint span2">No item with a quantity was found in this estimate.</p>';
   const parts = B.map((b, j) => { const o = sb[j] || {}, on = o.on != null ? o.on !== false : !b.off, cx = o.ctx || b.ctx;
     return `<div class="gs-blk${on ? '' : ' off'}"><label class="gs-blkc"><input type="checkbox" data-gs="inp.sb.${j}.on"${on ? ' checked' : ''}><span><b>${esc(b.l || 'Part ' + (j + 1))}</b><small>${gsBlkSt(st[j])}</small></span></label>
-      <select data-gs="inp.sb.${j}.ctx" aria-label="Kind of work">${Object.keys(GS_CTXN).map(k => `<option value="${k}"${cx === k ? ' selected' : ''}>${GS_CTXN[k]}</option>`).join('')}</select></div>`; }).join('');
+      ${b.ctx === 'ss' || cx !== b.ctx ? gsCtxSel(`inp.sb.${j}.ctx`, cx) : ''}</div>`; }).join('');
   return `<div class="span2 gs-blks"><small>${B.length > 1 ? 'Parts of the estimate — untick a part that is not in this work:' : 'Kind of work:'}</small>${parts}</div>`;
 }
 function gsCableCard(e) {
@@ -8442,7 +8555,7 @@ function gsItemsCard(e) {
     ${gsOld(e) ? '<div class="gs-upd" style="margin-bottom:10px"><span><b>Made with the earlier rules.</b> ARC-2023 rules were corrected on 24.12.2026; quantities typed by you stay.</span><button type="button" class="btn btn-ink btn-sm" data-act="gsupd">Bring up to date</button></div>' : ''}
     ${has ? `${nw.length ? '<div class="h4">New work</div>' + nw.map(([r, j]) => row(r, j)).join('') : ''}${ds.length ? '<div class="h4" style="margin-top:10px">Dismantling</div>' + ds.map(([r, j]) => row(r, j)).join('') : ''}
       <p class="hint">Rates are ARC-2023 and fixed; change any quantity, remove a row, or add an item. The boxes on the left keep the rest up to date.</p>${(e.gs.miss || []).length && e.inp.tpl === 'line' ? `<div class="gs-miss"><b>Not taken by itself, with the reason — add with Add item if the work needs it:</b><ul>${e.gs.miss.slice(0, 60).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`
-      : `<p class="empty">${e.inp.tpl === 'blank' ? 'Add the items with <b>Add item</b>.' : 'Fill the boxes — the items come up here.'}</p>`}</div>`;
+      : `<p class="empty">${e.inp.tpl === 'blank' ? 'Add the items with <b>Add item</b>.' : gsPick(e) ? 'Pick the estimate at the top — the items come up here.' : 'Fill the boxes — the items come up here.'}</p>`}</div>`;
 }
 function renderGS() {
   const e = App.est, i = e.inp, m = $('#main');
@@ -8452,12 +8565,12 @@ function renderGS() {
     <div class="edtitle">G schedule (ARC-2023)<small id="edSub">${esc(e.head.title || 'Unsaved draft')}</small></div>
     <span class="savestate" id="saveState">${App.lastSaved ? 'Saved' : ''}</span></div></div>
   <div class="wrap"><div class="ed-grid">
-    <div><input type="file" id="gsUp" accept=".pdf,.xlsx,.xls,.csv,application/pdf" hidden>${!i.up && !i.src && ['line', 'blank'].includes(i.tpl) ? `<div class="card gs-upc"><div><b>Have the estimate?</b><small>Upload its PDF or Excel (made in JenBuddy or in the office on a computer) — the items fill themselves.</small></div><button type="button" class="btn btn-volt btn-sm" data-act="gsupopen">Upload estimate</button></div>` : ''}${gsWorkCard(e)}${gsSiteCard(e)}${work}</div>
+    <div><input type="file" id="gsUp" accept=".pdf,.xlsx,.xls,.csv,application/pdf" hidden>${gsPick(e) ? gsPickCard() : !i.up && !i.src && ['line', 'blank'].includes(i.tpl) ? `<div class="card gs-upc"><div><b>Have the estimate?</b><small>Upload its PDF or Excel (made in JenBuddy or in the office on a computer) — the items fill themselves.</small></div><button type="button" class="btn btn-volt btn-sm" data-act="gsupopen">Upload estimate</button></div>` : ''}${gsWorkCard(e)}${gsSiteCard(e)}${work}</div>
     <div id="edRight">${gsItemsCard(e)}</div>
   </div></div>
   <div class="actbar"><div class="actbar-in" id="actIn">${ready ? `<div class="tot-big tot-row"><small id="totLbl">Total (GST extra)</small><b id="totBig">${fmtRs(tot)}</b></div>
     ${isJEn() ? `<button class="btn btn-ink btn-sm" data-act="sendappr">To A.En.</button>` : ''}${isAEn() ? `<button class="btn btn-ink btn-sm" data-act="appr">Approve</button>` : ''}<button class="btn btn-quiet btn-sm" data-act="preview">Preview</button><button class="btn btn-quiet btn-sm" data-act="xlsx">Excel</button><button class="btn btn-volt btn-sm" data-act="pdf">PDF</button>`
-    : `<div class="tot-big"><small id="totLbl">Next step</small><b id="totBig" style="font-size:16px">Fill the work — items come up</b></div>`}</div></div>`;
+    : `<div class="tot-big"><small id="totLbl">Next step</small><b id="totBig" style="font-size:16px">${gsPick(e) ? 'Pick the estimate at the top' : 'Fill the work — items come up'}</b></div>`}</div></div>`;
 }
 function gsRefresh(full) {
   const e = App.est; if (!e || e.type !== 'gs') return;
@@ -8474,6 +8587,11 @@ function gsSet(e, path, v) {
   setPath(e, path, v);
   if (path === 'head.title' && e.head.titleAuto) e.head.title = gsTitle(e);
 }
+/* party, place and feeder come from the estimate; what he typed himself stays */
+function gsHeadFrom(n, from) {
+  const h = (from && from.head) || {}, now = from ? { applicant: h.applicant || '', locality: from.type === 'dpr' ? dprSS(from) : (h.locality || ''), feeder: h.feeder || '' } : { applicant: '', locality: '', feeder: '' }, was = n.gs.hd || {};
+  Object.keys(now).forEach(k => { if (!String(n.head[k] || '').trim() || n.head[k] === was[k]) n.head[k] = now[k]; }); n.gs.hd = now;
+}
 function gsInput(t) {
   const e = App.est; if (!e || e.type !== 'gs') return;
   if (t.dataset.gsr != null) {
@@ -8488,7 +8606,7 @@ function gsInput(t) {
   if (path.startsWith('head.')) { if (e.head.titleAuto !== false && path !== 'head.title') { e.head.title = gsTitle(e); const ti = $('[data-gs="head.title"]'); if (ti) ti.value = e.head.title; } const s = $('#edSub'); if (s) s.textContent = e.head.title || 'Unsaved draft'; touch(); return; }
   if (path.startsWith('signOn.')) { touch(); return; }
   if (path === 'inp.src' && v) delete e.inp.up;
-  if (path === 'inp.src') { e.rows = (e.rows || []).filter(r => !r.auto); e.gs.off = []; e.inp.sb = []; e.inp.upLoop = ''; e.head.titleAuto = true; }
+  if (path === 'inp.src') { e.rows = (e.rows || []).filter(r => !r.auto); e.gs.off = []; e.inp.sb = []; e.inp.upLoop = ''; e.head.titleAuto = true; gsHeadFrom(e, App.estimates.find(x => x.id === v)); }
   if (t.tagName === 'SELECT' || t.type === 'checkbox') { gsBuild(e); touch(); gsRefresh(true); return; }
   if (path === 'inp.hPoles') { const n = Math.max(0, Math.round(num(v))), el = $('[data-gs="inp.hPins"]'); if (el) el.placeholder = n ? String(3 * n) : 'auto'; }
   gsRebuildSoon();
@@ -8514,7 +8632,7 @@ const GS_ACTS = {
   gsupopen: () => { const f = $('#gsUp'); if (f) f.click(); },
   gsupoff: () => { const e = App.est; if (!e) return; delete e.inp.up; e.rows = (e.rows || []).filter(r => !r.auto); e.gs.off = []; gsBuild(e); touch(); gsRefresh(true); },
   gsfrom: (t, d) => { const from = App.est; if (!from) return; flushSave(); startNew('gs'); const n = App.est; if (!n || n.type !== 'gs') return;
-    n.inp.tpl = 'line'; n.inp.src = from.id; n.inp.sb = []; n.head.applicant = from.head.applicant || ''; n.head.locality = from.type === 'dpr' ? dprSS(from) : (from.head.locality || ''); n.head.feeder = from.head.feeder || '';
+    n.inp.tpl = 'line'; n.inp.src = from.id; n.inp.sb = []; gsHeadFrom(n, from);
     gsBuild(n); touch(); renderEditor(); toast('G schedule made from this estimate — check the site boxes'); }
 };
 function gsAddSheet() {
@@ -9314,8 +9432,8 @@ async function boot() {
     for (const M of [typeof FI_ACTS === 'object' ? FI_ACTS : null, typeof VR_ACTS === 'object' ? VR_ACTS : null, typeof SLD_ACTS === 'object' ? SLD_ACTS : null, typeof CL_ACTS === 'object' ? CL_ACTS : null]) if (M && M[a]) { M[a](t, t.dataset); return; } }); document.addEventListener('change', onChange);
   $('#ov').addEventListener('click', ev => { if (ev.target.id === 'ov') closeSheet(); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && App.sheetOpen) closeSheet(); });
-  window.addEventListener('pagehide', () => flushSave());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+  window.addEventListener('pagehide', () => saveAllNow());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveAllNow(); });
   history.replaceState({ v: 'home' }, ''); render();
   if (Store.mode === 'memory') toast('This browser blocks saving. Estimates will be lost on close.');
 }
@@ -10512,6 +10630,7 @@ function officeApply(key) {
 }
 async function officeSwitch(key) {
   if (key === OFF.active) { closeSheet(true); return; }
+  await saveAllNow();                                    // what was typed last belongs to the office being left
   await Store.set('activeOffice', key);
   officeApply(key);
   closeSheet(true);
@@ -10630,7 +10749,7 @@ async function officeSave(edit) {
     officeApply(key);
     Object.assign(App.settings, { office: L.office, jen: L.jen, aen: L.aen, xen: L.xen });   // the sheets follow at once
     saveSettings(); closeSheet(true); render(); toast('Saved — the signature columns now read ' + L.aen.split(',').pop().trim() + ' / ' + L.xen.split(',').pop().trim());
-  } else { await Store.set('activeOffice', key); officeApply(key); closeSheet(true); await officeReload(); toast(PROFILE.bar + ' is ready'); }
+  } else { await saveAllNow(); await Store.set('activeOffice', key); officeApply(key); closeSheet(true); await officeReload(); toast(PROFILE.bar + ' is ready'); }
   if (!edit && typeof CL === 'object' && CL.cfg && CL.cfg.join) { delete CL.cfg.join; await clSave(); }
   if (WP.next) {                                     // both ticked: the other wing's office comes next, with the same places filled in
     const W = WP.next === 'htm' ? 'HTM' : 'O&M', same = x => x.wing === WP.next && x.confirmed && String(x.subdiv || '').toLowerCase() === jenA.toLowerCase();
@@ -10923,7 +11042,7 @@ async function openApproval(file) {
     const e = d.est, i = App.estimates.findIndex(x => x.id === e.id);
     if (i >= 0) App.estimates[i] = e; else App.estimates.unshift(e);
     if (d.map) { App.maps[e.id] = d.map; await Store.set('map:' + e.id, d.map); }
-    await Store.set('estimates', App.estimates);
+    await estSave();
     toast(isAEn() ? 'Estimate check ke liye khul gaya' : `Estimate wapas aa gaya — ${ST[e.status] || ''}`);
     openEstimate(e.id);
   } catch (err) { toast(err.message || 'The file could not be read'); }
@@ -14295,7 +14414,7 @@ async function bulkDelOk() {
   if (!(await ask(`Delete ${ids.length} estimate${ids.length > 1 ? 's' : ''}? This cannot be undone.`, 'Delete', true))) return;
   closeSheet(true);
   App.estimates = App.estimates.filter(x => !ids.includes(x.id)); ids.forEach(id => { delete App.maps[id]; Store.del('map:' + id); });
-  await Store.set('estimates', App.estimates); render(); toast(`${ids.length} deleted`);
+  estGone(ids); await estSave(); render(); toast(`${ids.length} deleted`);
 }
 function vrOne() {
   const f = VR.cur, c = vrCalc(f.rows, f), a = vrAfter(f), p = VR.prop || {}, k33 = c.basis.kv === 33;
@@ -15930,8 +16049,8 @@ function clSyncable(k) {
 const clId = (office, key) => office + '|' + key;
 async function clSave() { await Store.set('cloud', CL.cfg); await Store.set('clMeta', CL.meta); await Store.set('clDirty', CL.dirty); }
 
-/* reading and writing the store of any office, not only the one on screen */
-async function clRaw(office, fn) { const keep = PROFILE.key; PROFILE.key = office; try { return await fn(); } finally { PROFILE.key = keep; } }
+/* reading and writing the store of any office by its own key: the office on screen is never switched for it */
+function clAt(office) { return { get: k => Store.getRaw(Store.kOf(office, k)), set: (k, v) => Store.setRaw(Store.kOf(office, k), v) }; }
 let clOrigSet = null;
 /* a write that stays on this phone and is not sent to the cloud (built-in seed lists) */
 async function storeQuiet(k, v) { return clOrigSet ? clOrigSet(k, v) : Store.set(k, v); }
@@ -15939,25 +16058,29 @@ function clHookStore() {
   if (clOrigSet) return;
   clOrigSet = Store.set.bind(Store);
   Store.set = async (k, v) => {
+    const office = k === 'offices' ? '_global' : PROFILE.key;               // the office at the moment of saving, even if another one is opened before the write ends
     const ok = await clOrigSet(k, v);
-    if (ok && clOn() && clSyncable(k)) clMark(k === 'offices' ? '_global' : PROFILE.key, k);
+    if (ok && clOn() && clSyncable(k)) clMark(office, k, v);
     return ok;
   };
 }
-function clMark(office, key) {
+function clMark(office, key, val) {
   if (!isReadyOwner() && isReadyKey(office)) return;
   if (key === 'estimates') {                            // estimates travel one by one, so two devices never overwrite each other
-    const now = Date.now(), seen = new Set();
-    (App.estimates || []).forEach(e => {
-      const id = clId(office, 'est:' + e.id); seen.add(id);
-      if (!CL.meta[id] || num(e.updated) > CL.meta[id]) { CL.meta[id] = num(e.updated) || now; CL.dirty[id] = 1; }
+    const now = Date.now();
+    (val || []).forEach(e => {                          // an estimate missing from the list is never taken as deleted: only clGone says so
+      const id = clId(office, 'est:' + e.id), m = Math.abs(num(CL.meta[id])), u = num(e.updated) || (m ? 0 : now);
+      if (u > m) { CL.meta[id] = u; CL.dirty[id] = 1; }
     });
-    Object.keys(CL.meta).forEach(id => { if (id.startsWith(office + '|est:') && !seen.has(id) && CL.meta[id] > 0) { CL.meta[id] = -Date.now(); CL.dirty[id] = 1; } });
-  } else { CL.meta[clId(office, key)] = Date.now(); CL.dirty[clId(office, key)] = 1; }
-  Store.set('clDirty', CL.dirty); Store.set('clMeta', CL.meta);
-  clBadge(navigator.onLine ? 'busy' : 'offline');
-  clSoon();
+  } else { const id = clId(office, key); CL.meta[id] = Math.max(Date.now(), Math.abs(num(CL.meta[id])) + 1); CL.dirty[id] = 1; }
+  clQueued();
 }
+function clGone(office, ids) {                           // he deleted these himself
+  if (!clOn() || (!isReadyOwner() && isReadyKey(office))) return;
+  ids.forEach(x => { const id = clId(office, 'est:' + x); CL.meta[id] = -Math.max(Date.now(), Math.abs(num(CL.meta[id])) + 1); CL.dirty[id] = 1; });
+  clQueued();
+}
+function clQueued() { Store.set('clDirty', CL.dirty); Store.set('clMeta', CL.meta); clBadge(navigator.onLine ? 'busy' : 'offline'); clSoon(); }
 function clSoon() { clearTimeout(CL.timer); CL.timer = setTimeout(() => clSync(), 2500); }
 
 /* ---------------- talking to the cloud ---------------- */
@@ -15966,8 +16089,15 @@ async function clFetch(path, opt) {
   const c = CL.cfg, o = opt || {};
   const h = Object.assign({ apikey: c.key, 'Content-Type': 'application/json' }, o.headers || {});
   if (c.session && c.session.access_token && !o.noAuth) h.Authorization = 'Bearer ' + c.session.access_token;
-  const r = await fetch(c.url.replace(/\/$/, '') + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined });
-  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
+  // a dead connection must not hold up the next try: it is given up when nothing has moved for a while, never because there is much to carry
+  const body = o.body ? JSON.stringify(o.body) : undefined, ac = new AbortController(); let tm = 0, r, txt = ''; const wait = ms => { clearTimeout(tm); tm = setTimeout(() => ac.abort(), ms); };
+  try {
+    wait(90000 + (body ? body.length / 2 : 0));                             // going up: at least 2 KB a second
+    r = await fetch(c.url.replace(/\/$/, '') + path, { method: o.method || 'GET', headers: h, body, signal: ac.signal });
+    if (r.body && r.body.getReader) { const rd = r.body.getReader(), dec = new TextDecoder(); for (;;) { wait(60000); const x = await rd.read(); if (x.done) break; txt += dec.decode(x.value, { stream: true }); } txt += dec.decode(); }
+    else { wait(6e5); txt = await r.text(); }
+  } catch (e) { throw ac.signal.aborted ? new Error('The network is too slow just now — it will be tried again') : e; } finally { clearTimeout(tm); }
+  let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
   if (!r.ok) { const m = (j && (j.msg || j.message || j.error_description || j.error)) || ('HTTP ' + r.status); const er = new Error(m); er.status = r.status; throw er; }
   return j;
 }
@@ -15995,58 +16125,95 @@ async function clVerify(email, code) {
 
 /* ---------------- push and pull ---------------- */
 async function clPush() {
-  const ids = Object.keys(CL.dirty); if (!ids.length) return 0;
-  const rows = [];
-  for (const id of ids.slice(0, 60)) {
-    const [office, key] = [id.slice(0, id.indexOf('|')), id.slice(id.indexOf('|') + 1)];
-    if (!isReadyOwner() && isReadyKey(office)) { delete CL.dirty[id]; continue; }
-    const ts = Math.abs(CL.meta[id] || Date.now()), deleted = (CL.meta[id] || 0) < 0;
-    let value = null;
-    if (!deleted) {
-      if (key.startsWith('est:')) value = await clRaw(office, async () => ((await Store.get('estimates')) || []).find(e => 'est:' + e.id === key) || null);
-      else value = office === '_global' ? await Store.get(key) : await clRaw(office, () => Store.get(key));
-    }
-    rows.push({ office, key, value, updated_at: ts, deleted: deleted || value == null, device: CL.cfg.device });
-  }
-  await clFetch('/rest/v1/docs?on_conflict=user_id,office,key', { method: 'POST', body: rows,
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-  rows.forEach(r => delete CL.dirty[clId(r.office, r.key)]);
-  await Store.set('clDirty', CL.dirty);
-  return rows.length + (Object.keys(CL.dirty).length ? await clPush() : 0);
+  const ids = Object.keys(CL.dirty); let n = 0;
+  for (let i = 0; i < ids.length; i += 60) n += await clPushPart(ids.slice(i, i + 60));
+  return n;
 }
-async function clPull() {
-  const since = num(CL.cfg.since);
-  const rows = await clFetch(`/rest/v1/docs?select=office,key,value,updated_at,deleted,device&updated_at=gt.${since}&order=updated_at.asc&limit=1000`) || [];
-  CL._lastN = rows.length;
-  let changed = 0, top = since;
-  for (const r of rows) {
-    top = Math.max(top, num(r.updated_at));
-    if (r.key === 'dataUid' || CL_LOCAL_ONLY.includes(r.key)) continue;           // belongs to the phone, not to the account
-    const id = clId(r.office, r.key), mine = Math.abs(CL.meta[id] || 0);
-    if (/^reg:/.test(r.key) && !r.deleted && Array.isArray(r.value) && typeof rgMerge === 'function') {   // registers merge entry by entry
-      if (r.device === CL.cfg.device && mine >= num(r.updated_at)) continue;
-      const ahead = await clRaw(r.office, async () => { const cur = (await Store.get(r.key)) || []; const m = rgMerge(cur, r.value); await clOrigSet(r.key, m.list); return m.ahead; });
-      CL.meta[id] = ahead ? Date.now() : num(r.updated_at); if (ahead) { CL.dirty[id] = 1; CL._mergeAhead = true; }
-      if (typeof RG === 'object') RG.sum = null;
-      changed++; continue;
+async function clPushPart(ids) {
+  const rows = [], lists = {}, late = [];
+  for (const id of ids) {
+    const cut = id.indexOf('|'), office = id.slice(0, cut), key = id.slice(cut + 1), est = key.startsWith('est:'); let value = null;
+    if (!isReadyOwner() && isReadyKey(office)) { delete CL.dirty[id]; continue; }
+    if (!est) value = await clAt(office).get(key); else if (EST.office !== office && !lists[office]) lists[office] = await estRead(office);
+    let ts = num(CL.meta[id]) || (CL.meta[id] = Date.now());          // from here on nothing is waited for: the contents and their version belong together
+    if (ts < 0) value = null;
+    else if (est) {
+      value = (EST.office === office ? App.estimates : lists[office] || []).find(e => 'est:' + e.id === key) || null;
+      if (!value) { delete CL.dirty[id]; continue; }                   // not on this phone: nothing to send, and no reason to delete it in the cloud
+      ts = num(value.updated) || ts;
     }
-    if (r.device === CL.cfg.device && mine >= num(r.updated_at)) continue;      // my own write coming back
-    if (mine > num(r.updated_at) && CL.dirty[id]) continue;                      // I changed it later here
-    CL.meta[id] = r.deleted ? -num(r.updated_at) : num(r.updated_at);
-    if (r.key.startsWith('est:')) {
-      const kept = await clRaw(r.office, async () => {
-        const list = (await Store.get('estimates')) || [], i = list.findIndex(e => 'est:' + e.id === r.key);
-        if (!r.deleted && i >= 0 && num(list[i].updated) > num(r.updated_at)) return num(list[i].updated);   // this phone has a newer copy — it goes up instead
-        if (r.deleted) { if (i >= 0) list.splice(i, 1); }
-        else if (r.value) { if (i >= 0) list[i] = r.value; else list.unshift(r.value); }
-        await clOrigSet('estimates', list);
-      });
-      if (kept) { CL.meta[id] = kept; CL.dirty[id] = 1; continue; }
-    } else if (r.office === '_global') await clOrigSet(r.key, r.value);
-    else await clRaw(r.office, () => clOrigSet(r.key, r.deleted ? null : r.value));
-    changed++;
+    rows.push({ office, key, value, updated_at: Math.abs(ts), deleted: ts < 0 || value == null, device: CL.cfg.device });
   }
-  CL.cfg.since = top; await clSave();
+  if (!rows.length) return 0;
+  let left = rows;
+  if (rows.length > 3) {                                 // many at once (a first upload): the new ones go in one go
+    const got = new Set((await clFetch('/rest/v1/docs?on_conflict=user_id,office,key&select=office,key', { method: 'POST', body: rows, headers: { Prefer: 'resolution=ignore-duplicates,return=representation' } }) || []).map(x => clId(x.office, x.key)));
+    left = rows.filter(r => !got.has(clId(r.office, r.key)));
+  }
+  for (const r of left) if (!(await clPut(r))) late.push(r);
+  const no = new Set(late.map(r => clId(r.office, r.key)));
+  rows.forEach(r => { const id = clId(r.office, r.key); if (!no.has(id) && Math.abs(num(CL.meta[id])) <= r.updated_at) { CL.meta[id] = r.deleted ? -r.updated_at : r.updated_at; delete CL.dirty[id]; } });      // changed again while it was on the way: it stays in the queue
+  await Store.set('clMeta', CL.meta); await Store.set('clDirty', CL.dirty);
+  if (late.length) CL._late = num(CL._late) + await clTake(await clGet(late));             // the cloud had a later one: it comes down
+  return rows.length;
+}
+/* one row goes up only if what the cloud has is older: an old change that comes up late never covers a new one, and of two with the same date the first stays */
+async function clPut(r) {
+  const hit = await clFetch(`/rest/v1/docs?office=eq.${encodeURIComponent(r.office)}&key=eq.${encodeURIComponent(r.key)}&updated_at=lt.${r.updated_at}&select=key`,
+    { method: 'PATCH', body: { value: r.value, updated_at: r.updated_at, deleted: r.deleted, device: r.device }, headers: { Prefer: 'return=representation' } });
+  if (hit && hit.length) return true;
+  const ins = await clFetch('/rest/v1/docs?on_conflict=user_id,office,key&select=key', { method: 'POST', body: [r], headers: { Prefer: 'resolution=ignore-duplicates,return=representation' } });
+  return !!(ins && ins.length);
+}
+/* these rows with their contents, forty at a time */
+async function clGet(L) {
+  const out = [];
+  for (let i = 0; i < L.length; i += 40) {
+    const part = L.slice(i, i + 40), ids = new Set(part.map(r => clId(r.office, r.key))), keys = [...new Set(part.map(r => '"' + r.key + '"'))];
+    out.push(...((await clFetch(`/rest/v1/docs?select=office,key,value,updated_at,deleted,device&key=in.(${encodeURIComponent(keys.join(','))})`)) || []).filter(r => ids.has(clId(r.office, r.key))));
+  }
+  return out;
+}
+/* what is new in the cloud. The clocks of two devices are never quite the same, so the last two days are looked at each time, by date only;
+   the contents come down only for what this phone has not got. all: a first download, everything with its contents */
+async function clPull(all) {
+  const since = num(CL.cfg.since), full = all || !since;
+  const L = await clFetch(`/rest/v1/docs?select=office,key,${full ? 'value,' : ''}updated_at,deleted,device&updated_at=gt.${full ? since : since - 1728e5}&order=updated_at.asc&limit=1000`) || [];
+  CL._lastN = L.length; if (!full && L.length === 1000) CL._caught = 0;            // too many for one look: both sides are compared in full
+  const news = full ? L : await clGet(L.filter(r => { const m = num(CL.meta[clId(r.office, r.key)]); return !CL_LOCAL_ONLY.includes(r.key) && num(r.updated_at) > Math.abs(m) && (m || !r.deleted); }));
+  const changed = await clTake(news), top = L.reduce((t, r) => Math.max(t, num(r.updated_at)), since);
+  CL.cfg.since = full ? top : Math.min(top, Date.now()); await clSave();             // a date in the future (a wrong clock) must not hide what comes after it
+  return changed;
+}
+/* rows of the cloud -> this phone */
+async function clTake(rows) {
+  if (!rows.length) return 0;
+  await saveAllNow();                                    // what he typed a moment ago is marked first, so an older change cannot come over it
+  const inn = CL._in || (CL._in = { n: 0, est: new Set(), other: false }), by = {}; let changed = 0;
+  rows.forEach(r => { if (String(r.key).startsWith('est:')) (by[r.office] = by[r.office] || []).push(r); });
+  for (const office of Object.keys(by)) changed += await clTakeEst(office, by[office], inn);
+  for (const r of rows) {
+    if (String(r.key).startsWith('est:') || CL_LOCAL_ONLY.includes(r.key)) continue;           // the second kind belongs to the phone, not to the account
+    const id = clId(r.office, r.key), ts = num(r.updated_at), mine = Math.abs(num(CL.meta[id])), S = clAt(r.office), here = r.office === PROFILE.key;
+    if (/^reg:/.test(r.key) && !r.deleted && Array.isArray(r.value) && typeof rgMerge === 'function') {   // registers merge entry by entry
+      if (r.device === CL.cfg.device && mine >= ts) { if (mine === ts) delete CL.dirty[id]; continue; }
+      const m = rgMerge((await S.get(r.key)) || [], r.value); await S.set(r.key, m.list);
+      CL.meta[id] = m.ahead ? Math.max(Date.now(), ts + 1) : ts; if (m.ahead) { CL.dirty[id] = 1; CL._mergeAhead = true; } else delete CL.dirty[id];
+      if (typeof RG === 'object') RG.sum = null;
+      changed++; if (here) inn.other = true; continue;
+    }
+    if (r.device === CL.cfg.device && mine >= ts) { if (mine === ts) delete CL.dirty[id]; continue; }      // my own write coming back
+    if (mine > ts && CL.dirty[id]) continue;                     // I changed it later here
+    CL.meta[id] = r.deleted ? -ts : ts; delete CL.dirty[id];
+    const v = r.deleted && r.office !== '_global' ? null : r.value;
+    if (here && r.key === 'fi' && v) FI.dir = v;                 // these two are also written from inside an estimate: never from an old copy
+    if (here && r.key === 'vr' && App.view !== 'vr' && typeof VR === 'object') { VR.list = null; VR.cur = null; }
+    await S.set(r.key, v);
+    changed++;
+    const pic = r.key.match(/^(map|sld):(.+)$/);
+    if (pic) { const C = pic[1] === 'map' ? App.maps : App.slds; if (here && C[pic[2]] !== undefined) C[pic[2]] = v; } else if (here || r.office === '_global') inn.other = true;
+  }
+  inn.n += changed;
   if (CL._mergeAhead) { CL._mergeAhead = false; clSoon(); }                   // merged register lists go back up
   if (rows.some(r => r.office === '_global' && r.key === 'offices') && typeof officeLoad === 'function') await officeLoad();
   if (typeof OFF === 'object') {                       // an office whose data came down is one this account uses
@@ -16056,11 +16223,72 @@ async function clPull() {
   }
   return changed;
 }
+/* estimates of one office, all in one go: into the list in memory and the one on the phone in the same step, so a save made here at that moment loses nothing */
+function clTakeEst(office, L, inn) { return estLock(() => clTakeEst1(office, L, inn)); }
+async function clTakeEst1(office, L, inn) {
+  const S = clAt(office), here = () => EST.office === office, got = here() ? null : await estRead(office);
+  const list = here() ? App.estimates : got || [], at = new Map(list.map((e, i) => [e.id, i])), add = [], drop = new Set(), hit = []; let n = 0;
+  L.forEach(r => {
+    const eid = r.key.slice(4), id = clId(office, r.key), ts = num(r.updated_at), m = num(CL.meta[id]), i = at.get(eid), have = i == null ? null : list[i], u = have ? num(have.updated) : 0;
+    if (have && u > ts) { CL.meta[id] = u; CL.dirty[id] = 1; return; }            // the copy here is later (also than a deletion there): it goes up
+    if (!have && m < 0 && -m > ts && CL.dirty[id]) return;                       // deleted here, later than that: the deletion goes up
+    const same = have && u === ts && !r.deleted && (r.device === CL.cfg.device || !CL.dirty[id]);          // the copy that is here already
+    CL.meta[id] = r.deleted ? -ts : ts; delete CL.dirty[id]; if (same) return;
+    if (r.deleted) { if (have) { drop.add(eid); n++; hit.push(eid); } return; }
+    if (!r.value) return;
+    if (num(r.value.updated) < ts) r.value.updated = ts;
+    EST.gone.delete(office + '|' + eid); if (i != null) list[i] = r.value; else add.unshift(r.value);
+    n++; hit.push(eid);
+  });
+  if (!n) return 0;
+  const out = add.concat(list.filter(e => !drop.has(e.id)));
+  if (here()) { App.estimates = out; EST.ids = new Set(out.map(e => e.id)); hit.forEach(x => inn.est.add(x)); if (typeof _svT === 'object') hit.forEach(x => _svT.delete(x)); }
+  await S.set('estimates', out);
+  return n;
+}
+/* once after opening: both sides are compared by date. Down: what was made without network on the other device and came up late.
+   Up: an estimate on this phone that the cloud has not got, or has only in an older state */
+async function clCatchUp() {
+  if (CL._caught && Date.now() - CL._caught < 216e5) return 0;                      // again after six hours, if the app stays open
+  const cloud = new Map(), here = new Map(), offs = new Set(), want = []; let n = 0;
+  for (let off = 0; off < 50000; off += 1000) {
+    const L = await clFetch(`/rest/v1/docs?select=office,key,updated_at,deleted,device&order=office.asc,key.asc&limit=1000&offset=${off}`) || [];
+    L.forEach(r => cloud.set(clId(r.office, r.key), r)); if (L.length < 1000) break;
+  }
+  for (const o of (typeof OFF === 'object' ? OFF.list : []).map(x => x.key)) {
+    if (!isReadyOwner() && isReadyKey(o)) continue;
+    offs.add(o); (EST.office === o ? App.estimates : await estRead(o)).forEach(e => here.set(clId(o, 'est:' + e.id), num(e.updated)));
+  }
+  cloud.forEach((r, id) => {
+    const m = num(CL.meta[id]), ts = num(r.updated_at), u = num(here.get(id)); if (CL_LOCAL_ONLY.includes(r.key)) return;
+    if (!r.key.startsWith('est:') || !offs.has(r.office)) { if (ts > Math.abs(m) && (m || !r.deleted)) want.push(r); return; }
+    if (here.has(id)) { if (ts > u || (r.deleted && ts === u)) want.push(r); return; }
+    // not in the list on this phone. Deleted here later than that: the deletion goes up. Otherwise it is shown again rather than lost
+    if (r.deleted) { if (m > 0 && !CL.dirty[id]) CL.meta[id] = -ts; } else if (!(m < 0 && -m > ts && CL.dirty[id])) want.push(r);
+  });
+  for (let i = 0; i < want.length; i += 200) n += await clTake(await clGet(want.slice(i, i + 200)));
+  here.forEach((u, id) => { const r = cloud.get(id); if (!CL.dirty[id] && (!r || num(r.updated_at) < u)) { CL.meta[id] = u || Date.now(); CL.dirty[id] = 1; } });
+  CL._caught = Date.now(); await clSave();
+  return n;
+}
+/* what came in is shown without throwing him out of the estimate he is in */
+async function clShow() {
+  const inn = CL._in; CL._in = null; if (!inn || !inn.n) return;
+  if (App.view === 'editor' && App.est) {
+    if (inn.other) CL.later = 1;                                       // the rest is read again when he leaves the estimate
+    const e = inn.est.has(App.est.id) && !App.est._dirty && !App.sheetOpen && !(typeof DRW === 'object' && DRW.el) && App.estimates.find(x => x.id === App.est.id);
+    if (e && num(e.updated) > num(App.est.updated)) { App.est = estFill(clone(e)); App.lastSaved = e.updated; rerenderKeepScroll(); toast('Changed on your other device — the new copy is open'); }
+    return;
+  }
+  if (inn.other) { await officeReload(); return; }
+  if (typeof fillDatalists === 'function') fillDatalists();
+  if (App.view === 'saved') renderSavedList(); else if (App.view === 'home' && !App.sheetOpen) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
 async function clPullAll() {
   for (let i = 0; i < 40 && CL.busy; i++) await new Promise(r => setTimeout(r, 500));
   CL.busy = true; let got = 0;
-  try { await clRefresh(); for (let i = 0; i < 50; i++) { got += await clPull(); if ((CL._lastN || 0) < 1000) break; } }
-  finally { CL.busy = false; }
+  try { await clRefresh(); for (let i = 0; i < 50; i++) { got += await clPull(true); if ((CL._lastN || 0) < 1000) break; } }
+  finally { CL.busy = false; CL._in = null; }
   return got;
 }
 async function clSync(quiet) {
@@ -16069,11 +16297,12 @@ async function clSync(quiet) {
   if (!navigator.onLine) { clBadge('offline'); return; }
   CL.busy = true; clBadge('busy');
   try {
-    await clRefresh();
-    const up = await clPush(), down = await clPull();
+    await saveAllNow(); await clRefresh();
+    let down = await clPull(); down += await clCatchUp(); await clShow();                  // first what is there comes in and is shown,
+    CL._late = 0; const up = await clPush(); if (CL._late) { down += CL._late; await clShow(); }          // then what is here goes up
     CL.last = Date.now(); CL.err = ''; CL.cfg.lastSync = CL.last; await Store.set('cloud', CL.cfg);
-    clBadge('ok');
-    if (down) { await officeReload(); if (!quiet) toast(`${down} change${down > 1 ? 's' : ''} came in from your other device`); }
+    clBadge(Object.keys(CL.dirty).length ? 'busy' : 'ok');
+    if (down && !quiet) toast(`${down} change${down > 1 ? 's' : ''} came in from your other device`);
     return { up, down };
   } catch (e) {
     CL.err = e.message || String(e); clBadge('err');
@@ -16085,20 +16314,20 @@ async function clUploadAll() {
   const all = typeof OFF === 'object' ? OFF.list.map(o => o.key) : [PROFILE.key], offs = [];
   for (const k of all) {                               // an office goes up if it holds anything at all
     if (!isReadyOwner() && isReadyKey(k)) continue;
-    const has = await clRaw(k, async () => ((await Store.get('estimates')) || []).length || (await Store.get('settings')) || ((await Store.get('fi')) || []).length || ((await Store.get('vr')) || []).length);
+    const S = clAt(k), has = ((await S.get('estimates')) || []).length || (await S.get('settings')) || ((await S.get('fi')) || []).length || ((await S.get('vr')) || []).length;
     if (has) offs.push(k);
   }
   if (!CL.meta[clId('_global', 'offices')] && (await Store.get('offices'))) { CL.meta[clId('_global', 'offices')] = Date.now(); CL.dirty[clId('_global', 'offices')] = 1; }
   for (const o of offs) {
-    await clRaw(o, async () => {
+    { const S = clAt(o);
       const keys = ['settings', 'rates', 'custom', 'fi', 'fiAlias', 'vr', 'tasks', 'sign:jen', 'sign:aen', 'sign:xen'].concat(CL.cfg.withConsumers ? CL_PRIVATE : []);
       for (const k of keys) {
         if (CL.meta[clId(o, k)]) continue;                                   // the cloud already has it — never push an old phone copy over it
-        const v = await Store.get(k); if (v == null || (Array.isArray(v) && !v.length)) continue;
+        const v = await S.get(k); if (v == null || (Array.isArray(v) && !v.length)) continue;
         CL.meta[clId(o, k)] = Date.now(); CL.dirty[clId(o, k)] = 1;
       }
-      ((await Store.get('estimates')) || []).forEach(e => { const id = clId(o, 'est:' + e.id); if (CL.meta[id]) return; CL.meta[id] = num(e.updated) || Date.now(); CL.dirty[id] = 1; });
-    });
+      ((await S.get('estimates')) || []).forEach(e => { const id = clId(o, 'est:' + e.id); if (CL.meta[id]) return; CL.meta[id] = num(e.updated) || Date.now(); CL.dirty[id] = 1; });
+    }
   }
   await clSave();
 }
@@ -16137,7 +16366,8 @@ async function clInit() {
       try {
         if (CL._recover || !CL.cfg.up2) {
           if (CL._recover) toast('Bringing your work back from the cloud…');
-          await clPullAll(); if (typeof officeLoad === 'function') await officeLoad();
+          const got = await clPullAll(); if (typeof officeLoad === 'function') await officeLoad();
+          if (got && !CL._recover) { if (App.view === 'editor') CL.later = 1; else await officeReload(); }
         }
         if (clMarkOwned()) await Store.set('offices', OFF.list.filter(officeKeep));
         if (!CL.cfg.up2) { await clUploadAll(); CL.cfg.up2 = 1; await clSave(); }
@@ -16147,6 +16377,10 @@ async function clInit() {
     }, 1500);
   }
   window.addEventListener('online', () => clSync(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { CL._hid = Date.now(); return; }
+    const away = CL._hid ? Date.now() - CL._hid : 0; if (away > 6e5) CL._caught = 0; if (away > 6e4 && clOn()) clSync(true);
+  });
   setInterval(() => { if (clOn() && document.visibilityState === 'visible') clSync(true); }, 90000);
 }
 
@@ -16249,6 +16483,7 @@ function clMarkOwned() {
 
 /* ---- one person's work never shows up in another person's account ---- */
 async function storeWipe(keep) {
+  App.est = null; App.estimates = []; EST.office = null; EST.ids = new Set(); EST.gone = new Set();
   if (Store.mode === 'device' && Store.db) {
     await new Promise((res, rej) => { const tx = Store.db.transaction('kv', 'readwrite'), os = tx.objectStore('kv'), rq = os.getAllKeys();
       rq.onsuccess = () => { (rq.result || []).forEach(k => { if (!keep.includes(k)) os.delete(k); }); }; tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
@@ -16331,6 +16566,14 @@ async function clAfterSignIn() {
   await officeReload();
 }
 const CL_ACTS = {
+  swgo: () => { const b = document.querySelector('#nv .btn'); if (b) b.textContent = 'Opening…'; swGo(); },
+  swlater: () => { const b = document.getElementById('nv'); if (b) b.remove(); },
+  swcheck: async () => {
+    if (!navigator.onLine) { toast('No internet just now'); return; }
+    toast('Checking…'); await swCheck();
+    if (SWU.rg && (SWU.rg.installing || SWU.rg.waiting)) toast('A new version is coming down — a bar will say when it is ready');
+    else if (!(await swSeen())) toast('You have the newest version');
+  },
   clsignin: () => clLogin(false),
   clsignup: () => clLogin(true),
   clpw: () => openSheet(`<p class="hint">Choose a password only you know. The admin will not see it.</p>
@@ -16358,7 +16601,7 @@ const CL_ACTS = {
       CL.err = ''; await clAfterSignIn(); clRedraw(); toast('Signed in — your offices are here');
     } catch (e) { CL.err = e.message; clRedraw(); }
   },
-  clsync: async () => { const r = await clSync(); clRedraw(); if (r) toast(`Sent ${r.up}, received ${r.down}`); },
+  clsync: async () => { CL._caught = 0; const r = await clSync(); clRedraw(); if (r) toast(`Sent ${r.up}, received ${r.down}`); },
   clcensus: async () => {
     const box = $('#clCensus'); if (box) box.innerHTML = '<p class="hint">Checking the cloud…</p>';
     try {
