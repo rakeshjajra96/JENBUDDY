@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '25.12.2026 17:38';
+const APP_VERSION = '25.12.2026 19:03';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -8164,6 +8164,8 @@ const GS_PLX = [['rcc', 'RCC work M-20 (plinth top slab)', 'Cum', 1.8], ['cs', '
 
 let _arcBy = null;
 function arcBy() { if (_arcBy) return _arcBy; const m = {}; ARC23.i.forEach((x, k) => { (m[x[0]] = m[x[0]] || []).push(k); }); _arcBy = m; return m; }
+/* a per-km carriage row is paid per item per km: its unit says so, as its quantity is items x km */
+function gsKmU(k, it) { return /_[234]$/.test(String(k)) && /add\s+(for|per)\s+(each\s+|every\s+)?km/i.test(it.d) && !/km/i.test(it.u) ? it.u + ' x Km' : it.u; }
 function arcAt(k) { const x = ARC23.i[k]; return x ? { k, c: x[0], g: x[1], s: x[2], d: x[3], u: x[4], r: x[5], ch: x[6] } : null; }
 function arcNth(code, n) { const L = arcBy()[code] || []; return L.length ? L[Math.min(L.length - 1, n)] : -1; }
 function arcFind(code, hint) {
@@ -8196,7 +8198,7 @@ function gsInpDefault() {
   const i = { tpl: 'line', area: 'R', soil: 'h', km: '', src: '',
     nMode: 'OH', nLen: '', nSup: 'tower', nSpan: 50, nTurns: 0, nCond: 'dog', uLen: '', uLoop: 30, uOut: 2, uIn: 0, uStj: '', uBig: true, uMeth: 'tr', uRuns: 1,
     oLen: '', oSup: 'pcc', oSpan: 50, oTurns: 0, oCond: 'dog', oPoles: 0,
-    rPoles: 1, rPole: '9', rStays: 0, rOld: 0, trees: '', dtVeh: 'c', sb: [],
+    rPoles: 1, rPole: '9', rStays: 0, rOld: 0, trees: '', survey: '', dtVeh: 'c', sb: [],
     hPoles: '', hPole: '200', hStays: '', hTrees: '', hPins: '', hRes: '', hCond: 'w', hX: '', hT: '', hP: '', hW: '', hJ: '', hB: '',
     sNew: '', sSize: '6', sRepl: '', upLoop: '', u240: false,
     mva: '3.15', nPT: 1, ptKind: 'add', ptKm: '', plinth: true, rcc: '', cs: '', bar: '',
@@ -8293,6 +8295,7 @@ function gsWant(e) {
     if (e1) add(k + '_2', codes[1], '', units * e1, { sec, n: `${fq(units)} x ${e1} km` });
     if (e2) add(k + '_3', codes[2], '', units * e2, { sec, n: `${fq(units)} x ${e2} km` });
   };
+  if (['line', 'cable'].includes(i.tpl) && num(i.survey) > 0) add('survey', '1.1', '', num(i.survey));          // route survey and pegging of a new line: only when he gives the km
   if (['line', 'cable', 'pt'].includes(i.tpl) && Math.round(num(i.trees)) > 0) add('tree', '1.4', '', Math.round(num(i.trees)));
   if (i.tpl === 'risk11') {
     const n = Math.max(0, Math.round(num(i.hPoles))), h4 = i.hPole === '400', st = Math.max(0, Math.round(num(i.hStays)));
@@ -8407,7 +8410,7 @@ function gsBuild(e, reset) {
   want.forEach(w => {
     const it = arcAt(w.a), id = gsRK(w); if (!it || off.has(w.k) || off.has('=' + id)) return;
     const p = byK[w.k] && byK[w.k].a === w.a ? byK[w.k] : byA[id], keep = p && p.ed && p.a === w.a;
-    const o = { k: w.k, a: w.a, c: it.c, d: it.d, u: it.u, r: it.r, q: !keep ? w.q : p.dq != null ? Math.max(0, r3(w.q + p.dq)) : p.q, sec: w.sec || 'n', sh: w.sh != null ? w.sh : gsShare(it, w.sec), shn: w.shn || '', n: w.n || '', auto: true, ed: !!keep };
+    const o = { k: w.k, a: w.a, c: it.c, d: it.d, u: gsKmU(w.k, it), r: it.r, q: !keep ? w.q : p.dq != null ? Math.max(0, r3(w.q + p.dq)) : p.q, sec: w.sec || 'n', sh: w.sh != null ? w.sh : gsShare(it, w.sec), shn: w.shn || '', n: w.n || '', auto: true, ed: !!keep };
     if (keep) o.q0 = w.q; if (w.by) { o.by = w.by; if (gone && p && p.by && p.a === w.a && String(p.by) === String(w.by)) o.n = p.n; } out.push(o);
   });
   (e.rows || []).forEach(r => { if (!r.auto) out.push(r); });
@@ -8617,6 +8620,7 @@ function gsSiteCard(e) {
   return `<div class="card"><div class="h3">Site</div><div class="grid2">
     ${gsSeg('Area (erection and stringing rates)', 'inp.area', i.area === 'U' ? 'U' : 'R', [['R', 'Rural'], ['U', 'Urban']], 'span2')}
     ${gsSeg('Soil for the pits', 'inp.soil', i.soil || 'h', GS_SOIL, 'span2')}
+    ${['line', 'cable'].includes(t) ? gsF('Route survey of new line, km (ARC 1.1)', 'inp.survey', i.survey, { n: 1, ph: '0', cls: 'span2' }) : ''}
     ${gsF(t === 'pt' ? 'Store to S/S distance (km)' : 'Store to site distance (km)', 'inp.km', i.km, { n: 1, ph: 'blank = within 10 km' })}${['line', 'cable', 'pt'].includes(t) ? gsF('Trees to trim (ARC 1.4)', 'inp.trees', i.trees, { n: 1, ph: '0' }) : '<div></div>'}
     ${t === 'line' && gsHasDT(e) ? gsSeg('Transformers carried by', 'inp.dtVeh', i.dtVeh === 'o' ? 'o' : 'c', [['c', 'Contractor (ARC 3.5 / 3.6)'], ['o', 'Nigam / other vehicle']], 'span2') : ''}</div>
     <p class="hint">Carriage is split into the ARC slabs from this distance (within 10 km, 10–30, above 30 …).${t === 'line' && gsHasDT(e) ? ' Transformer carriage (3.5 / 3.6) includes loading and unloading; a transformer coming back to store is taken at half, as ARC gives 1.5 times for both sides. In a Nigam or other vehicle only loading and unloading (4.2 / 4.3) are paid.' : ''}</p></div>`;
@@ -9025,7 +9029,7 @@ function gsClsName(name, kv, u) {
   if (has(/horn\s*gap|\bh\.?\s*\/?\s*g\.?\s*(fuse|type|set)/)) return k33 ? 'hg33' : 'hg11';
   if (has(/drop\s*-?\s*out|\bd\.?\s*o\.?\s*(fuse|set|cum|switch)/)) return x33 ? 'do33' : 'do11';
   if (has(/\bs\.?\s*f\.?\s*u\b|switch\s*fuse/)) return ph1 ? 'sfu1' : 'sfu3';
-  if (has(/isolat|g\.?\s*o\.?\s*(a\.?\s*b\.?\s*)?switch|\bgoab\b|\ba\.?\s*b\.?\s*switch|gang\s*operat/) && !has(/structure/)) return (k33 ? 'go33' : 'go11') + (has(/(with|incl\w*|&|\+)\s*(e\.?\s*b\b|earth)|earth(ing)?\s*(blade|switch)/) && !has(/without\s*(e\.?\s*b\b|earth)|w\s*\/\s*o\s*(e|earth)/) ? 'e' : '');
+  if (has(/isolat|g\.?\s*o\.?\s*(a\.?\s*b\.?\s*)?(switch|sets?\b)|\bgoab\b|\ba\.?\s*b\.?\s*switch|gang\s*operat/) && !has(/structure/)) return (k33 ? 'go33' : 'go11') + (has(/(with|incl\w*|&|\+)\s*(e\.?\s*b\b|earth)|earth(ing)?\s*(blade|switch)/) && !has(/without\s*(e\.?\s*b\b|earth)|w\s*\/\s*o\s*(e|earth)/) ? 'e' : '');
   if (has(/lightn|surge|arr?est|\bl\.?\s*a\.? /)) return has(/\b(30|33|36) kv/) ? 'la33' : (has(/\b(9|10|11|12) kv/) ? false : k33) ? 'la33' : has(/station|sub-?station/) ? 'la11s' : has(/pole|line type/) ? 'la11p' : 'la11';
   if (has(/earth/) && !has(/structure|transformer/)) return has(/gel|maintenance free|chemical/) ? 'earthg' : has(/pipe/) ? 'earthp' : has(/\bplate\b/) ? '' : 'earth';
   if (has(/\bm\.?\s*s\.?\s*rod|electrode|\bspikes?\b/)) return ku ? '' : 'earth';
@@ -9283,6 +9287,8 @@ function gsSource(e, s0) {
   if (up) {
     const lp = s0.lp === '' || s0.lp == null ? null : num(s0.lp); let left = lp;
     const blk = up.b.map(b => { const x = Object.assign({}, b); if (lp != null && b.ctx !== 'ss') { const cab = (b.it || []).reduce((t, y) => { const r = gsItem(y, b.ctx === 'l11' ? 11 : 33); return t + (y.s === 'n' && /^cab(33|11):/.test(r.c) ? r.q : 0); }, 0); if (cab && b.on !== false) { x.loop = Math.min(left, cab); left = r3(left - x.loop); } } return take(x, b.on !== false); });
+    if (!up.rv) up.b.forEach(b => { const it = b.it || []; if (b.on !== false && it.some(x => x.s === 'r') && !it.some(x => x.s === 'd') && it.some(x => x.s === 'n' && x.col === 2 && !x.ap) && !it.some(x => num(x.col) > 2)) miss.push(`${b.sh || up.name || 'The file'}: the earlier version read its second quantity column as new material. If that column is the dismantled material, remove the file here and upload it again`); });
+    if (P.length && /shifting/i.test(String(up.title || '') + ' ' + up.b.filter(b => b.on !== false).map(b => b.l).join(' ')) && !P.some(p => Object.keys(p.C).some(c => GS_COND.includes(c) || GS_ABC.includes(c) || c === 'irab' || /^cab(33|11):/.test(c)))) miss.push('Conductor \u2014 none in this shifting estimate. If the old conductor is taken down and strung again on the new supports, add its stringing (ARC 7.1) with Add item: once under Dismantling, once under New work');
     if (!P.length && !miss.length && up.b.some(b => (b.it || []).length)) miss.push(`${up.name || 'The file'}: no item of work was taken from it \u2014 remove it here and upload the file again`);          // read by an earlier version
     return { parts: P, miss, kind: 'up', blk, T };
   }
@@ -9355,7 +9361,8 @@ function gsMapParts(S, e, h) {
       A('er9', urb ? '5.2.2' : '5.2.6', '', L.p9h); A('er11', urb ? '5.2.3' : '5.2.7', '', L.p11); A('er9l', urb ? '5.2.4' : '5.2.8', '', L.p9l); A('er8', urb ? '5.2.1' : '5.2.5', '', L.p8);
     }
     w.p['9h'] = num(w.p['9h']) + v('p9h') + v('p11'); w.p['9l'] = num(w.p['9l']) + v('p9l'); w.p['8'] = num(w.p['8']) + v('p8');
-    no('rsj', 'ARC 5.1.1 / 10.1.1 per M.T., when it is erected as a support');
+    if (d && !ss && g('rsj') > 0) A('erJ', '5.1.1', '', g('rsj') / 1000, { n: 'R.S. joist supports of the old line taken down' });          // in a line, an old joist that comes down was a support
+    else if (g('rsj') > 0) say(`${nm('rsj')} (${fq(g('rsj'))} kg${d ? ', dismantled' : ''}) \u2014 ARC 5.1.1 / 10.1.1 per M.T., when it is erected as a support`);
     if (g('st33')) { if (!d) A('pitS', P[5], '', g('st33')); A('stay', '5.4.1', '', g('st33')); }
     if (g('st11')) { if (!d) A('pitS6', P[6], '', g('st11')); A('stay11', '5.4.2', '', g('st11')); }
     /* cross arms, top hampers, LT brackets: only those not on a new support */
@@ -9506,7 +9513,8 @@ async function gsPdfTables(f) {
   return [{ name: 'PDF', rows, pdf: true }];
 }
 const GS_UNIT = /^(nos?\.?|no\.?s?|set|sets|pair|mtrs?\.?|m|metre|meter|km|kms|kg|kgs|mt|m\.\s*t\.?|cum|sqm|sq\.?\s*m|pit|each|rmt|ltr|lot|l\.s\.?)$/i;
-const GS_HD = /dismantl|\breleas|\bremov|\brecover|\bretriev|\bold\s+(material|line|conductor)/i;                  // heading of a dismantled-material column
+const GS_DSM = 'dis+[\\s-]*m[aeiu]?n?[td]+[aeiou]{0,2}l', GS_DS = new RegExp(GS_DSM, 'i'), GS_OLDN = new RegExp('^\\s*(' + GS_DSM + '[a-z]*ed|released|recovered)\\s+', 'i');          // "dismantle" as it gets written: dismental, dismentle, dissmantal, dis-mantle
+const GS_HD = new RegExp(GS_DSM + '|\\bdism?\\b|\\breleas|\\bremov|\\brecover|\\bretriev|\\breturn|\\bold\\s+(material|line|conductor)', 'i');                  // heading of a dismantled-material column
 const GS_HN = /particul|patricul|perticul|partcul|name\s*of\s*(the\s*)?(items?|materials?|articles?|equipments?)\b|description|item\s*of\s*work|^\s*items?\s*$|^\s*materials?\s*$/i;
 const GS_HQ = /^\s*(qty|qnty|quantity|quan\b|req(uired|d)?\b)|\bqty\b|quantity/i, GS_HR = /^\s*rate|rate\s*(\/|per)|unit\s*rate/i, GS_HU = /^\s*units?\b/i, GS_HA = /amount|cost\s*\(|^\s*cost\s*$|value/i;
 const GS_LAD = /\b(charges?|surcharges?|payable|credit|g\.\s*s\.\s*t|gst|total|abstract|grand|net\s*amount|amount\s*in|rupees|estimated?\s*cost|cost\s*of|say\s*rs|contingenc\w*|overheads?|o\s*\/\s*h|supervision|compensation|statutory|centage|deposit)\b|^\s*(add|less)\b|\d\s*%|^\s*[a-h]\s*\+\s*[a-h]\b/i;
@@ -9539,6 +9547,9 @@ function gsHeadRow(r, nx, pdf, pv) {
   H.qt = lab.map(t => (GS_HD.test(t) ? 'd' : /re-?\s*use/i.test(t) ? 'u' : 'q')); if (H.qt.includes('u') && !H.qt.includes('d') && Q.length > 2) lab.forEach((t, k) => { if (H.qt[k] === 'q' && /\bexisting\b|\bold\b|\bpresent\b/i.test(t)) H.qt[k] = 'd'; });          // Proposed | Existing | Re-used
   H.nolab = Q.length > 1 && lab.every(t => !t.trim()); H.upn = own; H.qt.forEach((t, k) => { if (t === 'q' && /applicant|consumer/i.test(lab[k])) H.ap.push(k); });
   C.forEach(c => { if (used.has(c) || (c.la === own ? c.j <= ni : c.x <= H.x0)) return; if (c.k === 'D') { H.dis = c.j; H.xd = c.x; } else if (c.k === 'U') { H.reu = c.j; H.xu = c.x; } });
+  /* Required | ? | Re-used: the column before the re-used one holds what is taken down, whatever its heading says (or if it has none) */
+  { const xU = Q.length === 3 && H.qt[2] === 'u' ? Q[2].x : Q.length === 2 && H.reu >= 0 ? H.xu : null, full = Q.length > 1 ? lab[1] + ' ' + Q[1].t : '';
+    if (xU != null && xU > Q[1].x && H.qt[1] === 'q' && H.qt[0] === 'q' && H.dis < 0 && !/applicant|consumer|nigam|discom|depart|\blt\b|\bht\b|s\s*[\/-]\s*s\b|sub-?\s*station|meter|\d\s*kv\b|\bline\b|\bnew\b|proposed|required|\bnet\b|balance|purchase|total/i.test(full)) { H.qt[1] = 'd'; H.gd = lab[1].trim() || (/^\s*(qty|qnty|quantity)\.?\s*$/i.test(Q[1].t) ? '-' : Q[1].t.trim()); } }
   if (!(Q.length || R0 || U0 || H.dis >= 0 || H.reu >= 0)) return null;
   H.rateFirst = H.xr != null && H.xq.length ? H.xr < H.xq[0] : null; H.dn = dn.length;
   H.pdf = !!pdf; return H;
@@ -9594,6 +9605,10 @@ function gsReadRows(tables) {
       if (GS_FOREIGN.test(txt)) { zone = false; H = null; if (B.it.length) nb(); B.skip = true; continue; }
       const h = headAt(T, ri);
       if (h) { H = h; zone = true; B.skip = false;
+        if (h.gd) { let both = 0, sum = 0;                                // ... unless the first column is the other two added up (Total | New | Re-used)
+          if (!h.pdf) for (let k = ri + 1; k < Math.min(R.length, ri + 150); k++) { const x = T.n[k]; if (!x) continue; if (k > ri + 2 && headAt(T, k)) break; const [a, b2, c] = (h.q.length === 3 ? h.q : [h.q[0], h.q[1], h.reu]).map(j => (typeof x[j] === 'number' ? x[j] : 0)); if (b2 > 0 && c > 0) { both++; if (Math.abs(a - b2 - c) <= 1e-6 + 0.001 * a) sum++; } }
+          if (both && sum === both) H = Object.assign({}, h, { qt: h.q.length === 3 ? ['q', 'q', 'u'] : ['q', 'q'], gd: '' });
+          else { const m = (h.gd === '-' ? 'The second quantity column of ' + (B.sheet || 'the sheet') + ' has no heading' : 'The quantity column "' + h.gd.slice(0, 40) + '" of ' + (B.sheet || 'the sheet')) + ': read as dismantled material, as it stands before the re-used one \u2014 check the quantities'; H = Object.assign({}, h, { gdm: m }); } }
         if (!h.pdf && h.nolab && h.q.length === 3 && h.dis < 0 && h.reu < 0 && sec !== 'n') { H = Object.assign({}, h, { qt: ['q', 'd', 'u'] }); sec = 'n'; const m = 'The three quantity columns of ' + (B.sheet || 'the sheet') + ' have no heading: read as required, dismantled and re-used — check the quantities'; if (!(B.say || []).includes(m)) (B.say = B.say || []).push(m); }
         continue; }
       if (!nums.length && !T.pdf && [1, 2].some(k => { const h2 = T.n[ri + k] ? headAt(T, ri + k) : null; return h2 && h2.upn >= k; })) continue;                                 // (Excel) a label row of the heading below it
@@ -9602,9 +9617,9 @@ function gsReadRows(tables) {
       if (!nums.length) {
         if (!zone && gsTitleLike(txt)) { if (B.it.length) nb(); if (!B.lt || (/\bestimate\b/i.test(txt) && !/\bestimate\b/i.test(B.l))) { B.l = txt; B.lt = true; } continue; }
         if (!zone && !B.l && gsLabelLike(txt)) { B.l = txt; continue; }
-        if (/^\s*\(?\s*([a-h]|i{1,3}|iv|vi{0,3}|ix|x)\s*[).]\s|^\s*[a-h]\s*[-.]\s/i.test(txt)) { sec = /dismantl/i.test(txt) ? 'd' : /re-?used?\b|reuse/i.test(txt) ? 'r' : 'n'; continue; }
+        if (/^\s*\(?\s*([a-h]|i{1,3}|iv|vi{0,3}|ix|x)\s*[).]\s|^\s*[a-h]\s*[-.]\s/i.test(txt)) { sec = GS_DS.test(txt) ? 'd' : /re-?used?\b|reuse/i.test(txt) ? 'r' : 'n'; continue; }
         if (GS_LAD.test(txt)) continue;
-        if (/dismantl/i.test(txt)) sec = 'd'; else if (/re-?used?\b|reuse/i.test(txt)) sec = 'r'; else if (/\b(proposed|required|new\s*work)\b/i.test(txt)) sec = 'n';
+        if (GS_DS.test(txt)) sec = 'd'; else if (/re-?used?\b|reuse/i.test(txt)) sec = 'r'; else if (/\b(proposed|required|new\s*work)\b/i.test(txt)) sec = 'n';
         continue;
       }
       if (GS_LAD.test(txt) || B.skip) continue;
@@ -9618,7 +9633,7 @@ function gsReadRows(tables) {
       if (!unit && H && !H.pdf && H.unit >= 0 && typeof r[H.unit] === 'string') unit = r[H.unit].trim();
       let sno = ''; if (H && !H.pdf && H.sir >= 0) sno = String(r[H.sir] == null ? '' : r[H.sir]).trim(); else { const b4 = r.slice(0, ni).filter(v => v !== ''); if (b4.length >= 2) sno = String(b4[b4.length - 1]).trim(); }
       const aft = r.map((v, j) => [v, j]).filter(([v, j]) => j > ni && typeof v === 'number'), Nn2 = aft.map(([v]) => v);
-      let q = 0, qd = 0, qu = 0, qs = null; const old = /^\s*(dismantled|released|recovered)\s+/i.test(name) ? 'd' : sec, rt = H && !H.pdf && H.rate >= 0 && typeof r[H.rate] === 'number' ? r[H.rate] : 0;
+      let q = 0, qd = 0, qu = 0, qs = null; const old = GS_OLDN.test(name) ? 'd' : sec, rt = H && !H.pdf && H.rate >= 0 && typeof r[H.rate] === 'number' ? r[H.rate] : 0;
       const many = H && H.q.length > 1, byCol = {}, put = (k, v) => { if (!(v > 0)) return; const t = H.qt[k]; if (t === 'd') qd += v; else if (t === 'u') qu += v; else { q += v; byCol[k] = num(byCol[k]) + v; } };
       if (H && !H.pdf) {
         if (many) H.q.forEach((j, k) => put(k, typeof r[j] === 'number' ? r[j] : 0)); else H.q.forEach(j => { if (typeof r[j] === 'number') q += r[j]; });
@@ -9639,6 +9654,7 @@ function gsReadRows(tables) {
         const L = gsQtyLoose(Nn2, H ? H.rateFirst : null);
         if (L != null) q = L; else if (Nn2.length === 1 && (unit || H)) q = Nn2[0]; else if (Nn2.length === 2 && H && H.rateFirst != null) q = H.rateFirst ? Nn2[1] : Nn2[0];
       }
+      if (qd > 0 && H && H.gdm && !(B.say || []).includes(H.gdm)) (B.say = B.say || []).push(H.gdm);                   // said only where that column holds something
       if (many) qs = Object.keys(byCol).map(k => [+k, byCol[k]]);
       const push = (qq, s, x) => { if (qq > 0) B.it.push(Object.assign({ n: name, u: unit, q: r3(qq), s, sno }, rt ? { r: rt } : {}, x || {})); };
       qs = qs && qs.filter(([, v]) => v > 0);
@@ -9698,7 +9714,7 @@ async function gsReadFile(f) {
     if (all.length && all.every(x => x.s === 'r')) R.blocks.forEach(b => { b.it.forEach(x => { x.s = 'n'; }); (b.say = b.say || []).push('Every item of ' + (b.sheet || f.name) + ' stood under a line that says re-used: read as new work — check'); }); }
   gsMatchBlocks(R);
   const many = new Set(R.blocks.map(b => b.sheet)).size > 1; if (R.blocks.some(b => !b.hid)) R.blocks.forEach(b => { if (b.hid) { b.on = false; b.l += ' (hidden sheet)'; } });
-  return { name: f.name, title: R.doc.title, applicant: R.doc.applicant, locality: R.doc.locality || '', n: gsUpN(R.blocks),
+  return { name: f.name, rv: 2, title: R.doc.title, applicant: R.doc.applicant, locality: R.doc.locality || '', n: gsUpN(R.blocks),
     b: R.blocks.map(b => { const o = { l: b.l, ctx: b.ctx, on: b.on !== false, it: b.it }; ['route', 'rc', 'rep', 'say', 'ap', 'lo', 'sc'].forEach(k => { if (b[k] != null) o[k] = b[k]; }); if (many && b.sheet) o.sh = b.sheet; return o; }) };
 }
 function gsUpN(B) { return B.filter(b => b.on !== false).reduce((t, b) => t + b.it.filter(x => x.s !== 'r' && !x.dup).length, 0); }
@@ -9707,7 +9723,7 @@ function gsSplitUp(u) {
   const G = []; (u.b || []).forEach(b => { const g = b.sh && G.find(x => x.sh === b.sh); if (g) g.b.push(b); else G.push({ sh: b.sh || '', b: [b] }); });
   return G.map(g => gsUpPart(u, g.b, g.sh));
 }
-function gsUpPart(u, B, sh) { const f = k => (B.find(b => b[k]) || {})[k] || ''; return { name: u.name, sh, title: B[0].l, applicant: f('ap'), locality: f('lo'), n: gsUpN(B), b: B }; }
+function gsUpPart(u, B, sh) { const f = k => (B.find(b => b[k]) || {})[k] || ''; return { name: u.name, rv: u.rv, sh, title: B[0].l, applicant: f('ap'), locality: f('lo'), n: gsUpN(B), b: B }; }
 /* it is done by itself only when the sheets (or parts) say so: two or more parties or places are written on them. A 33/11 KV S/S and its lines stay one work */
 function gsSplitOwn(u) {
   const vis = (u.b || []).filter(b => b.on !== false); if (vis.length < 2 || (vis.some(b => b.ctx === 'ss') && vis.some(b => b.ctx === 'l33'))) return [u];
