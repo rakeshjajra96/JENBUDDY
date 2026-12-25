@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '25.12.2026 15:19';
+const APP_VERSION = '25.12.2026 16:19';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -8692,7 +8692,7 @@ function gsPickHits(q) {
 }
 function gsPickList(q) {
   const box = $('#gspList'); if (!box) return; const L = gsPickHits(q == null ? ($('#gspq') || {}).value : q);
-  box.innerHTML = L.length ? L.map(x => `<label class="gsp-row"><input type="checkbox" data-gsp="${esc(x.id)}"${App.gsSel.has(x.id) ? ' checked' : ''}><span><b>${esc(gsNmE(x))}</b><small>${esc([gsSrcT(x), (x.head || {}).locality, (x.head || {}).feeder && x.head.feeder + ' feeder', (x.head || {}).date].filter(Boolean).join(' \u00b7 '))}</small></span><em>${fmtRs(gsEstTot(x))}</em></label>`).join('') : '<p class="empty">No estimate matches this search.</p>';
+  box.innerHTML = L.length ? L.map(x => `<label class="gsp-row"><input type="checkbox" data-gsp="${esc(x.id)}"${App.gsSel.has(x.id) ? ' checked' : ''}><span><b>${esc(gsNmE(x))}</b><small>${esc([gsSrcT(x), (x.head || {}).locality, (x.head || {}).feeder && x.head.feeder + ' feeder', (x.head || {}).date].filter(Boolean).join(' \u00b7 '))}</small></span><em>${gsEstTot(x) > 0 ? fmtRs(gsEstTot(x)) : 'Not built yet'}</em></label>`).join('') : '<p class="empty">No estimate matches this search.</p>';
   const a = $('[data-act="gspall"]'); if (a) { a.textContent = `Tick all shown (${L.length})`; a.hidden = !L.length; }
   gsPickCount();
 }
@@ -8788,7 +8788,7 @@ function gsItemsCard(e) {
     ${has ? `${nw.length ? '<div class="h4">New work</div>' + nw.map(([r, j]) => row(r, j)).join('') : ''}${ds.length ? '<div class="h4" style="margin-top:10px">Dismantling</div>' + ds.map(([r, j]) => row(r, j)).join('') : ''}
       <div id="gsLad" style="margin:12px 0 2px">${gsLad(e)}</div><div style="margin:8px 0 6px">${gsChk(`Add GST on the total (CGST @${GS_GST}% + SGST @${GS_GST}%)`, 'gs.gst', gsGst(e).on)}</div>
       <p class="hint">Rates are ARC-2023 and fixed; change any quantity, remove a row, or add an item. The boxes on the left keep the rest up to date.</p>${(e.gs.miss || []).length && e.inp.tpl === 'line' ? `<div class="gs-miss"><b>Not taken by itself, with the reason — add with Add item if the work needs it:</b><ul>${e.gs.miss.slice(0, 60).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`
-      : `<p class="empty">${e.inp.tpl === 'blank' ? 'Add the items with <b>Add item</b>.' : gsPick(e) ? 'Pick the estimates at the top — the items come up here.' : 'Fill the boxes — the items come up here.'}</p>`}</div>`;
+      : `<p class="empty">${e.inp.tpl === 'blank' ? 'Add the items with <b>Add item</b>.' : gsSrcs(e).length ? 'No item of work came out of the estimate picked or the file uploaded.' : gsPick(e) ? 'Pick the estimates at the top — the items come up here.' : 'Fill the boxes — the items come up here.'}</p>${gsSrcs(e).length && e.inp.tpl === 'line' && (e.gs.miss || []).length ? `<div class="gs-miss"><b>Why:</b><ul>${e.gs.miss.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`}</div>`;
 }
 function renderGS() {
   const e = App.est, i = e.inp, m = $('#main');
@@ -9277,11 +9277,13 @@ function gsSource(e, s0) {
       take({ ctx: 'ss', it: rows(R.ss), loop: 0 }, true); take({ ctx: 'l33', it: rows([].concat(R.lo || [], R.lu || [])), loop: ['UG', 'OU'].includes(s.htMode) ? v0(s.ugLoop, 30) : 0 }, true);
       take({ ctx: 'l11', it: rows([].concat(R.io || [], R.iu || [])), loop: v0(o.icLoop, 30 * nUG) }, true);
     }
+    if (!P.length && !miss.length) miss.push(`${TYPE_NAME[src.type] || 'This estimate'}${String((src.head || {}).locality || '').trim() ? ', ' + String(src.head.locality).trim() : ''}: it holds no material yet \u2014 open that estimate, tap \u201cBuild estimate\u201d, then come back here`);          // picked before it was built
     return { parts: P, miss, kind: src.type === 'sh' ? (is33(src) ? 'sh33' : 'sh') : src.type, src, T };
   }
   if (up) {
     const lp = s0.lp === '' || s0.lp == null ? null : num(s0.lp); let left = lp;
     const blk = up.b.map(b => { const x = Object.assign({}, b); if (lp != null && b.ctx !== 'ss') { const cab = (b.it || []).reduce((t, y) => { const r = gsItem(y, b.ctx === 'l11' ? 11 : 33); return t + (y.s === 'n' && /^cab(33|11):/.test(r.c) ? r.q : 0); }, 0); if (cab && b.on !== false) { x.loop = Math.min(left, cab); left = r3(left - x.loop); } } return take(x, b.on !== false); });
+    if (!P.length && !miss.length && up.b.some(b => (b.it || []).length)) miss.push(`${up.name || 'The file'}: no item of work was taken from it \u2014 remove it here and upload the file again`);          // read by an earlier version
     return { parts: P, miss, kind: 'up', blk, T };
   }
   const p = { kv: 33, htMode: i.nMode, htDist: i.nMode === 'UG' ? '' : i.nLen, sup: i.nSup, span: i.nSpan, turns: i.nTurns, takeoff: 'P', cond: i.nCond, pole: '9', discPer: 3,
@@ -9504,6 +9506,7 @@ async function gsPdfTables(f) {
   return [{ name: 'PDF', rows, pdf: true }];
 }
 const GS_UNIT = /^(nos?\.?|no\.?s?|set|sets|pair|mtrs?\.?|m|metre|meter|km|kms|kg|kgs|mt|m\.\s*t\.?|cum|sqm|sq\.?\s*m|pit|each|rmt|ltr|lot|l\.s\.?)$/i;
+const GS_HD = /dismantl|\breleas|\bremov|\brecover|\bretriev|\bold\s+(material|line|conductor)/i;                  // heading of a dismantled-material column
 const GS_HN = /particul|patricul|perticul|partcul|name\s*of\s*(the\s*)?(items?|materials?|articles?|equipments?)\b|description|item\s*of\s*work|^\s*items?\s*$|^\s*materials?\s*$/i;
 const GS_HQ = /^\s*(qty|qnty|quantity|quan\b|req(uired|d)?\b)|\bqty\b|quantity/i, GS_HR = /^\s*rate|rate\s*(\/|per)|unit\s*rate/i, GS_HU = /^\s*units?\b/i, GS_HA = /amount|cost\s*\(|^\s*cost\s*$|value/i;
 const GS_LAD = /\b(charges?|surcharges?|payable|credit|g\.\s*s\.\s*t|gst|total|abstract|grand|net\s*amount|amount\s*in|rupees|estimated?\s*cost|cost\s*of|say\s*rs|contingenc\w*|overheads?|o\s*\/\s*h|supervision|compensation|statutory|centage|deposit)\b|^\s*(add|less)\b|\d\s*%|^\s*[a-h]\s*\+\s*[a-h]\b/i;
@@ -9524,7 +9527,7 @@ function gsHeadRow(r, nx, pdf, pv) {
   const free = row => row && !row.some(v => typeof v === 'number'), up = (pv || []).filter(free), dn = []; for (const x of nx || []) { if (!free(x)) break; dn.push(x); }
   const C = [], T = [...up, r, ...dn], own = up.length;
   T.forEach((row, la) => row.forEach((v, j) => { if (typeof v !== 'string' || !v.trim() || (la === own && j === ni)) return; const t = v.trim(), x = row.xs ? row.xs[j] : j;
-    C.push({ t, j, x, la, k: /dismantl/i.test(t) ? 'D' : /re-?\s*use/i.test(t) ? 'U' : la < own ? 'L' : GS_HQ.test(t) ? 'q' : GS_HR.test(t) ? 'r' : GS_HU.test(t) ? 'u' : GS_HA.test(t) ? 'a' : la === own && j < ni && /\bsir\b|code|item\s*no/i.test(t) ? 's' : 'L' }); }));
+    C.push({ t, j, x, la, k: GS_HD.test(t) ? 'D' : /re-?\s*use/i.test(t) ? 'U' : la < own ? 'L' : GS_HQ.test(t) ? 'q' : GS_HR.test(t) ? 'r' : GS_HU.test(t) ? 'u' : GS_HA.test(t) ? 'a' : la === own && j < ni && /\bsir\b|code|item\s*no/i.test(t) ? 's' : 'L' }); }));
   const Q = C.filter(c => c.k === 'q').sort((a, b) => a.x - b.x).filter((c, k, L) => !k || c.x - L[k - 1].x > (pdf ? 3 : 0)), Am = C.filter(c => c.k === 'a').sort((a, b) => a.x - b.x), R0 = C.filter(c => c.k === 'r').sort((a, b) => a.x - b.x)[0], U0 = C.find(c => c.k === 'u'), S0 = C.find(c => c.k === 's');
   if (R0) { H.rate = R0.j; H.xr = R0.x; } if (U0) H.unit = U0.j; if (S0) H.sir = S0.j; H.amt = Am.map(c => c.j); H.xa = Am.map(c => c.x); H.q = Q.map(c => c.j); H.xq = Q.map(c => c.x);
   /* the span of each quantity column: from itself to the next one, with its rate and amount */
@@ -9532,8 +9535,9 @@ function gsHeadRow(r, nx, pdf, pv) {
   const lo = k => (k ? (last(k - 1) + Q[k].x) / 2 : (() => { const L = C.filter(c => ['u', 's', 'r'].includes(c.k) && c.x < Q[0].x).map(c => c.x).concat(r.xs ? r.xs[ni] : ni); return (Math.max(...L.filter(x => x < Q[0].x), -1e6) + Q[0].x) / 2; })()), hi = k => (Q[k + 1] ? (last(k) + Q[k + 1].x) / 2 : Infinity);
   H.xm = Q.map((c, k) => (c.x + last(k)) / 2); H.x0 = Q.length ? lo(0) : (r.xs ? r.xs[ni] : ni);                  // left of this: the name, unit and serial columns
   const lab = Q.map(() => ''), used = new Set();
-  C.filter(c => ['D', 'U', 'L'].includes(c.k) && (c.la === own || c.x > H.x0)).forEach(c => Q.forEach((q, k) => { if (q.la <= c.la && !(pdf && q.la !== c.la)) return; const inn = pdf ? c.x > lo(k) && c.x < hi(k) : c.j <= q.j && !Q.some(z => z !== q && z.la === q.la && z.j >= c.j && z.j < q.j) && c.j > (k ? Q[k - 1].j : -1) && c.j > ni; if (inn) { lab[k] += ' ' + c.t; used.add(c); } }));
-  H.qt = lab.map(t => (/dismantl/i.test(t) ? 'd' : /re-?\s*use/i.test(t) ? 'u' : 'q')); H.qt.forEach((t, k) => { if (t === 'q' && /applicant|consumer/i.test(lab[k])) H.ap.push(k); });
+  C.filter(c => ['D', 'U', 'L'].includes(c.k) && (c.la === own || c.x > H.x0)).forEach(c => Q.forEach((q, k) => { if (q.la === c.la) return; const inn = pdf ? c.x > lo(k) && c.x < hi(k) : c.j <= q.j && !Q.some(z => z !== q && z.la === q.la && z.j >= c.j && z.j < q.j) && c.j > (k ? Q[k - 1].j : -1) && c.j > ni; if (inn) { lab[k] += ' ' + c.t; used.add(c); } }));
+  H.qt = lab.map(t => (GS_HD.test(t) ? 'd' : /re-?\s*use/i.test(t) ? 'u' : 'q')); if (H.qt.includes('u') && !H.qt.includes('d') && Q.length > 2) lab.forEach((t, k) => { if (H.qt[k] === 'q' && /\bexisting\b|\bold\b|\bpresent\b/i.test(t)) H.qt[k] = 'd'; });          // Proposed | Existing | Re-used
+  H.nolab = Q.length > 1 && lab.every(t => !t.trim()); H.upn = own; H.qt.forEach((t, k) => { if (t === 'q' && /applicant|consumer/i.test(lab[k])) H.ap.push(k); });
   C.forEach(c => { if (used.has(c) || (c.la === own ? c.j <= ni : c.x <= H.x0)) return; if (c.k === 'D') { H.dis = c.j; H.xd = c.x; } else if (c.k === 'U') { H.reu = c.j; H.xu = c.x; } });
   if (!(Q.length || R0 || U0 || H.dis >= 0 || H.reu >= 0)) return null;
   H.rateFirst = H.xr != null && H.xq.length ? H.xr < H.xq[0] : null; H.dn = dn.length;
@@ -9564,7 +9568,8 @@ function gsReadRows(tables) {
   tables.forEach(T => { T.n = (T.rows || []).map(r => (r ? gsCellNorm(r) : null)); T.h = T.n.map(() => undefined); });
   const near = (a, b) => a && b && a.pg === b.pg && Math.abs(a.y - b.y) <= 26;                    // lines of one PDF header
   const headAt = (T, ri) => { if (T.h[ri] !== undefined) return T.h[ri]; const r = T.n[ri]; let h = null;
-    if (r) { const up = [], dn = []; if (T.pdf) { for (let k = ri - 1; k >= Math.max(0, ri - 3) && near(T.n[k], r); k--) up.unshift(T.n[k]); for (let k = ri + 1; k <= ri + 3 && near(T.n[k], r); k++) dn.push(T.n[k]); } else dn.push(T.n[ri + 1], T.n[ri + 2]);
+    if (r) { const up = [], dn = []; if (T.pdf) { for (let k = ri - 1; k >= Math.max(0, ri - 3) && near(T.n[k], r); k--) up.unshift(T.n[k]); for (let k = ri + 1; k <= ri + 3 && near(T.n[k], r); k++) dn.push(T.n[k]); } else { dn.push(T.n[ri + 1], T.n[ri + 2]); const ni = r.findIndex(v => typeof v === 'string' && GS_HN.test(v));          // labels over the quantity columns, in the row(s) above: all of it right of the name column
+      for (let k = ri - 1; ni >= 0 && k >= Math.max(0, ri - 2); k--) { const x = T.n[k]; if (!x || x.some(v => typeof v === 'number')) break; const L = x.map((v, j) => [v, j]).filter(([v]) => typeof v === 'string' && v.trim()); if (!L.length || !L.every(([, j]) => j > ni)) break; up.unshift(x); } }
       h = gsHeadRow(r, dn, T.pdf, up); }
     return (T.h[ri] = h); };
   /* a line of the heading holds column words or labels over the quantity columns; a title such as "(B) Dismantled material" does not */
@@ -9588,7 +9593,10 @@ function gsReadRows(tables) {
       if (!nums.length && GS_BOUND.test(txt)) { if (B.it.length) nb(); else { H = null; zone = false; sec = 'n'; B.l = ''; B.lt = false; B.skip = false; } continue; }
       if (GS_FOREIGN.test(txt)) { zone = false; H = null; if (B.it.length) nb(); B.skip = true; continue; }
       const h = headAt(T, ri);
-      if (h) { H = h; zone = true; B.skip = false; continue; }
+      if (h) { H = h; zone = true; B.skip = false;
+        if (!h.pdf && h.nolab && h.q.length === 3 && h.dis < 0 && h.reu < 0 && sec !== 'n') { H = Object.assign({}, h, { qt: ['q', 'd', 'u'] }); sec = 'n'; const m = 'The three quantity columns of ' + (B.sheet || 'the sheet') + ' have no heading: read as required, dismantled and re-used — check the quantities'; if (!(B.say || []).includes(m)) (B.say = B.say || []).push(m); }
+        continue; }
+      if (!nums.length && !T.pdf && [1, 2].some(k => { const h2 = T.n[ri + k] ? headAt(T, ri + k) : null; return h2 && h2.upn >= k; })) continue;                                 // (Excel) a label row of the heading below it
       if (!nums.length && T.pdf && [1, 2, 3].some(k => near(T.n[ri + k], r) && headAt(T, ri + k) && hPart(r, headAt(T, ri + k)) && ![...Array(k)].some((_, z) => (T.n[ri + z] || []).some(v => typeof v === 'number')))) continue;          // a header line printed above the item heading
       if (!nums.length && H && [1, 2, 3].some(k => k <= H.dn && T.h[ri - k] === H) && hPart(r, H)) continue;                                      // ... and those below it
       if (!nums.length) {
@@ -9686,6 +9694,8 @@ async function gsReadFile(f) {
   const head = new Uint8Array(await f.slice(0, 5).arrayBuffer()), isPdf = /\.pdf$/i.test(f.name) || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46);
   const R = gsReadRows(isPdf ? await gsPdfTables(f) : await readTable(f));
   if (!R.blocks.length) throw new Error('No item with a quantity was found in ' + f.name + (isPdf ? '. A scanned or photo PDF cannot be read: upload the Excel, or a PDF made on a computer.' : '.'));
+  { const all = R.blocks.flatMap(b => b.it);                         // nothing but re-used material in the whole file: a stray line said "re-used", so nothing would be left to make a G schedule of
+    if (all.length && all.every(x => x.s === 'r')) R.blocks.forEach(b => { b.it.forEach(x => { x.s = 'n'; }); (b.say = b.say || []).push('Every item of ' + (b.sheet || f.name) + ' stood under a line that says re-used: read as new work — check'); }); }
   gsMatchBlocks(R);
   const many = new Set(R.blocks.map(b => b.sheet)).size > 1; if (R.blocks.some(b => !b.hid)) R.blocks.forEach(b => { if (b.hid) { b.on = false; b.l += ' (hidden sheet)'; } });
   return { name: f.name, title: R.doc.title, applicant: R.doc.applicant, locality: R.doc.locality || '', n: gsUpN(R.blocks),
@@ -10682,7 +10692,11 @@ function inkLines(G) {
     }
     end(); L = { c: g.c, g: [g], s: g.s };
   }); end();
-  out.forEach(inkAngle); return out;
+  out.forEach(inkAngle);
+  /* a sign that stands alone (plot number 7) runs the way the nearest words run */
+  const R = out.filter(L => L.r !== null && L.g.length > 1).map(L => { let x = 0, y = 0; L.g.forEach(g => { x += g.x / L.g.length; y += g.y / L.g.length; }); return { x, y, r: L.r, h: L.h }; });
+  out.forEach(L => { if (L.r !== null || L.g.length !== 1) return; const g = L.g[0]; let b = null; R.forEach(z => { if (z.h > g.s * 3 || g.s > z.h * 3) return; const d = Math.hypot(z.x - g.x, z.y - g.y); if (d < 14 * g.s && (!b || d < b.d)) b = { d, r: z.r }; }); L.r = b ? b.r : 0; inkFrame(L); });
+  return out;
 }
 /* the way the line runs: roughly from letter to letter, exactly from the straight strokes of the letters */
 function inkAngle(L) {
