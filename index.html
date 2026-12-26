@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '26.12.2026 10:51';
+const APP_VERSION = '26.12.2026 12:59';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -19444,6 +19444,10 @@ async function rgRestoreData(r) {
 .jbmlab.man span{background:#FFF1B8;border-color:#8A6400}
 .jbmlab.on span{background:#F2B705;border-color:#1F1800}
 .jbmsw-oh{border-top:3px dotted #E0261B}.jbmsw-lt{border-top:3px dashed #E07B00}.jbmsw-ug{border-top:3px dotted #C2189B}.jbmsw-dis{border-top:3px solid #8794A1}
+.jbm .jbmpol{display:flex;align-items:center;gap:10px;margin:8px 0 2px;flex-wrap:wrap}
+.jbm .jbmpol span{flex:1 1 130px;font:600 14px var(--fb);color:var(--ink)}
+.jbm .jbmpol b{min-width:34px;text-align:center;font:800 20px var(--fb);color:var(--ink)}
+.jbm .jbmpol button[data-jm="pm"]{width:50px;height:50px;border-radius:10px;border:1.5px solid var(--rule-2);background:none;color:var(--ink);font:700 22px var(--fb);cursor:pointer}
 .jbm .jbmlen{display:flex;align-items:center;gap:10px;margin:6px 0}
 .jbm .jbmlen input{width:110px;height:50px;text-align:center;font:800 22px var(--fb);border:1.5px solid var(--rule-2);border-radius:10px;background:var(--sheet);color:var(--ink)}
 .jbm .jbmlen button{width:50px;height:50px;border-radius:10px;border:1.5px solid var(--rule-2);background:none;color:var(--ink);font:700 22px var(--fb);cursor:pointer}
@@ -19528,7 +19532,7 @@ function jbmClean(m) {
   (Array.isArray(m.n) ? m.n : []).forEach(n => { if (!n || !isFinite(n.i) || !isFinite(n.la) || !isFinite(n.lo) || Math.abs(n.la) > 85 || Math.abs(n.lo) > 180 || ids.has(+n.i)) return; ids.add(+n.i);
     const p = { i: +n.i, la: +(+n.la).toFixed(6), lo: +(+n.lo).toFixed(6) }; if (kn.has(n.k)) p.k = n.k; if (n.l && ptOk(ptClean(n.l))) p.l = ptClean(n.l); if (n.tn === 0 || n.tn === 1) p.tn = n.tn; if (num(n.ac) > 0) p.ac = Math.round(num(n.ac)); o.n.push(p); });
   (Array.isArray(m.g) ? m.g : []).forEach(g => { if (!g || !isFinite(g.i) || ids.has(+g.i) || +g.a === +g.b || !o.n.some(n => n.i === +g.a) || !o.n.some(n => n.i === +g.b)) return; ids.add(+g.i);
-    const q = { i: +g.i, a: +g.a, b: +g.b, k: JBM_COL[g.k] ? g.k : 'oh' }; if (num(g.man) > 0) q.man = r3(num(g.man)); o.g.push(q); });
+    const q = { i: +g.i, a: +g.a, b: +g.b, k: JBM_COL[g.k] ? g.k : 'oh' }; if (num(g.man) > 0) q.man = r3(num(g.man)); if (g.p != null && g.p !== '' && isFinite(+g.p)) q.p = Math.max(0, Math.min(30, Math.round(+g.p))); o.g.push(q); });
   o.nid = Math.max(num(m.nid), 1, ...[...ids].map(v => v + 1)); o.lk = JBM_COL[m.lk] ? m.lk : 'oh'; o.cur = o.n.some(n => n.i === m.cur) ? m.cur : (o.n.length ? o.n[o.n.length - 1].i : null);
   return o;
 }
@@ -19573,6 +19577,8 @@ const jbmSegName = (k, e) => ({ oh: `New ${drwKv(e)} line`, ug: 'U/G cable', lt:
    Not a copy of the map but an SLD in the app's own style: the feeder level across the top, the new line leaving it
    straight down, stretches that run nearly level or upright made so, the poles spread by the norms, the real lengths
    written on. Then the metering, MIP box or load of the estimate where the J.En. did not mark them. */
+function jbmAutoP(M, g, span) { const L = jbmLen(M, g); return g.k === 'oh' || g.k === 'lt' ? Math.max(0, Math.ceil(L / span - 1e-9) - 1) : g.k === 'dis' ? Math.max(0, Math.round(L / span) - 1) : 0; }
+function jbmP(M, g, span) { return g.p != null && g.k !== 'ug' ? g.p : jbmAutoP(M, g, span); }
 function jbmToDrw(e, M, s) {
   const d = { v: 1, n: [], g: [], nid: 1 }; if (!M.g.length) return d;
   const N = drwMkN(d), G = drwMkG(d), K = jbmKinds(M, e, s), sh = e.type === 'sh', span = drwSpan(e), h = e.head || {}, isN = g => JBM_NEW.includes(g.k);
@@ -19583,23 +19589,27 @@ function jbmToDrw(e, M, s) {
   const seen = new Set(), ch = [];
   nodes.filter(n => keep.has(n.i)).forEach(n => jbmAt(M, n.i).forEach(g0 => { if (seen.has(g0.i)) return;
     let id = n.i, g = g0, len = 0, poles = 0;
-    for (;;) { seen.add(g.i); const L = jbmLen(M, g); len += L; if (g.k === 'oh' || g.k === 'lt') poles += Math.max(0, Math.ceil(L / span - 1e-9) - 1);
-      id = g.a === id ? g.b : g.a; if (keep.has(id)) break; if (K.get(id).k === 'pole') poles++; const nx = jbmAt(M, id).find(q => !seen.has(q.i)); if (!nx) break; g = nx; }
+    for (;;) { seen.add(g.i); const L = jbmLen(M, g); len += L; poles += jbmP(M, g, span);
+      id = g.a === id ? g.b : g.a; if (keep.has(id)) break; if (K.get(id).k === 'pole' || (g.k === 'dis' && K.get(id).k === 'epole')) poles++; const nx = jbmAt(M, id).find(q => !seen.has(q.i)); if (!nx) break; g = nx; }
     ch.push({ a: n.i, b: id, k: g0.k, len: r3(len), poles }); }));
   const ps = new Map(nodes.filter(n => keep.has(n.i) || ch.some(c => c.b === n.i)).map(n => [n.i, jbmXY(start, n)]));
-  // turned so that the feeder lies level: line shifting by its two joints, else by the first stretch going down
+  // line shifting with its two joints: as on the map, north up, nothing turned. Else turned so that the first stretch goes down from the feeder
   let rot = 0; const joints = nodes.filter(n => { const g = jbmAt(M, n.i); return g.some(q => q.k === 'dis') && (g.some(isN) || g.length === 1); });
   const A = sh && joints.length > 1 ? joints[0] : null, B = A ? joints[joints.length - 1] : null, spin = t => ps.forEach(p => { const x = p.x * Math.cos(t) - p.y * Math.sin(t), y = p.x * Math.sin(t) + p.y * Math.cos(t); p.x = x; p.y = y; });
-  if (A) { const a = ps.get(A.i), b = ps.get(B.i); rot = -Math.atan2(b.y - a.y, b.x - a.x); spin(rot); const y0 = ps.get(A.i).y; let sum = 0; ch.filter(isN).forEach(c => { sum += ps.get(c.a).y + ps.get(c.b).y - 2 * y0; }); if (sum < 0) spin(Math.PI); }
+  if (A) { rot = 0; }
   else { const c = ch.find(q => (q.a === start.i || q.b === start.i) && isN(q)) || ch[0], o = ps.get(c.a === start.i ? c.b : c.a); spin(Math.PI / 2 - Math.atan2(o.y, o.x)); }
   // nearly level / nearly upright stretches share one height / one place across
   const ids = [...ps.keys()], level = (ax, want) => { const par = new Map(ids.map(i => [i, i])), f = i => (par.get(i) === i ? i : f(par.get(i)));
-    ch.forEach(c => { const p = ps.get(c.a), q = ps.get(c.b), t = Math.abs(Math.atan2(q.y - p.y, q.x - p.x)) * 180 / Math.PI, hv = t < 22 || t > 158 ? 'h' : Math.abs(t - 90) < 22 ? 'v' : ''; if (hv === want || (A && want === 'h' && c.k === 'dis')) par.set(f(c.a), f(c.b)); });
+    ch.forEach(c => { const p = ps.get(c.a), q = ps.get(c.b), t = Math.abs(Math.atan2(q.y - p.y, q.x - p.x)) * 180 / Math.PI, hv = t < 22 || t > 158 ? 'h' : Math.abs(t - 90) < 22 ? 'v' : ''; if (hv === want) par.set(f(c.a), f(c.b)); });
     const gr = new Map(); ids.forEach(i => { const r = f(i); if (!gr.has(r)) gr.set(r, []); gr.get(r).push(i); });
     return [...gr.values()].map(g => ({ ids: g, v: g.reduce((t, i) => t + ps.get(i)[ax], 0) / g.length })).sort((p, q) => p.v - q.v); };
   let X = level('x', 'v'), Y = level('y', 'h');
   const at = (L, i) => L.findIndex(g => g.ids.includes(i));
-  if (ch.some(c => at(X, c.a) === at(X, c.b) && at(Y, c.a) === at(Y, c.b))) { X = ids.map(i => ({ ids: [i], v: ps.get(i).x })).sort((p, q) => p.v - q.v); Y = ids.map(i => ({ ids: [i], v: ps.get(i).y })).sort((p, q) => p.v - q.v); }
+  const over = (p, q, u, v) => Math.min(Math.max(p, q), Math.max(u, v)) > Math.max(Math.min(p, q), Math.min(u, v));
+  const clash = () => ids.some((i, q) => ids.some((j, r) => r > q && at(X, i) === at(X, j) && at(Y, i) === at(Y, j))) || ch.some((c, q) => ch.some((z, r) => { if (r <= q) return false;
+    const cx = [at(X, c.a), at(X, c.b)], cy = [at(Y, c.a), at(Y, c.b)], zx = [at(X, z.a), at(X, z.b)], zy = [at(Y, z.a), at(Y, z.b)];
+    return (cy[0] === cy[1] && zy[0] === zy[1] && cy[0] === zy[0] && over(cx[0], cx[1], zx[0], zx[1])) || (cx[0] === cx[1] && zx[0] === zx[1] && cx[0] === zx[0] && over(cy[0], cy[1], zy[0], zy[1])); }));
+  if (ch.some(c => at(X, c.a) === at(X, c.b) && at(Y, c.a) === at(Y, c.b)) || (A && clash())) { X = ids.map(i => ({ ids: [i], v: ps.get(i).x })).sort((p, q) => p.v - q.v); Y = ids.map(i => ({ ids: [i], v: ps.get(i).y })).sort((p, q) => p.v - q.v); }
   // what the estimate still wants after the last point
   const ltIn = ch.some(c => c.k === 'lt'), loadIn = nodes.some(n => K.get(n.i).k === 'load'), hts = ch.filter(c => c.k === 'oh' || c.k === 'ug');
   const endId = (() => { const t = nodes.find(n => K.get(n.i).k === 'tf'); if (t) return t.i; const c = hts.filter(q => [q.a, q.b].some(i => i !== start.i && ch.filter(z => z.a === i || z.b === i).length === 1)).pop(); return c ? [c.a, c.b].find(i => i !== start.i && ch.filter(z => z.a === i || z.b === i).length === 1) : null; })();
@@ -19607,10 +19617,10 @@ function jbmToDrw(e, M, s) {
   const ltTail = !sh && !meter && !mip && !ltIn && !loadIn && s && num(s.ltLen) > 0 && endId != null, plainTail = !sh && !meter && !mip && !ltTail && !loadIn && !ltIn && endId != null;
   const svc = meter && s.ht && num((e.inp || {}).cableLen) > 0 && !hts.some(c => c.k === 'ug') ? num(e.inp.cableLen) : 0;
   // to the board: one scale both ways, no stretch too short to read
-  const FY = sh ? 66 : 24, y1 = sh ? 200 : meter ? (svc ? 84 : 122) : plainTail ? 150 : 196, wide = X.length > 1;
+  const FY = sh ? (A ? 46 : 66) : 24, y1 = sh ? (A ? 204 : 200) : meter ? (svc ? 84 : 122) : plainTail ? 150 : 196, wide = X.length > 1;
   // the way the line comes into its last point: what follows goes on the other way, never back over the line
   const inc = (() => { const c = endId != null && hts.find(q => q.a === endId || q.b === endId); if (!c) return { x: 0, y: -1 }; const o = c.a === endId ? c.b : c.a; return { x: Math.sign(at(X, o) - at(X, endId)), y: Math.sign(at(Y, o) - at(Y, endId)) }; })(), left = inc.x > 0 && !inc.y;
-  let x0 = sh ? 192 : left && mip ? 262 : left && ltTail ? 178 : !sh && at(X, start.i) === 0 ? 130 : 70, x1 = sh ? 388 : !left && mip ? 262 : !left && ltTail ? 340 : 450;
+  let x0 = sh ? (A ? 180 : 192) : left && mip ? 262 : left && ltTail ? 178 : !sh && at(X, start.i) === 0 ? 130 : 70, x1 = sh ? (A ? 440 : 388) : !left && mip ? 262 : !left && ltTail ? 340 : 450;
   const spanOf = L => (L.length > 1 ? L[L.length - 1].v - L[0].v : 0), sc = Math.min(spanOf(X) > 0 ? (x1 - x0) / spanOf(X) : Infinity, spanOf(Y) > 0 ? (y1 - FY) / spanOf(Y) : Infinity);
   const tfW = Math.max(30, (s && s.oldKVA ? 78 : s && s.nTF > 1 ? 40 : 30)), room4 = (i, ax) => { const k = K.get(i).k; return k === 'tf' ? (ax === 'x' ? tfW * 1.9 : 28) : k === 'load' ? 14 : 4; };
   const place = (L, ax, lo, hi, mn0) => { const pos = [0], gap = [], mns = [];
@@ -19619,9 +19629,12 @@ function jbmToDrw(e, M, s) {
     gap.forEach((g, q) => pos.push(pos[q] + (base[q] + (g - base[q]) * f) * z)); return pos; };
   const px = place(X, 'x', x0, x1, 46), py = place(Y, 'y', FY, y1, 28), topY = at(Y, start.i), S0 = px[at(X, start.i)], wX = px[px.length - 1];
   const offX = sh ? x0 + Math.max(0, (x1 - x0 - wX) / 2) : Math.max(130 - S0, x0, wide ? Math.min(x1 - wX, 210 - S0) : 210 - S0);
-  const offY = sh ? FY - py[at(Y, (A || start).i)] : FY - py[0] + (topY > 0 ? 14 : 0);
+  const offY = sh ? (A ? FY - py[0] : FY - py[at(Y, start.i)]) : FY - py[0] + (topY > 0 ? 14 : 0);
   const bn = new Map();
-  ps.forEach((p, id) => { const k = K.get(id), o = { l: k.l || '' }; if (k.tn) o.tn = 1;
+  const ringRight = id => { if (!A || (id !== A.i && id !== B.i)) return false; const x = px[at(X, id)], y = py[at(Y, id)]; let ul = false, ur = false;
+    ch.forEach(c => { if (c.a !== id && c.b !== id) return; const o = c.a === id ? c.b : c.a, vx = px[at(X, o)] - x, vy = py[at(Y, o)] - y; if (vy < -0.15 * Math.abs(vx) - 1) { if (vx < -4) ul = true; else if (vx > 4) ur = true; } });
+    return ul && !ur; };
+  ps.forEach((p, id) => { const k = K.get(id), o = { l: k.l || '' }; if (k.tn) o.tn = 1; if (k.k === 'epole' && ringRight(id)) o.s = 'l';
     if (id === endId && meter && !svc) { o.t = s.type === 'c33' ? '33 KV CT-PT SET + HT TVM' : 'CT-PT SET + HT TVM'; }
     if (id === start.i && !sh && s && s.takeoff === 'N' && k.k === 'tap') o.t = 'NEW TAPPING POINT';
     if (k.k === 'tf' && s && s.oldKVA) o.t = `${s.kva} KVA (IN PLACE OF ${s.oldKVA} KVA)`; else if (k.k === 'tf' && s && s.nTF > 1) o.t = `${s.nTF} x ${s.kva} KVA`;
@@ -19630,7 +19643,13 @@ function jbmToDrw(e, M, s) {
   const fname = `${drwKv(e)} ${fdrBase(h.feeder) || ''} FEEDER`.replace(/\s+/g, ' ').toUpperCase(), fl = A ? [bn.get(A.i), bn.get(B.i)].sort((p, q) => p.x - q.x) : [bn.get(start.i), bn.get(start.i)];
   if (K.get(start.i).k !== 'epole' || sh) { const gss = N(52, fl[0].y, 'gss', { s: 'b' }), end = N(505, fl[1].y, 'pt'); G(gss, fl[0], 'ex', { t: fname }); G(fl[1], end, 'ex'); }
   const W = drwWant(e, s);
-  ch.forEach(c => { const a = bn.get(c.a), b = bn.get(c.b); if (c.k === 'dis') G(a, b, 'dis', { len: c.len, p: Math.max(1, Math.round(c.len / span) - 1) }); else drwLegs(d, a.k === 'tf' ? [b, a] : [a, b], c.k, [c.len], c.k === 'ug' ? 0 : c.poles); });
+  const oldIds = new Set(), newIds = new Set(); ch.forEach(c => { const S = c.k === 'dis' ? oldIds : newIds; S.add(c.a); S.add(c.b); });
+  const side = (a, b, ids2) => { if (!A) return 0; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);      // 1: the usual side of the words (above a level stretch, right of an upright one) is where the other line is
+    const near = [...ids2].map(i => bn.get(i)).filter(o => o && o !== a && o !== b && Math.hypot(o.x - mx, o.y - my) < 90); if (!near.length) return 0;
+    const cx = near.reduce((t, o) => t + o.x, 0) / near.length, cy = near.reduce((t, o) => t + o.y, 0) / near.length;
+    return dy > dx ? (cx > mx ? 1 : 0) : dy < dx * 0.18 ? (cy < my ? 1 : 0) : 0; };
+  ch.forEach(c => { const a = bn.get(c.a), b = bn.get(c.b); if (c.k === 'dis') G(a, b, 'dis', { len: c.len, p: c.poles, f: side(a, b, newIds) }); else { const g0 = d.g.length; drwLegs(d, a.k === 'tf' ? [b, a] : [a, b], c.k, [c.len], c.k === 'ug' ? 0 : c.poles);
+    if (A && side(a, b, oldIds)) d.g.slice(g0).forEach(q => { if (q.len !== '') q.f = 1; }); } });
   let E = endId != null ? bn.get(endId) : null; if (!E) return drwClean(d);
   if (svc) { const m = N(E.x, E.y + 38, 'pt', { t: 'CT-PT SET + HT TVM' }); G(E, m, 'ug', { len: svc }); E = m; }
   const lim = DRW_H - DRW_KEY;
@@ -19925,6 +19944,8 @@ function jbmPanel() {
     pan.innerHTML = `${head('Length of this part')}
       <div class="jbmlen"><button data-jm="lm" data-v="-1" aria-label="1 metre less">−</button><input data-jmf="len" type="text" inputmode="decimal" aria-label="Length in metre" value="${esc(jbmLen(M, g))}"><b>m</b><button data-jm="lm" data-v="1" aria-label="1 metre more">＋</button></div>
       <p class="hint jbmml">On the map: ${ml} m.${g.man ? ' You typed another length; that one goes into the estimate.' : ' Type the length you measured, if it differs.'}${g.man ? ' <button class="jbmlnk" data-jm="lauto">Use the map length</button>' : ''}</p>
+      ${g.k === 'ug' ? '' : `<div class="jbmpol"><span>Poles between the ends</span><button data-jm="pm" data-v="-1" aria-label="One pole less">−</button><b>${jbmP(M, g, drwSpan(e))}</b><button data-jm="pm" data-v="1" aria-label="One pole more">＋</button></div>
+      <p class="hint">${g.p != null ? `Set by you (by the span: ${jbmAutoP(M, g, drwSpan(e))}). <button class="jbmlnk" data-jm="pauto">Back to the span's count</button>` : g.k === 'dis' ? 'By the span. Take one off or add one if the line has other poles.' : 'By the span. If you leave it, the SLD shows the poles the estimate counts for the new line.'}</p>`}
       <div class="drwchips">${jbmTypes(e).map(v => chip('gk', v, jbmSegName(v, e), g.k === v, v)).join('')}</div>
       <div class="drwacts"><button class="btn btn-sm btn-quiet" data-jm="gmid">Add a point on it</button><button class="btn btn-sm btn-danger" data-jm="gdel">Delete</button><button class="btn btn-sm btn-ink" data-jm="close">OK</button></div>`; }
 }
@@ -19950,11 +19971,13 @@ function jbmRevChg() {
 function jbmApply(fill) {
   const e = JBM.e, x = e.sld, M = JBM.M; if (App.est !== e) { jbmClose(); return; } const p = jbmPlan(); if (!drwOk(p.d)) { toast('The SLD could not be made from these points'); return; }
   const gps = !!(document.getElementById('jbmGps') || {}).checked; try { localStorage.setItem('jbMapGps', gps ? '1' : '0'); } catch (er) { }
-  if (gps) { const K = jbmKinds(M, e, JBM.s), a = M.n.find(n => ['tap', 'ring'].includes(K.get(n.i).k)) || M.n[0], b = M.n.find(n => K.get(n.i).k === 'tf') || M.n.find(n => K.get(n.i).k === 'load') || M.n[M.n.length - 1]; x.gpsT = gpsTxt({ lat: a.la, lng: a.lo }); if (b !== a) x.gpsS = gpsTxt({ lat: b.la, lng: b.lo }); }
+  if (gps) { const K = jbmKinds(M, e, JBM.s), J = e.type === 'sh' ? M.n.filter(n => { const g = jbmAt(M, n.i); return g.some(q => q.k === 'dis') && (g.some(q => JBM_NEW.includes(q.k)) || g.length === 1); }) : [];
+    const a = J.length > 1 ? J[0] : M.n.find(n => ['tap', 'ring'].includes(K.get(n.i).k)) || M.n[0], b = J.length > 1 ? J[J.length - 1] : M.n.find(n => K.get(n.i).k === 'tf') || M.n.find(n => K.get(n.i).k === 'load') || M.n[M.n.length - 1]; x.gpsT = gpsTxt({ lat: a.la, lng: a.lo }); if (b !== a) x.gpsS = gpsTxt({ lat: b.la, lng: b.lo }); }
+  const keepP = M.g.some(g => g.p != null && JBM_NEW.includes(g.k) && g.k !== 'ug');
   jbmSave(); jbmClose(); x.drw = p.d; x.mode = 'draw';
   if (e.type === 'sh') { const P = shPts(x), have = new Set(p.d.n.map(n => n.l).filter(Boolean)); if (!have.has(P.C) && x.route === 'V') x.route = 'U'; }
-  if (fill && p.list.length && e.built) { drwSyncDo(e, false); if (e.stale) return; toast('SLD made and the estimate filled from the map'); return; }   // built again by the norms; the SLD screen opens
-  if (fill && p.list.length) { drwApply(e, p.list); try { const f = drwFitPoles(x.drw, e); if (f) x.drw = f; } catch (er) { } touch(); render(); toast('Lengths filled from the map. The SLD is ready too. Now tap Build estimate.'); setTimeout(() => { const f = document.querySelector('.jbmrow'); if (f) f.scrollIntoView({ block: 'center' }); }, 60); return; }
+  if (fill && p.list.length && e.built) { drwSyncDo(e, false); if (e.stale) return; if (keepP && drwOk(p.d)) { x.drw = p.d; touch(); sldSheetUI(e); } toast('SLD made and the estimate filled from the map'); return; }   // built again by the norms; the SLD screen opens
+  if (fill && p.list.length) { drwApply(e, p.list); try { const f = keepP ? null : drwFitPoles(x.drw, e); if (f) x.drw = f; } catch (er) { } touch(); render(); toast('Lengths filled from the map. The SLD is ready too. Now tap Build estimate.'); setTimeout(() => { const f = document.querySelector('.jbmrow'); if (f) f.scrollIntoView({ block: 'center' }); }, 60); return; }
   touch(); if (e.built) { sldSheetUI(e); toast('SLD made from the map'); } else { render(); toast('SLD made from the map'); }
 }
 
@@ -19983,7 +20006,9 @@ function jbmClick(ev) {
     close: () => jbmSelect(null), nk: () => { if (!n) return; jbmPush(); if (v) n.k = v; else delete n.k; jbmChanged(); }, tn: () => { if (!n) return; jbmPush(); n.tn = +v; jbmChanged(); },
     join: () => { if (n) jbmJoin(n.i); }, from: () => { if (!n) return; jbmPush(); M.cur = n.i; JBM.sel = null; jbmChanged(); }, ndel: () => { if (n) jbmDel(n.i); },
     gk: () => { if (!g) return; jbmPush(); g.k = v; jbmChanged(); }, gdel: () => { if (!g) return; jbmPush(); M.g = M.g.filter(q => q !== g); M.n = M.n.filter(q => jbmAt(M, q.i).length || M.n.length === 1); if (!jbmN(M, M.cur)) M.cur = M.n.length ? M.n[M.n.length - 1].i : null; JBM.sel = null; jbmChanged(); },
-    gmid: () => { if (!g) return; jbmPush(); const p = jbmN(M, g.a), q = jbmN(M, g.b), m = { i: M.nid++, la: +((p.la + q.la) / 2).toFixed(6), lo: +((p.lo + q.lo) / 2).toFixed(6) }, L0 = g.man; M.n.push(m); const g2 = { i: M.nid++, a: m.i, b: g.b, k: g.k }; g.b = m.i; delete g.man; if (L0) { g.man = Math.round(L0 / 2); g2.man = r3(L0 - g.man); } M.g.splice(M.g.indexOf(g) + 1, 0, g2); JBM.sel = null; jbmChanged(); toast('Drag the new point to the bend'); },
+    pm: () => { if (!g || g.k === 'ug') return; jbmPush(); const sp = drwSpan(JBM.e), nv = Math.max(0, Math.min(30, jbmP(M, g, sp) + +v)); if (nv === jbmAutoP(M, g, sp)) delete g.p; else g.p = nv; jbmChanged(); },
+    pauto: () => { if (!g) return; jbmPush(); delete g.p; jbmChanged(); },
+    gmid: () => { if (!g) return; jbmPush(); delete g.p; const p = jbmN(M, g.a), q = jbmN(M, g.b), m = { i: M.nid++, la: +((p.la + q.la) / 2).toFixed(6), lo: +((p.lo + q.lo) / 2).toFixed(6) }, L0 = g.man; M.n.push(m); const g2 = { i: M.nid++, a: m.i, b: g.b, k: g.k }; g.b = m.i; delete g.man; if (L0) { g.man = Math.round(L0 / 2); g2.man = r3(L0 - g.man); } M.g.splice(M.g.indexOf(g) + 1, 0, g2); JBM.sel = null; jbmChanged(); toast('Drag the new point to the bend'); },
     lm: () => { if (!g) return; jbmPush(); const L = Math.max(1, r3(jbmLen(M, g) + +v)); if (L !== jbmMapLen(M, g)) g.man = L; else delete g.man; jbmChanged(); }, lauto: () => { if (!g) return; jbmPush(); delete g.man; jbmChanged(); },
     apply: () => jbmApply(true), sldonly: () => jbmApply(false), revback: () => { JBM.rev = false; JBM.el.querySelector('.drwhelp').hidden = true; jbmPanel(); jbmDraw(); }
   };
