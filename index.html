@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '26.12.2026 13:58';
+const APP_VERSION = '26.12.2026 18:06';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -2457,7 +2457,7 @@ function turnSegs(p, d) {
   if (!tas.every((v, k) => v > 0 && v < d && (k === 0 || v > tas[k - 1]))) return null;
   const pts = [0].concat(tas, [d]); return pts.slice(1).map((v, k) => r3(v - pts[k]));
 }
-function taOf(i) { const o = {}; for (let k = 1; k <= 6; k++) if (i['ta' + k] != null) o['ta' + k] = i['ta' + k]; return o; }
+function taOf(i) { const o = {}; for (let k = 1; k <= 6; k++) if (i['ta' + k] != null) o['ta' + k] = i['ta' + k]; return Object.assign(o, twOf(i)); }
 
 function makeCatalog(base, overrides, custom) {
   const list = base.map(it => Object.assign({}, it, (overrides || {})[it.key] || {}));
@@ -2628,6 +2628,64 @@ function orderIndex(k) { const i = ROW_ORDER.indexOf(k); return i < 0 ? 999 : i;
 // so every straight stretch is counted on its own (stretches taken equal when the turn points are not known)
 function dpCount(stretches, every) { const e = num(every) || 500; return stretches.reduce((s2, v) => s2 + (v > e ? Math.floor((v - 1) / e) : 0), 0); }
 /* Quantity engine shared by New Connection and Shifting (Rakesh's norms, Sep 2026) */
+/* ---------- TOWERS on a line (26.12.2026) ----------
+   lsup: the whole 11 KV line on lattice towers. twS / twE: a tower at the start / the end point. twC: towers at the ends of
+   a cable crossing (NHAI / State highway) — the cable set carries their cut points. twM: other towers on the overhead line,
+   with the strings of both sides. twH: 36 or 42 ft. twRep: they stand where line poles would, else they are extra.
+   Each: 1 earthing set and 2 kg nut-bolt; civil 10% by the ladders' tower rule. Nothing set: nothing changes. */
+const TW_F = ['twS', 'twE', 'twC', 'twM', 'twH', 'twRep', 'lsup'];
+const twYes = v => v === true || v === '1' || v === 1;
+function twOf(i) { const o = {}; if (i) TW_F.forEach(k => { const v = i[k]; if (v != null && v !== '' && v !== false && v !== 0) o[k] = v; }); return o; }
+function twCount(p) {
+  p = p || {}; const f = v => Math.max(0, Math.min(40, Math.floor(num(v)))), s = twYes(p.twS) ? 1 : 0, e = twYes(p.twE) ? 1 : 0, c = f(p.twC), m = f(p.twM);
+  return { s, e, c, m, n: s + e + c + m, h: String(p.twH) === '42' ? '42' : '36', rep: twYes(p.twRep) };
+}
+function twLsup(p) { return p && (p.lsup === 't36' || p.lsup === 't42') ? p.lsup : ''; }
+function twKey(h) { const K = K33(); return String(h) === '42' ? K.tower42 : (K.tower || 'lattice36'); }
+function ugRuns(i) { return i && twYes(i.ugDc) ? 2 : 1; }
+/* the whole 11 KV line on towers: the places of the poles, a section tower where a DP set would stand, pins on the towers
+   the line passes straight, no V cross arm and no stay clamp (as on a 33 KV tower line) */
+function twLine11(ht, info, p, N, v) {
+  const tk = twKey(p.lsup === 't42' ? '42' : '36'); if (!tk) return;
+  const add = (k, q) => { if (q > 0) ht[k] = r3((ht[k] || 0) + q); };
+  const T = v.line, sec = Math.min(v.dp, Math.max(0, T - v.turns)), arm = Math.max(0, T - v.turns - sec), cuts = v.cuts + 2 * sec;
+  ['pole9_200', 'vcross11', 'tophamper11', 'pin11', 'dp11', 'stayclamp', 'nutbolt', 'ch14', 'disc11', 'hw45tc'].forEach(k => { delete ht[k]; });
+  add(tk, T); add('earthing', T); add('nutbolt', 2 * T); add('pin11', v.dpc * arm);
+  add('ch14', cuts); add('disc11', cuts * v.dpc); add('hw45tc', cuts * v.dpc);
+  Object.assign(info, { linePoles: T, dp: 0, sec, cuts, armPoles: arm, tower: true, lsup: p.lsup });
+}
+function twAdd11(ht, info, p, N, ph) {
+  const C = twCount(p); if (!C.n || p.htMode === 'UL' || p.dis) return;
+  const tk = twKey(C.h); if (!tk) return;
+  const add = (k, q) => { if (q > 0) ht[k] = r3((ht[k] || 0) + q); }, less = (k, q) => { if (ht[k] == null || !(q > 0)) return; const v = r3(ht[k] - q); if (v > 0) ht[k] = v; else delete ht[k]; };
+  const dpc = ph === '1' ? 1 : 3, dz = dpc * (2 * C.m + C.e);          // on the line: both sides; at the end: the line's dead end; at the start and at a cable: counted there already
+  add(tk, C.n); add('earthing', C.n); add('nutbolt', 2 * C.n); add('disc11', dz); add('hw45tc', dz);
+  let r = 0;
+  if (C.rep) {
+    const lt = twLsup(p); r = Math.min(C.n, Math.max(0, num(info.linePoles)));
+    if (r > 0) { const a = Math.min(r, Math.max(0, num(info.armPoles)));
+      if (lt) { less(twKey(lt === 't42' ? '42' : '36'), r); less('earthing', r); less('nutbolt', 2 * r); }
+      else { less('pole9_200', r); less('nutbolt', num(N.nbPerPole) * r); less(ph === '1' ? 'tophamper11' : 'vcross11', a); }
+      less('pin11', dpc * a); info.linePoles = num(info.linePoles) - r; info.armPoles = num(info.armPoles) - a; }
+  }
+  info.tw = { n: C.n, h: C.h, s: C.s, e: C.e, c: C.c, m: C.m, rep: r };
+}
+function twAdd33(o, info, p, N) {
+  const C = twCount(p); if (!C.n || p.htMode === 'UL') return;
+  const K = K33(), tk = twKey(C.h); if (!tk) return;
+  const add = (k, q) => { if (k && q > 0) o[k] = r3((o[k] || 0) + q); }, less = (k, q) => { if (!k || o[k] == null || !(q > 0)) return; const v = r3(o[k] - q); if (v > 0) o[k] = v; else delete o[k]; };
+  const per = Math.max(1, Math.floor(v0(p.discPer, 3)));
+  add(tk, C.n); add(K.earth, C.n); add(K.nb, 2 * C.n);
+  add(K.ch, 2 * C.m); add(K.disc, 3 * per * 2 * C.m); add(K.hw, 3 * 2 * C.m);     // a tower on the line: 2 cut points; start, end and cable ends are the line's own
+  let r = 0;
+  if (C.rep && num(info.linePoles) > 0) {
+    const pk = [K.pole9, K.pole11].find(k => k && num(o[k]) > 0);
+    if (pk) { r = Math.min(C.n, num(o[pk])); const a = Math.min(r, num(o[K.vcross])); less(pk, r); less(K.nb, num(N.nbPerPole) * r); less(K.vcross, a); less(K.pin, 3 * a); less(K.fpin, 3 * a); info.armPoles = Math.max(0, num(info.armPoles) - a); }
+    else { const sk = p.sup === 't42' ? K.tower42 : K.tower; r = Math.min(C.n, num(info.linePoles)); const a = Math.min(r, Math.max(0, num(info.armPoles))); less(sk, r); less(K.earth, r); less(K.nb, 2 * r); less(K.pin, 3 * a); less(K.fpin, 3 * a); info.armPoles = Math.max(0, num(info.armPoles) - a); }
+    info.linePoles = Math.max(0, num(info.linePoles) - r);
+  }
+  info.tw = { n: C.n, h: C.h, s: C.s, e: C.e, c: C.c, m: C.m, rep: r };
+}
 function buildLineParts(p, N) {
   const ht = {}, ss = {}, lt = {};
   const add = (o, k, q) => { if (q > 0) o[k] = r3((o[k] || 0) + q); };
@@ -2658,6 +2716,7 @@ function buildLineParts(p, N) {
     add(ht, 'nutbolt', N.nbPerPole * (line + dp));
     add(ht, 'dp11', dp);
     Object.assign(info, { linePoles: line, dp, cuts, stays, armPoles });
+    if (twLsup(p)) twLine11(ht, info, p, N, { line, dp, turns, cuts, dpc });
   }
   if (withSS && p.htMode === 'UL') {
     Object.assign(ss, ulSet(ph, kva, N, p.withTF, p.fuse));
@@ -2690,6 +2749,7 @@ function buildLineParts(p, N) {
     add(lt, 'nutbolt', N.nbPerPoleLT * lp);
     info.ltPoles = lp;
   }
+  twAdd11(ht, info, p, N, ph);
   applyMyRules({ ht, ss, lt }, info, p, N, withSS);
   return { ht, ss, lt, info };
 }
@@ -2726,11 +2786,12 @@ function addUG(o, inp, ph, set) {
     add('pole9_200', t.poles); add('ch14', t.cuts); add('disc11', d * t.cuts); add('hw45tc', d * t.cuts);
   }
   const z = inp.ugSize === '120' ? '120' : '185';
-  o['c11_' + z] = r3(L + num(inp.ugLoop));             // the loop goes over the route length
-  const out = inp.ugOut === '' || inp.ugOut == null ? 2 : num(inp.ugOut);
+  const R = ugRuns(inp);                               // double circuit: every run has its own cable, kits and joints
+  o['c11_' + z] = r3((L + num(inp.ugLoop)) * R);       // the loop goes over the route length
+  const out = (inp.ugOut === '' || inp.ugOut == null ? 2 : num(inp.ugOut)) * R;
   if (out > 0) o['cjk' + z + 'out'] = out;
-  if (num(inp.ugIn) > 0) o['cjk' + z + 'in'] = num(inp.ugIn);
-  if (num(inp.ugStj) > 0) o['stj' + z] = num(inp.ugStj);
+  if (num(inp.ugIn) > 0) o['cjk' + z + 'in'] = num(inp.ugIn) * R;
+  if (num(inp.ugStj) > 0) o['stj' + z] = num(inp.ugStj) * R;
 }
 /* Overhead + U/G (mode 'OU'): the overhead line is worked out as usual; the U/G cable either runs into the S/S
    (the S/S then has no termination discs, and the last overhead pole carries the cut point into the cable)
@@ -2924,14 +2985,15 @@ function buildLine33(p, N) {
   }
   const L = (ug || p.htMode === 'OU') ? num(p.ugLen) : 0;
   if (L > 0) {
-    const cab = r3(L + num(p.ugLoop));
-    add(K.cab, cab); add(K.out, v0(p.ugOut, 2)); add(K.inn, num(p.ugIn));
-    add(K.stj, p.ugStj === '' || p.ugStj == null ? stj33(cab) : num(p.ugStj));
+    const cab = r3(L + num(p.ugLoop)), R = ugRuns(p);       // double circuit: every run has its own cable, kits and joints
+    add(K.cab, cab * R); add(K.out, v0(p.ugOut, 2) * R); add(K.inn, num(p.ugIn) * R);
+    add(K.stj, (p.ugStj === '' || p.ugStj == null ? stj33(cab) : num(p.ugStj)) * R);
     const c = Math.max(0, Math.floor(v0(p.ugCuts, ugCutsDef(p))));
     cut(c); stay(c * v0(p.ugStays, 1));
     if (p.ugPole === true) sup(c);
     info.ugCuts = c;
   }
+  twAdd33(o, info, p, N);
   if (p.iso === true) add(K.iso, 1);
   if (p.la === true) add(K.la, 3);
   return { o, info };
@@ -3009,7 +3071,7 @@ function cardLine33(e) {
   const ugB = `${fld('Route length (metre)', 'inp.ugLen', i.ugLen, { n: 1, ph: 'e.g. 363' })}${fld('Loop (metre)', 'inp.ugLoop', i.ugLoop, { n: 1, ph: '0' })}
     ${fld('Outdoor kit (Nos)', 'inp.ugOut', v0(i.ugOut, 2), { n: 1 })}${fld('Indoor kit (Nos) — at a panel', 'inp.ugIn', i.ugIn, { n: 1, ph: '0' })}
     ${fld('S.T.J. (Nos)', 'inp.ugStj', i.ugStj, { n: 1, ph: 'auto: ' + stj33(cabNow) })}${fld('Cut points into the cable', 'inp.ugCuts', i.ugCuts, { n: 1, ph: String(ugCutsDef(i)) })}
-    ${fld('Stay sets at each cut point', 'inp.ugStays', v0(i.ugStays, 1), { n: 1 })}<div></div>`;
+    ${fld('Stay sets at each cut point', 'inp.ugStays', v0(i.ugStays, 1), { n: 1 })}<div class="span2">${chk('Double circuit cable (2 runs), as at an NHAI / State highway crossing: cable, kits and joints are taken twice', 'inp.ugDc', twYes(i.ugDc))}</div>`;
   const verm = `${chk('Vermiculite on the route length, not on the loop (untick for civil 10% on cable instead)', 'opt.verm', e.opt.verm !== false)}
     ${e.opt.verm !== false ? `<div class="grid2">${fld('Vermiculite rate, 33 KV (Rs. per Mtr)', 'opt.vermRate', e.opt.vermRate, { n: 1, ph: '356.69' })}<div></div></div>` : ''}`;
   const extra = `<div class="grid2" style="margin-top:6px">${fld('Disc per string', 'inp.discPer', v0(i.discPer, 3), { n: 1 })}<div></div></div>
@@ -3203,10 +3265,17 @@ function buildFB(inp, N, cat) {
     if (i.jIso === true) put('oh', K.iso11, 1);
     rows.oh.sort((a, b) => orderIndex(a.key) - orderIndex(b.key));
   }
+  if (twCount(i).n) {                                    // towers of the new line: start, end, cable ends and L turns, on the line
+    const ht = {}, inf = { linePoles: L.oh > 0 ? L.poles : 0, armPoles: L.oh > 0 ? L.arm : 0 }; rows.oh.forEach(r => { ht[r.key] = r.q; });
+    const was = Object.assign({}, ht); twAdd11(ht, inf, Object.assign({}, i, { lsup: '', htMode: '', dis: false }), N, '3');
+    Object.keys(ht).forEach(k => { if (was[k] == null) put('oh', k, ht[k]); else if (ht[k] !== was[k]) rows.oh.find(r => r.key === k).q = ht[k]; });
+    rows.oh = rows.oh.filter(r => ht[r.key] != null); rows.oh.sort((a, b) => orderIndex(a.key) - orderIndex(b.key));
+    if (inf.tw) { L.tw = inf.tw; if (L.oh > 0) { L.poles = inf.linePoles; L.arm = inf.armPoles; } }
+  }
   if (L.ug > 0) {
-    const cab = r3(L.ug + v0(i.ugLoop, 30));
-    put('ug', 'c11_' + z, cab); put('ug', 'cjk' + z + 'out', v0(i.ugOut, 2)); put('ug', 'cjk' + z + 'in', num(i.ugIn));
-    put('ug', 'stj' + z, i.ugStj === '' || i.ugStj == null ? stj33(cab) : num(i.ugStj));
+    const cab = r3(L.ug + v0(i.ugLoop, 30)), R = ugRuns(i);          // double circuit: every run has its own cable, kits and joints
+    put('ug', 'c11_' + z, cab * R); put('ug', 'cjk' + z + 'out', v0(i.ugOut, 2) * R); put('ug', 'cjk' + z + 'in', num(i.ugIn) * R);
+    put('ug', 'stj' + z, (i.ugStj === '' || i.ugStj == null ? stj33(cab) : num(i.ugStj)) * R);
   }
   const rl = num(i.rcLen);
   if (rl > 0) {
@@ -3467,10 +3536,11 @@ function cardFB(e) {
     ${fld('Overhead from the GSS (metre)', 'inp.oh1', i.oh1, { n: 1, ph: '0' })}${fld('U/G cable route (metre)', 'inp.ugLen', i.ugLen, { n: 1, ph: '0 if none' })}
     ${fld(ug ? 'Overhead after the cable, to the junction (metre)' : 'More overhead (metre)', 'inp.oh2', i.oh2, { n: 1, ph: '0' })}${fld('Span (metre)', 'inp.span', i.span, { n: 1, ph: String(num(N.span) || 50) })}
     ${stepper('L turns', 'inp.turns', i.turns || 0)}${fld('Cut points at the junction', 'inp.jCuts', v0(i.jCuts, 3), { n: 1 })}
-    ${seg('Conductor', 'inp.cond', fbCond(i.cond), [['rabbit', 'Rabbit'], ['dog', 'Dog'], ['weasel', 'Weasel']], 'span2')}</div>
+    ${seg('Conductor', 'inp.cond', fbCond(i.cond), [['rabbit', 'Rabbit'], ['dog', 'Dog'], ['weasel', 'Weasel']], 'span2')}${twBoxes(i, 1)}</div>
     ${chk('11 KV isolator at the junction', 'inp.jIso', i.jIso === true)}
     ${ug ? `<div class="h4" style="margin-top:12px">U/G cable part</div><div class="grid2">${seg('Cable', 'inp.ugSize', i.ugSize === '120' ? '120' : '185', [['185', '3C x 185'], ['120', '3C x 120']])}
       ${fld('Loop (metre)', 'inp.ugLoop', i.ugLoop, { n: 1, ph: '30' })}${fld('Outdoor kit (Nos)', 'inp.ugOut', v0(i.ugOut, 2), { n: 1 })}${fld('S.T.J. (Nos)', 'inp.ugStj', i.ugStj, { n: 1, ph: 'auto: ' + stj33(cabNow) })}</div>
+      ${chk('Double circuit cable (2 runs), as at an NHAI / State highway crossing: cable, kits and joints are taken twice', 'inp.ugDc', twYes(i.ugDc))}
       ${chk('Vermiculite on the route length (untick for civil 10% on cable instead)', 'opt.verm', o.verm !== false)}
       ${o.verm !== false ? `<div class="grid2">${fld('Vermiculite rate, 11 KV (Rs. per Mtr)', 'opt.vermRate', o.vermRate, { n: 1, ph: '335.39' })}<div></div></div>` : ''}` : ''}
     <p class="hint">${L.oh ? `Worked out: ${L.poles} poles, ${L.cuts} cut points, ${L.dp} DP, ${L.stays} stays, V-cross on ${L.arm} poles. ` : ''}Poles between the fixed ends at the span, 1 pole and 1 cut point at each cable end, 1 more pole and 2 stays for each DP (every 500 Mtr). Cut points: 2 at each L turn and 3 at the junction (1 for the new line, 2 to section the old one). 3 disc with H/W a cut point, 6 a DP; 3 LA and 1 earthing at each cable end; conductor 3 x overhead length.</p></div>`;
@@ -4432,7 +4502,7 @@ function cardDPRpapers(e) {
 /* ---------- SIS / capacity augmentation (A proposed, B dismantled) ----------
    Schemes (inp.scheme): 'aug' T/F change (default) · 'two' two T/F on one structure → one gets its own S/S ·
    'ag' AG connections on LT → new 11 KV line, own T/F each, LT dismantled · 'split' two AG on one T/F → own T/F for one. */
-function ntaOf(i) { const o = {}; for (let k = 1; k <= 6; k++) if (i['nta' + k] != null) o['ta' + k] = i['nta' + k]; return o; }
+function ntaOf(i) { const o = {}; for (let k = 1; k <= 6; k++) if (i['nta' + k] != null) o['ta' + k] = i['nta' + k]; return num(i.nlHT) > 0 ? Object.assign(o, twOf(i)) : o; }
 function buildSISSchemeLegacy(inp, cat, N, sc) {
   const NN = N || (typeof DEFAULT_NORMS === 'object' ? DEFAULT_NORMS : {}), rows = [];
   const push = (key, q, blk, flag) => { const r = rowFromCat(cat, key); if (!r) return; r.q = q; r.blk = blk; r.flag = flag || ''; rows.push(r); };
@@ -4636,14 +4706,16 @@ function ladderSIS(rows) {
   const MA = r3(A.reduce((s, r) => s + amt(r), 0));
   const BT = r3(B.reduce((s, r) => s + amt(r), 0));
   const LAB = r3(MA * 0.10), DIS = r3(BT * 0.10);
-  const T1 = r3(MA + LAB + DIS);
+  const CIV = r3(A.filter(r => /lattice|tower/i.test(r.name || '')).reduce((s, r) => s + amt(r), 0) * 0.10);     // civil on towers
+  const T1 = r3(MA + LAB + DIS + CIV);
   const OH = r3(T1 * 0.20), T2 = r3(T1 + OH);
   const ST = r3(T2 * 0.01), T3 = r3(T2 + ST);
   const bT = r3(B.filter(r => r.flag === 'T').reduce((s, r) => s + amt(r), 0));
   const bM = r3(B.filter(r => r.flag !== 'T').reduce((s, r) => s + amt(r), 0));
   const CT = r3(bT * 0.50), CM = r3(bM * 0.25);
   const NET = r3(T3 - CT - CM);
-  return { MA, BT, LAB, DIS, T1, OH, T2, ST, T3, CT, CM, NET };
+  const out = { MA, BT, LAB, DIS, T1, OH, T2, ST, T3, CT, CM, NET }; if (CIV) out.CIV = CIV;      // only where a tower stands
+  return out;
 }
 
 /* ---------- MATERIAL ALLOTMENT (his "MATERIAL ESTIMATE" single-column format) ----------
@@ -4736,8 +4808,8 @@ function connOrder(k) { let i = CONN_ORDER.indexOf(k); if (i < 0 && App.cat && A
   if (i < 0 && App.cat && App.cat.byKey[k] && SVC_RX.test(App.cat.byKey[k].name)) i = CONN_ORDER.indexOf('lt4c10arm'); return i < 0 ? 500 + orderIndex(k) : i; }
 function buildConn(inp, N, cat, kind, opt) {
   const ph = kind === 'mip' ? '3' : (inp.phase === '1' ? '1' : '3'), ug = inp.htMode === 'UG', ul = inp.htMode === 'UL', ou = inp.htMode === 'OU';
-  const parts = buildLineParts({ htDist: ug || ul ? 0 : inp.htDist, htPhase: ph, turns: inp.turns, takeoff: inp.takeoff, withSS: inp.withSS !== false,
-    tfKVA: inp.tfKVA, mount: kind === 'mip' ? 'D' : inp.mount, ltDist: 0, htMode: ul ? 'UL' : '' }, N);
+  const parts = buildLineParts(Object.assign(twOf(inp), { htDist: ug || ul ? 0 : inp.htDist, htPhase: ph, turns: inp.turns, takeoff: inp.takeoff, withSS: inp.withSS !== false,
+    tfKVA: inp.tfKVA, mount: kind === 'mip' ? 'D' : inp.mount, ltDist: 0, htMode: ul ? 'UL' : '' }), N);
   const col = {}; CONN[kind].cols.forEach(([c]) => { col[c] = {}; });
   Object.assign(col.ht, parts.ht); Object.assign(col.ss, parts.ss);
   if (ug) { delete col.ss.disc11; delete col.ss.hw45tc; addUG(col.ht, inp, ph); }
@@ -4779,12 +4851,14 @@ function ladderConn(rows, opt, kind) {
     const B = r3((ug ? A - ug.cab + ug.cab30 : A) * 0.10);
     const C = c === 'ss' && old ? r3(old * 0.10) : 0;          // dismantling 10% of the old T/F (circular 28.08.2018, A(b))
     const V = ug ? ug.V : 0;
-    const ABC = r3(A + B + C + V), D = r3(ABC * 0.20), ABCD = r3(ABC + D), E = r3(ABCD * 0.01), T = r3(ABCD + E);
+    const CV = r3(rows.filter(r => /lattice|tower/i.test(r.name || '')).reduce((s, r) => s + r3(num(r.q[c]) * num(r.rate)), 0) * 0.10);   // civil on towers
+    const ABC = r3(A + B + C + V + CV), D = r3(ABC * 0.20), ABCD = r3(ABC + D), E = r3(ABCD * 0.01), T = r3(ABCD + E);
     const SUP = connSupCol(kind, c, opt) ? r3(T * 0.05) : 0;
     const GSTS = r3(SUP * 0.18);
     const LESS = c === 'ss' && old ? r3(old * 0.50) : 0;
     out[c] = { A, B, C, V, ABC, D, ABCD, E, T, SUP, GSTS, LESS, ug,                // the applicant's column: supervision + GST only
       GT: c === 'ma' || (kind === 'cm' && c === 'ht' && SUP) ? r3(SUP + GSTS) : r3(T - LESS) };
+    if (CV) out[c].CV = CV;                              // only where a tower stands: a sheet without towers is as it was
   });
   out.total = r3(cols.reduce((s, c) => s + out[c].GT, 0));
   return out;
@@ -4826,8 +4900,11 @@ function specConn(est, cfg, kind) {
   lad('A', 'Total (A)', (ac, c) => Nn(L[c].A, 'amt', n ? `SUM({${ac}:i0}:{${ac}:i${n - 1}})` : '0', { b: true }), true);
   lad('B', 'Labour Ch @10% (B)' + (ugH ? ` (U/G: only ${ugH.lp} Mtr loop cable + joints)` : ''), (ac, c) => Nn(L[c].B, 'amt', c === 'ht' && ugH ? `ROUND(({${ac}:A}-${ugH.cab}+${ugH.cab30})*10%,3)` : `ROUND({${ac}:A}*10%,3)`));
   lad('C', 'Dismantle Ch (C)' + (old ? ' @10% of ' + old.kvaLabel + ' T/F' : ''), (ac, c) => c === 'ss' && old ? Nn(L.ss.C, 'amt', `ROUND(${num(old.rate)}*10%,3)`) : NIL());
+  const twIdx = [], hasCV = cols.some(c => L[c].CV > 0);
+  rows.forEach((r, i) => { if (/lattice|tower/i.test(r.name || '')) twIdx.push(i); });
+  if (hasCV) lad('CV', 'Civil Ch @10% on tower (CV)', (ac, c) => L[c].CV > 0 ? Nn(L[c].CV, 'amt', `ROUND((${twIdx.map(i => `{${ac}:i${i}}`).join('+')})*10%,3)`) : NIL());
   if (ugH) lad('V', ugH.label, (ac, c) => c === 'ht' ? Nn(L.ht.V, 'amt', ugH.verm ? `ROUND(${ugH.vLen}*${ugH.rate},3)` : `ROUND(${ugH.cab}*10%,3)`) : NIL());
-  lad('ABC', ugH ? 'A+B+C+V' : 'A+B+C', (ac, c) => Nn(L[c].ABC, 'amt', `SUM({${ac}:A},{${ac}:B},{${ac}:C}${ugH ? `,{${ac}:V}` : ''})`));
+  lad('ABC', ugH ? 'A+B+C+V' : 'A+B+C', (ac, c) => Nn(L[c].ABC, 'amt', `SUM({${ac}:A},{${ac}:B},{${ac}:C}${ugH ? `,{${ac}:V}` : ''}${hasCV ? `,{${ac}:CV}` : ''})`));
   lad('D', 'Overhead Ch @20% (D)', (ac, c) => Nn(L[c].D, 'amt', `ROUND({${ac}:ABC}*20%,3)`));
   lad('ABCD', ugH ? 'A+B+C+V+D' : 'A+B+C+D', (ac, c) => Nn(L[c].ABCD, 'amt', `SUM({${ac}:ABC},{${ac}:D})`));
   lad('E', 'Related Ch @1% (E)', (ac, c) => Nn(L[c].E, 'amt', `ROUND({${ac}:ABCD}*1%,3)`));
@@ -5061,7 +5138,9 @@ function specSIS(est, cfg) {
   lad('MA', 'TOTAL', Nn(L.MA, 'amt', sumA, { b: true }), true);
   lad('LAB', 'Add 10% Labour Charges', Nn(L.LAB, 'amt', 'ROUND({G:MA}*10%,3)'));
   if (!noB) lad('DIS', 'Add 10% Dismantling Charges (on total of B)', Nn(L.DIS, 'amt', 'ROUND({G:BT}*10%,3)'));
-  lad('T1', 'TOTAL', Nn(L.T1, 'amt', noB ? 'SUM({G:MA},{G:LAB})' : 'SUM({G:MA},{G:LAB},{G:DIS})'), true);
+  const twA = A.map((r, k) => (/lattice|tower/i.test(r.name || '') ? `{G:a${k}}` : '')).filter(Boolean);
+   if (L.CIV) lad('CIV', 'Add 10% Civil Charges on tower', Nn(L.CIV, 'amt', `ROUND((${twA.join('+')})*10%,3)`));
+   lad('T1', 'TOTAL', Nn(L.T1, 'amt', `SUM({G:MA},{G:LAB}${noB ? '' : ',{G:DIS}'}${L.CIV ? ',{G:CIV}' : ''})`), true);
   lad('OH', 'Add 20% Overhead Charges', Nn(L.OH, 'amt', 'ROUND({G:T1}*20%,3)'));
   lad('T2', 'TOTAL', Nn(L.T2, 'amt', 'SUM({G:T1},{G:OH})'), true);
   lad('ST', 'Add 1% Statutory Charges', Nn(L.ST, 'amt', 'ROUND({G:T2}*1%,3)'));
@@ -5898,7 +5977,20 @@ const I = {
 const fld = (label, path, val, o) => { o = o || {}; return `<label class="f${o.cls ? ' ' + o.cls : ''}"><span>${label}</span><input data-bind="${path}"${o.n ? ' data-n="1" type="number" step="any" min="0" inputmode="decimal"' : ''}${o.list ? ` list="${o.list}"` : ''} value="${esc(val)}" placeholder="${esc(o.ph || '')}" autocomplete="off"></label>`; };
 const seg = (label, path, val, opts, cls) => `<div class="f${cls ? ' ' + cls : ''}"><span>${label}</span><div class="seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, t]) => `<button type="button" role="radio" aria-checked="${String(val) === String(v)}" data-seg="${path}" data-val="${v}">${t}</button>`).join('')}</div></div>`;
 const sel = (label, path, val, opts, cls) => `<label class="f${cls ? ' ' + cls : ''}"><span>${label}</span><select data-bind="${path}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-function turnBoxes(i) {
+function turnBoxes(i) { return turnBoxes0(i) + twBoxes(i); }
+/* towers of a line: under the L turns in every line card */
+function twBoxes(i, noLine) {
+  if (!i) return '';
+  const hv = i.kv === 33, C = twCount(i), ls = twLsup(i), on = C.n > 0 || !!ls || C.h === '42' || C.rep;
+  const sm = [ls ? `whole line on ${ls === 't42' ? 42 : 36} ft towers` : '', C.n ? `${C.n} tower${C.n > 1 ? 's' : ''} of ${C.h} ft` : ''].filter(Boolean).join(', ') || 'start point, end point, road crossing';
+  return `<details class="adv span2 twbox"${on ? ' open' : ''}><summary><span>Towers <small style="font-weight:600;color:#5B6B7B">— ${sm}</small></span></summary><div class="grid2">
+    ${hv || noLine ? '' : seg('Line supports', 'inp.lsup', ls, [['', 'PCC pole'], ['t36', '36 ft tower'], ['t42', '42 ft tower']], 'span2')}
+    ${chk('Tower at the start point', 'inp.twS', C.s === 1)}${chk('Tower at the end point', 'inp.twE', C.e === 1)}
+    ${stepper('Towers at a cable crossing or L turn', 'inp.twC', C.c)}${stepper('Other towers on the line', 'inp.twM', C.m)}
+    ${seg('Height of these towers', 'inp.twH', C.h, [['36', '36 ft'], ['42', '42 ft']])}${seg('These towers', 'inp.twRep', C.rep ? '1' : '', [['', 'Are extra'], ['1', 'Replace poles']])}
+    <p class="hint span2">An NHAI / State highway cable crossing has 2 towers, one on each side; take them only where you want towers there. Each tower takes 1 earthing set, 2 kg nut-bolt and civil 10%. At a cable or an L turn the cut points are counted already; any other tower on the line also takes the strings of both sides (${hv ? '2 cut points' : '6 disc with hardware'}). Replace poles: one line ${hv ? 'support' : 'pole'} less for each tower.</p></div></details>`;
+}
+function turnBoxes0(i) {
   const t = Math.min(6, Math.max(0, Math.floor(num(i.turns)))); if (!t) return '';
   const d = num(i.htDist), typed = [...Array(t)].some((_, k) => i['ta' + (k + 1)] != null && i['ta' + (k + 1)] !== '');
   return [...Array(t)].map((_, k) => fld(`L-turn ${k + 1} at (m from the start)`, `inp.ta${k + 1}`, i['ta' + (k + 1)], { n: 1, ph: 'e.g. ' + (Math.round(d * (k + 1) / (t + 1)) || 50 * (k + 1)) })).join('')
@@ -6396,7 +6488,7 @@ function htBlock(e, sh) {
   }
   const size = seg('Cable', 'inp.ugSize', i.ugSize === '120' ? '120' : '185', [['185', '3C x 185'], ['120', '3C x 120']]);
   const ugBoxes = `${fld(i.ugLoop == null ? 'Cable length incl. 30 Mtr loop (metre)' : (ou ? 'U/G route length (metre)' : 'Route length (metre)'), 'inp.ugLen', i.ugLen, { n: 1, ph: 'e.g. 200' })}${fld('Loop (metre)', 'inp.ugLoop', i.ugLoop, { n: 1, ph: i.ugLoop == null ? 'in the length' : '0' })}${fld('Outdoor CJK (Nos)', 'inp.ugOut', i.ugOut == null ? 2 : i.ugOut, { n: 1 })}
-    ${fld('Indoor CJK (Nos)', 'inp.ugIn', i.ugIn, { n: 1, ph: '0' })}${fld('Straight joint STJ (Nos)', 'inp.ugStj', i.ugStj, { n: 1, ph: '0' })}`;
+    ${fld('Indoor CJK (Nos)', 'inp.ugIn', i.ugIn, { n: 1, ph: '0' })}${fld('Straight joint STJ (Nos)', 'inp.ugStj', i.ugStj, { n: 1, ph: '0' })}<div class="span2">${chk('Double circuit cable (2 runs), as at an NHAI / State highway crossing: cable, kits and joints are taken twice', 'inp.ugDc', twYes(i.ugDc))}</div>`;
   const verm = `${chk('Vermiculite on the route length, not on the loop (untick for civil 10% on cable instead)', 'opt.verm', e.opt.verm !== false)}
     ${e.opt.verm !== false ? `<div class="grid2">${fld('Vermiculite rate, 11 KV (Rs. per Mtr)', 'opt.vermRate', e.opt.vermRate, { n: 1, ph: '335.39' })}<div></div></div>` : ''}`;
   const ohBoxes = `${fld(ou ? 'Overhead length (metre)' : 'Length (metre)', 'inp.htDist', i.htDist, { n: 1, ph: '0' })}${ou ? '' : phase}
@@ -6704,7 +6796,7 @@ function cardSIS(e) {
   const parts = [];
   if (sisOpen(i, 'nl')) parts.push(sec('nl', `<div class="grid2">${fld('Length (metre)', 'inp.nlHT', i.nlHT, { n: 1 })}${seg('Phase', 'inp.nlPh', lph, [['3', '3-Ph'], ['1', '1-Ph']])}
       ${stepper('L turns', 'inp.nlTurns', i.nlTurns || 0)}${seg('Starts from', 'inp.nlTake', i.nlTake || 'P', [['P', 'Existing pole'], ['N', 'New point']])}
-      ${turnBoxesK(i, 'nlTurns', num(i.nlHT), 'nta')}</div>
+      ${turnBoxesK(i, 'nlTurns', num(i.nlHT), 'nta')}${twBoxes(i)}</div>
       <p class="hint">${fate === 'shift' && i.shiftAt === 'L' ? 'Lands on the shifted S/S.' : n && i.addAt === 'L' ? 'Lands on the first new S/S.' : 'A line on its own (it does not end on a new S/S).'} Block A with your span, DP and turn rules.</p>`));
   if (sisOpen(i, 'lt')) parts.push(sec('lt', `<div class="grid2">${fld('Length (metre)', 'inp.nlLT', i.nlLT, { n: 1 })}${seg('Phase', 'inp.nlLTPh', i.nlLTPh === '1' ? '1' : '3', [['3', '3-Ph'], ['1', '1-Ph']])}</div>`));
   if (sisOpen(i, 'dh')) parts.push(sec('dh', `<div class="grid2">${fld('Length (metre)', 'inp.dlHT', i.dlHT, { n: 1 })}${seg('Phase', 'inp.dlPh', i.dlPh === '1' ? '1' : '3', [['3', '3-Ph'], ['1', '1-Ph']])}
@@ -6891,7 +6983,7 @@ function chargesCard(e) {
       ${chk('Add GST @18% (taken last, on the total after the credits)', 'opt.gst', o.gst !== false)}</div>`;
   }
   const L = ladderSIS(e.rows);
-  const lines = [['Total of A', L.MA, 'tot'], ['Add 10% labour', L.LAB], ['Add 10% dismantling (on B)', L.DIS], ['Total', L.T1, 'tot'], ['Add 20% overhead', L.OH], ['Total', L.T2, 'tot'], ['Add 1% statutory', L.ST], ['Total', L.T3, 'tot'],
+  const lines = [['Total of A', L.MA, 'tot'], ['Add 10% labour', L.LAB], ['Add 10% dismantling (on B)', L.DIS], ...(L.CIV ? [['Add 10% civil on tower', L.CIV]] : []), ['Total', L.T1, 'tot'], ['Add 20% overhead', L.OH], ['Total', L.T2, 'tot'], ['Add 1% statutory', L.ST], ['Total', L.T3, 'tot'],
     ['Less 50% of dismantled T/F', L.CT], ['Less 25% of dismantled material', L.CM], ['Net amount', L.NET, 'gt'], ['Total of B (dismantled)', L.BT]];
   return `<div class="h3">Charges</div><table class="lad"><tbody>${lines.map(([l, v, c]) => `<tr${c ? ` class="${c}"` : ''}><td>${esc(l)}</td><td>${fmtAmt(v)}</td></tr>`).join('')}</tbody></table>`;
 }
@@ -6928,14 +7020,14 @@ function doBuild() {
       if (i.bay === false && !num(i.oh1) && !num(i.ugLen) && !num(i.oh2) && !num(i.rcLen)) { toast('Enter the line length, or tick the bay'); return; }
       const b = buildFB(i, N, App.cat), prev = e.rows && !Array.isArray(e.rows) ? e.rows : {};
       Object.keys(b.rows).forEach(k => (prev[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
-      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
+      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30) * ugRuns(i); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
     }
     if (e.type === 'dpr') {
       const i = e.inp, b = buildDPR(i, N, App.cat), prev = e.rows && !Array.isArray(e.rows) ? e.rows : {};
       Object.keys(b.rows).forEach(k => (prev[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
       if (e.head.titleAuto !== false) e.head.title = dprTitle(e);
       const sc = `${dprCap(i)}, ${dprNF(i)} Nos 11 KV outgoing feeders`; if (!e.head.scope || e.head.scope === e._dprsc) e.head.scope = sc; e._dprsc = sc;
-      vrSnap(e); e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.opt.icLoop = b.info.icLoop || 30; e.built = true; e.stale = false; e.edited = false; touch(); render();
+      vrSnap(e); e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30) * ugRuns(i); e.opt.icLoop = b.info.icLoop || 30; e.built = true; e.stale = false; e.edited = false; touch(); render();
       toast(b.info.miss.length ? 'Built — not in the rate list: ' + b.info.miss.join(', ') : 'Estimate built'); return;
     }
     if (e.type === 'c33') {
@@ -6944,7 +7036,7 @@ function doBuild() {
       Object.keys(b.rows).forEach(k => (prev[k] || []).filter(r => r.man && !b.rows[k].some(x => x.key === r.key)).forEach(r => b.rows[k].push(r)));
       if (e.head.titleAuto !== false) e.head.title = c33Title(i);
       const sc = c33LoadTxt(i); if (!e.head.scope || e.head.scope === e._c33sc) e.head.scope = sc; e._c33sc = sc; vrSnap(e);
-      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
+      e.rows = b.rows; e.info = b.info; e.opt.ugLoop = v0(i.ugLoop, 30) * ugRuns(i); e.built = true; e.stale = false; e.edited = false; fbSnap(e); touch(); render(); toast('Estimate built'); return;
     }
     if (e.type === 'ht') {
       const b = buildHT(e.inp, N, App.cat);
@@ -6970,7 +7062,8 @@ function doBuild() {
       }
       if (e.type === 'sh' && !is33(e) && e.reuse && e.reuse.on) applyReuse(b.rows, e.reuse, N, e.inp.dPhase || '3');
       e.rows = b.rows; e.info = b.info;
-      if (e.inp.ugLoop != null) e.opt.ugLoop = e.inp.ugLoop;          // the ladder splits the cable into route and loop with this
+      if (e.inp.ugLoop != null) e.opt.ugLoop = ugRuns(e.inp) > 1 ? num(e.inp.ugLoop) * 2 : e.inp.ugLoop;          // the ladder splits the cable into route and loop with this
+      else if (ugRuns(e.inp) > 1) e.opt.ugLoop = 60;
     } else { const b = buildSIS(e.inp, App.cat, N); e.rows = b.rows; e.info = b.info; }
     e.built = true; e.stale = false; e.edited = false; touch(); renderEditor(); toast('Estimate built');
     const mc = $('#matCard'); if (mc && window.innerWidth < 1100) mc.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -13404,7 +13497,24 @@ function rowQty(e, key, col, fallback) {
   if (typeof r.q === 'object') return (col in r.q) ? num(r.q[col]) : num(fallback);
   return num(r.q);                                    // HT sheets keep one quantity per row
 }
-function sldInfo(e) {
+function sldInfo(e) { const s = sldInfo0(e); try { const t = sldSup(e); if (s && (t.t36 || t.t42) && (is33(e) || twCount(e.inp).n || twLsup(e.inp))) { s.tw36 = t.t36; s.tw42 = t.t42; }       // 33 KV lines, and 11 KV ones that use the tower inputs (an HT sheet's own lattice structure is not a line tower)
+    if (s && !is33(e) && twLsup(e.inp) && e.info && e.info.lsup && s.poles != null) s.poles = num(e.info.linePoles); } catch (er) { } return s; }       // a whole-tower 11 KV line: its supports are the towers
+/* the towers of an estimate by height: from its material once built (what is being dismantled is not counted), else from its inputs */
+function sldSup(e) {
+  const K = K33(), o = { t36: 0, t42: 0 }; if (!e || e.type === 'el') return o;
+  const rows = Array.isArray(e.rows) ? e.rows : [].concat(...Object.values(e.rows || {}).filter(Array.isArray));
+  rows.forEach(r => { if (!r || r.blk === 'B' || (r.key !== K.tower && r.key !== K.tower42)) return; const q = r.q;
+    const v = q && typeof q === 'object' ? ('req' in q ? num(q.req) : Object.values(q).reduce((a, b) => a + num(b), 0)) : num(q); o[r.key === K.tower42 ? 't42' : 't36'] += v; });
+  if (!o.t36 && !o.t42 && !e.built) { const C = twCount(e.inp); if (C.n) o[C.h === '42' ? 't42' : 't36'] = C.n; }
+  return o;
+}
+function sldTwLeg(s) { return [s && s.tw36 ? { s: 'tw', red: 1, t: `TOWER 36 FT: ${s.tw36} NOS` } : null, s && s.tw42 ? { s: 'tw', red: 1, t: `TOWER 42 FT: ${s.tw42} NOS` } : null].filter(Boolean); }
+function twWords(e) {
+  const C = twCount((e || {}).inp); if (!C.n) return '';
+  const a = [C.s ? 'at the start point' : '', C.e ? 'at the end point' : '', C.c ? `${C.c} at the cable crossing / L turn` : '', C.m ? `${C.m} on the line` : ''].filter(Boolean);
+  return `Erection of ${pcs(C.n)} ${C.h} ft lattice tower${C.n > 1 ? 's' : ''} (${a.join(', ')})${C.rep ? ' in place of line poles' : ''}`;
+}
+function sldInfo0(e) {
   if (e.type === 'el') return elSldInfo(e);
   if (e.type === 'c33') { const i = e.inp || {}, h = e.head || {}, C = c33Sld(e), c = String(i.cat == null ? 'LIP' : i.cat).trim();
     return { tot: { oh: C.ohLen, lt: 0, cable: C.cable, poles: C.sup }, canDraw: true, type: 'c33', kv: 33, segs: null, ug: C.m === 'UG', ou: C.m === 'OU', ul: C.m === 'UL', htLen: C.ohLen || C.ugLen, ugLen: C.ugLen,
@@ -13500,6 +13610,13 @@ function sldModeOf(e, x) { return x.mode || ((App.slds || {})[e.id] ? 'photo' : 
 /* line material of an SIS / shifting stretch, as the estimate builds it */
 function lineInfo(o) { try { return buildLineParts(o, App.settings.norms).info || {}; } catch (er) { return {}; } }
 function sldWork(e) {
+  const p = sldWork0(e);
+  try { if (Array.isArray(p) && e && !['el', 'ma', 'gs'].includes(e.type)) { const ls = twLsup(e.inp);
+    if (ls && !is33(e)) for (let k = 0; k < p.length; k++) if (/11 KV/.test(p[k]) && /PCC poles?/.test(p[k])) { p[k] = p[k].replace(/PCC poles?/, `lattice towers of ${ls === 't42' ? 42 : 36} ft`); break; }
+    const t = twWords(e); if (t) p.push(t); } } catch (er) { }
+  return p;
+}
+function sldWork0(e) {
   if (e.type === 'c33') return c33SldWork(e);
   if (e.type === 'el') return elSldWork(e);
   const s = sldInfo(e), p = [], i = e.inp || {};
@@ -13884,6 +14001,7 @@ function sldLegend(page, F, x0, y0, w, items) {
     else if (it.s === 'dot') ln(sx, y, sx + 22, y, 1.4, it.c ? PDFLib.rgb(...it.c) : red, true);
     else if (it.s === 'coil') pdfCoil(page, sx, y, sx + 20, y, { pitch: 8, amp: 4, color: it.c ? PDFLib.rgb(...it.c) : red });
     else if (it.s === 'cross') cr(sx + 9, y, 4, it.red ? red : ink);
+    else if (it.s === 'tw') { const c2 = it.red ? red : ink; ln(sx + 3, y - 5, sx + 9, y + 7, 1.1, c2); ln(sx + 15, y - 5, sx + 9, y + 7, 1.1, c2); ln(sx + 1.5, y - 5, sx + 16.5, y - 5, 1.1, c2); ln(sx + 5.5, y, sx + 12.5, y, 0.8, c2); }
     else if (it.s === 'ring') { page.drawCircle({ x: sx + 9, y, size: 6, borderColor: red, borderWidth: 1 }); cr(sx + 9, y, 3.5, red); }
     else if (it.s === 'cut') { page.drawRectangle({ x: sx + 2.5, y: y - 6.5, width: 13, height: 13, borderColor: red, borderWidth: 1.1 }); cr(sx + 9, y, 4, red); }
     else if (it.s === 'rline') ln(sx, y, sx + 22, y, 1.4, red);
@@ -14140,7 +14258,7 @@ function htMap(page, F, FB, x0, y0, w, h, s, e) {
   sldLegend(page, F, x0, y0 + 2, w, [{ s: 'line', t: 'EXISTING' },
     T.oh ? { s: 'dot', t: `11 KV LINE: ${T.oh} MTR` } : null,
     T.cable ? { s: 'coil', t: `U/G CABLE: ${T.cable} MTR` } : null,
-    T.poles ? { s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` } : null,
+    T.poles ? { s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` } : null, ...sldTwLeg(s),
     lm === 'UG' ? { s: 'ring', t: 'NEW PURPOSE POLE' } : null,
     { t: 'Red: proposed, black: existing', opt: 1 }]);
 }
@@ -14264,7 +14382,7 @@ function shiftMap(page, F, FB, x0, y0, w, h, s, e) {
   sldLegend(page, F, x0, y0, w, [{ s: 'line', t: 'EXISTING' },
     ohLen ? { s: 'dot', t: `NEW PIP LINE: ${ohLen} MTR` } : null,
     T.cable ? { s: 'coil', t: `U/G CABLE: ${T.cable} MTR` } : null,
-    { s: 'cross', red: 1, t: is33(e) && (e.inp || {}).sup === 'mix' ? `NEW: ${supShort33(e, T.poles, PW)}` : `${PW}: ${T.poles} NOS NEW` },
+    { s: 'cross', red: 1, t: is33(e) && (e.inp || {}).sup === 'mix' ? `NEW: ${supShort33(e, T.poles, PW)}` : `${PW}: ${T.poles} NOS NEW` }, ...(is33(e) ? [] : sldTwLeg(s)),
     ugLen ? { s: 'cut', t: 'CUT POINT' } : null,
     { t: 'Red: proposed, black: existing', opt: 1 }]);
 }
@@ -14412,7 +14530,7 @@ function sisMap(page, F, FB, x0, y0, w, h, s, e) {
   const T = s.tot || {};
   if (T.oh) leg.push({ s: 'dot', t: `11 KV LINE: ${T.oh} MTR` });
   if (T.lt) leg.push({ s: 'dot', t: `LT LINE: ${T.lt} MTR` });
-  if (T.poles) leg.push({ s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` });
+  if (T.poles) leg.push({ s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` }); leg.push(...sldTwLeg(s));
   leg.push({ t: 'Red: proposed, black: existing', opt: 1 });
   sldLegend(page, F, x0, y0 - 2, w, leg);
 }
@@ -14537,7 +14655,7 @@ function sldDraw(page, F, FB, x0, y0, w, h, s, kwLabel) {
     T.lt ? { s: 'dot', t: `LT LINE: ${T.lt} MTR` } : null,
     T.cable ? { s: 'coil', t: `U/G CABLE: ${T.cable} MTR` } : null,
     s.mip && s.mip.cable ? { s: 'rline', t: `LT ARMD CABLE: ${s.mip.cable} MTR` } : null,
-    T.poles ? { s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` } : null,
+    T.poles ? { s: 'cross', red: 1, t: `POLE: ${T.poles} NOS NEW` } : null, ...sldTwLeg(s),
     { t: 'Red: proposed, black: existing', opt: 1 }]);
   if (loadAt) {                                             // MIP: the load sits at the end of the metering chain
     line(loadAt.from, loadAt.y, loadAt.x - 14, loadAt.y, 1.2);
@@ -14633,6 +14751,7 @@ async function sldBuild(pdf, F, FB, e) {
       page.drawImage(im, { x: M + (dw - iw) / 2, y: y - dh + (dh - ih) / 2, width: iw, height: ih });
     } catch (er) { drawn = false; }
   } else if (x.mode === 'draw') { if (drwOk(x.drw)) drwMap(page, F, FB, M, y - dh, dw, dh, x.drw, e, s); else drawn = false; }   // drawn with the finger
+  else if (x.mode !== 'blank' && twSldAuto(e)) drwMap(page, F, FB, M, y - dh, dw, dh, twSldAuto(e), e, s);      // towers in the estimate: the app's own drawing shows them
   else if (x.mode !== 'blank' && e.type === 'ht') htMap(page, F, FB, M, y - dh, dw, dh, s, e);
   else if (x.mode !== 'blank' && e.type === 'c33') c33Map(page, F, FB, M, y - dh, dw, dh, s, e);
   else if (x.mode !== 'blank' && e.type === 'el') elMap(page, F, FB, M, y - dh, dw, dh, s, e);
@@ -14885,10 +15004,10 @@ const SLD_ACTS = {
    Point names on the drawing are the note sheet's point names: a name changed on either side changes the other. */
 const DRW_W = 520, DRW_H = 250, DRW_KEY = 24, DRW_GRID = 10;
 const DRW_SEG = [['oh', 'New line'], ['lt', 'LT line'], ['ug', 'U/G cable'], ['ex', 'Existing line'], ['dis', 'To dismantle']];
-const DRW_NODE = [['pt', 'Plain point'], ['pole', 'New pole'], ['epole', 'Existing pole'], ['tap', 'Tapping pole'], ['dp', 'DP set'], ['tf', 'T/F S/S'],
+const DRW_NODE = [['pt', 'Plain point'], ['pole', 'New pole'], ['tw', 'Tower'], ['epole', 'Existing pole'], ['tap', 'Tapping pole'], ['dp', 'DP set'], ['tf', 'T/F S/S'],
   ['cut', 'Cut point'], ['ring', 'New purpose pole'], ['load', 'Load'], ['gss', 'GSS'], ['txt', 'Words only']];
 const drwNew = k => k === 'oh' || k === 'lt' || k === 'ug';
-const DRW_TN = ['pole', 'cut', 'ring', 'dp'];                 // points where the new line can make an L turn
+const DRW_TN = ['pole', 'cut', 'ring', 'dp', 'tw'];                 // points where the new line can make an L turn
 const drwHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function drwOk(d) { return !!(d && typeof d === 'object' && Array.isArray(d.n) && Array.isArray(d.g) && (d.n.length || d.g.length)); }
 /* a saved drawing read safely: anything broken is dropped, never an error */
@@ -14909,6 +15028,8 @@ function drwClean(d) {
       t: g.t ? String(g.t).slice(0, 60) : '', f: g.f ? 1 : 0 });
   });
   o.nid = Math.max(num(d.nid), ...[...ids].map(v => v + 1), 1);
+  if (d.twK) o.twK = 1; if (String(d.twH) === '42') o.twH = '42';
+  if (Array.isArray(d.twU) && d.twU.length === 4 && d.twU.every(v => isFinite(v))) o.twU = d.twU.map(v => Math.round(+v));      // towers marked on it: the drawing says the estimate's towers
   return o;
 }
 function drwSpan(e) { return is33(e) ? (num((e.inp || {}).span) || 50) : (num(((App.settings || {}).norms || {}).span) || 50); }
@@ -14919,10 +15040,10 @@ function drwPoles(g, span) {
 }
 /* what the drawing itself adds up to (lengths as typed on its lines) */
 function drwSums(d, span) {
-  const o = { oh: 0, lt: 0, ug: 0, poles: 0 }, newN = new Set();
+  const o = { oh: 0, lt: 0, ug: 0, poles: 0, tw: 0 }, newN = new Set();
   d.g.forEach(g => { const L = num(g.len); if (g.k === 'oh') o.oh += L; else if (g.k === 'lt') o.lt += L; else if (g.k === 'ug') o.ug += L;
     if (drwNew(g.k)) { o.poles += drwPoles(g, span); newN.add(g.a); newN.add(g.b); } });
-  d.n.forEach(n => { if (newN.has(n.i)) o.poles += n.k === 'dp' ? 2 : (n.k === 'pole' || n.k === 'ring') ? 1 : 0; });
+  d.n.forEach(n => { if (newN.has(n.i)) { o.poles += n.k === 'dp' ? 2 : (n.k === 'pole' || n.k === 'ring') ? 1 : 0; if (n.k === 'tw') o.tw++; } });
   Object.keys(o).forEach(k => { o[k] = r3(o[k]); });
   return o;
 }
@@ -14937,6 +15058,7 @@ function drwWords(n, e, s) {
   if (n.k === 'dp') return 'DP SET';
   if (n.k === 'cut') return 'CUT POINT';
   if (n.k === 'ring') return 'NEW PURPOSE POLE';
+  if (n.k === 'tw') return `${twCount(e.inp).h} FT TOWER`;
   return '';
 }
 function drwSegWords(g) {
@@ -14950,6 +15072,7 @@ function drwNodeR(n, FB) {
   if (n.k === 'load') return [14, 14];
   if (n.k === 'gss') return [20, 10];
   if (n.k === 'dp') return [10, 6];
+  if (n.k === 'tw') return [8, 9];
   if (n.k === 'pt' || n.k === 'txt') return [2, 2];
   return [6, 6];
 }
@@ -14993,7 +15116,8 @@ function drwMap(page, F, FB, x0, y0, w, h, d0, e, s, o) {
       const wd = (t, z) => FB.widthOfTextAtSize(pdfSafe(t), z), lf = ax <= bx ? A : B, rt = ax <= bx ? B : A, x1 = Math.min(ax, bx), x2 = Math.max(ax, bx);
       const bwT = n => Math.max(60 * ks, ((t1 => (t1 ? FB.widthOfTextAtSize(t1, 8.5 * ks) : 0))(pdfSafe(drwWords(n, e, s)))) + 12 * ks) / 2;
       /* how far a symbol reaches along the line, for words whose top stands `top` above it: a box always, a pole mark never (the words pass over it), a letter ring when the words reach its height */
-      const ext = (n, side, top) => { const box = n.k === 'tf' ? bwT(n) + 3 * ks : n.k === 'gss' || n.k === 'load' ? drwNodeR(n, FB)[0] * ks + 3 * ks : 0;
+      const bendAt = n => (n.k === 'pole' || n.k === 'ring' || n.k === 'dp' || n.k === 'cut' || n.k === 'tw') && d.g.some(q => { if (q === g || (q.a !== n.i && q.b !== n.i)) return false; const o2 = byId.get(q.a === n.i ? q.b : q.a); return !!o2 && Math.abs(o2.y - n.y) > Math.abs(o2.x - n.x); });
+      const ext = (n, side, top) => { const box = n.k === 'tf' ? bwT(n) + 3 * ks : n.k === 'gss' || n.k === 'load' ? drwNodeR(n, FB)[0] * ks + 3 * ks : bendAt(n) ? 6 * ks : 0;
         if (!n.l || g.f || (n.s === 'l' ? 1 : -1) !== side) return box; const st = pdfSafe(n.l); let q = 7.5 * ks; while (q > 5.5 * ks && FB.widthOfTextAtSize(st, q) > 11.5 * ks) q -= 0.25;
         const rr = Math.max(6.5 * ks, FB.widthOfTextAtSize(st, q) / 2 + 1.6 * ks), rx = n.k === 'tf' ? bwT(n) : drwNodeR(n, FB)[0] * ks, low = (n.k === 'tf' ? 17 : drwNodeR(n, FB)[1]) * ks + 1.5 * ks;
         return low < top ? Math.max(box, rx + 2 * rr + 3.5 * ks) : box; };
@@ -15002,7 +15126,7 @@ function drwMap(page, F, FB, x0, y0, w, h, d0, e, s, o) {
       else {
         let z = sz, rows = [lab], cxm = (lo + hi) / 2; const W = lab.split(' '), free = hi - lo;
         while (z > 6.5 * ks && wd(lab, z) > free) z -= 0.25 * ks;
-        if (wd(lab, z) > free && W.length > 1) {                        // two rows, cut at the space that leaves the shorter longest row
+        if (wd(lab, z) > free && W.length > 1 && !/^[\d.]+ M$/.test(lab)) {                        // two rows, cut at the space that leaves the shorter longest row
           let best = null; for (let c = 1; c < W.length; c++) { const r1 = W.slice(0, c).join(' '), r2 = W.slice(c).join(' '), m = Math.max(wd(r1, 1), wd(r2, 1)); if (!best || m < best.m) best = { m, r: [r1.replace(/\s*-\s*$/, ''), r2.replace(/^\s*-\s*/, '')] }; }
           const lo2 = x1 + ext(lf, 1, up + sz * 2.2), hi2 = x2 - ext(rt, -1, up + sz * 2.2), fr2 = hi2 - lo2;
           z = sz; while (z > 5.5 * ks && best.m * z > fr2) z -= 0.25 * ks; if (best.m * z <= fr2) { rows = best.r; cxm = (lo2 + hi2) / 2; }
@@ -15022,11 +15146,16 @@ function drwMap(page, F, FB, x0, y0, w, h, d0, e, s, o) {
   d.n.forEach(n => {
     const cx = X(n.x), cy = Y(n.y), G1 = e && e.type === 'el' ? d.g.filter(g => g.a === n.i || g.b === n.i) : [], col = G1.length && G1.every(g => g.k === 'lt' || g.t === 'LT') ? rgb(...EL_LT2) : newN.has(n.i) ? red : ink, [rx0, ry0] = drwNodeR(n, FB);
     let rx = rx0 * ks, ry = ry0 * ks, words = drwWords(n, e, s);
-    if (n.k === 'pole') cross(cx, cy, 4.8 * ks, col);
+    if (n.k === 'pole') { let near = 1e9; d.g.forEach(g => { if (g.a !== n.i && g.b !== n.i) return; const m = d.n.find(q => q.i === (g.a === n.i ? g.b : g.a)); if (m && (m.k === 'pole' || m.k === 'tap' || m.k === 'epole' || m.k === 'ring' || m.k === 'dp' || m.k === 'cut' || m.k === 'tw')) near = Math.min(near, Math.hypot(X(m.x) - cx, Y(m.y) - cy)); });
+      cross(cx, cy, Math.max(2.6, Math.min(4.8 * ks, near * 0.36)), col); }
     else if (n.k === 'epole' || n.k === 'tap') cross(cx, cy, 5 * ks, ink);
     else if (n.k === 'dp') { cross(cx - 5 * ks, cy, 4 * ks, col); cross(cx + 5 * ks, cy, 4 * ks, col); line(cx - 5 * ks, cy + 6.5 * ks, cx + 5 * ks, cy + 6.5 * ks, 1, false, col); }
     else if (n.k === 'cut') { page.drawRectangle({ x: cx - 6.5 * ks, y: cy - 6.5 * ks, width: 13 * ks, height: 13 * ks, color: white, borderColor: red, borderWidth: 1.1 }); cross(cx, cy, 4 * ks, red); }
     else if (n.k === 'ring') { page.drawCircle({ x: cx, y: cy, size: 6.5 * ks, color: white, borderColor: red, borderWidth: 1.1 }); cross(cx, cy, 3.8 * ks, red); }
+    else if (n.k === 'tw') { const b = 6.5 * ks, lo = cy - 6 * ks, hi = cy + 8.5 * ks, my = cy - 0.5 * ks, tc = newN.has(n.i) || !d.g.some(g => g.a === n.i || g.b === n.i) ? red : ink;      // a lattice tower: an A frame with its bracing
+      page.drawRectangle({ x: cx - b, y: lo, width: 2 * b, height: hi - lo, color: white, borderColor: white, borderWidth: 0.1 });
+      line(cx - b, lo, cx, hi, 1.2, false, tc); line(cx + b, lo, cx, hi, 1.2, false, tc); line(cx - b - 1.5 * ks, lo, cx + b + 1.5 * ks, lo, 1.2, false, tc);
+      line(cx - b * 0.62, my, cx + b * 0.62, my, 0.9, false, tc); line(cx - b * 0.62, my, cx + b, lo, 0.7, false, tc); line(cx + b * 0.62, my, cx - b, lo, 0.7, false, tc); }
     else if (n.k === 'tf') {                             // the T/F: a box, its words inside (the KVA from the estimate unless changed)
       const t1 = pdfSafe(words), sz1 = 8.5 * ks, bw = Math.max(60 * ks, (t1 ? FB.widthOfTextAtSize(t1, sz1) : 0) + 12 * ks), bh = 34 * ks;
       page.drawRectangle({ x: cx - bw / 2, y: cy - bh / 2, width: bw, height: bh, color: white, borderColor: red, borderWidth: 1.4 });
@@ -15060,13 +15189,16 @@ function drwMap(page, F, FB, x0, y0, w, h, d0, e, s, o) {
     }
   });
   if (o.key === false) return;
-  const T = (s && s.tot) || {}, S = drwSums(d, span), kv = is33(e) ? '33 KV' : '11 KV', has = kk => d.g.some(g => g.k === kk);
+  const T = (s && s.tot) || {}, S = drwSums(d, span), kv = is33(e) ? '33 KV' : '11 KV', has = kk => d.g.some(g => g.k === kk), TW = twCount((e && e.type !== 'el' && e.inp) || {});
+  const tAll = num(s && s.tw36) + num(s && s.tw42), h33 = !!e && is33(e), pN = Math.max(0, (T.poles || S.poles) - (h33 && T.poles ? tAll : 0));
+  const PWd = h33 && !tAll && (e.inp || {}).sup !== 'pcc' ? ((e.inp || {}).sup === 'mix' ? 'TOWER / POLE' : 'TOWER') : 'POLE';
   sldLegend(page, F, x0, y0 - 2, w, [has('ex') || has('dis') ? { s: 'line', t: 'EXISTING' } : null,
     has('dis') ? { s: 'strike', t: 'TO BE DISMANTLED' } : null,
     (T.oh || S.oh) ? { s: 'dot', t: `${kv} LINE: ${T.oh || S.oh} MTR` } : has('oh') ? { s: 'dot', t: `${kv} LINE` } : null,
     (T.lt || S.lt) ? (e && e.type === 'el' ? { s: e.inp.ltm === 'UG' ? 'coil' : 'dot', c: EL_LT1, t: `LT ${e.inp.ltm === 'UG' ? 'U/G CABLE' : 'LINE'}: ${T.lt || S.lt} MTR` } : { s: 'dot', t: `LT LINE: ${T.lt || S.lt} MTR` }) : has('lt') ? { s: 'dot', t: 'LT LINE' } : null,
     (e && e.type === 'el' ? T.cable : T.cable || S.ug) ? { s: 'coil', t: `${e && e.type === 'el' ? '11 KV ' : ''}U/G CABLE: ${T.cable || S.ug} MTR` } : (e && e.type === 'el' ? d.g.some(g => g.k === 'ug' && g.t !== 'LT') : has('ug')) ? { s: 'coil', t: 'U/G CABLE' } : null,
-    (T.poles || S.poles) ? { s: 'cross', red: 1, t: `POLE: ${T.poles || S.poles} NOS NEW` } : null,
+    pN ? { s: 'cross', red: 1, t: `${PWd}: ${pN} NOS NEW` } : null,
+    ...(tAll ? sldTwLeg(s) : (TW.n || S.tw) ? [{ s: 'tw', red: 1, t: `TOWER ${TW.n ? TW.h : d.twH === '42' ? '42' : TW.h} FT: ${TW.n || S.tw} NOS` }] : []),
     { t: 'Red: proposed, black: existing', opt: 1 }]);
 }
 
@@ -15133,7 +15265,46 @@ function drwSyncLine(e, x) {
    the line), the U/G cable, the T/F, metering and load; line shifting has A and B on the feeder, the stretch between
    them to dismantle (solid, struck through) and the new route round the premises (dotted). id0: ids start there, so a
    drawing made again never takes the ids (and names) of the one it replaces. */
-function drwFromEst(e, id0) {
+function drwFromEst(e, id0) { const d = drwFromEst0(e, id0); try { return e && e.type !== 'el' ? drwTwAuto(d, e) : d; } catch (er) { return d; } }
+/* the estimate's towers on the drawing the app makes itself. Known places: the start and the end point, the ends of the cable,
+   the L turns. The other towers of the line stand between its pole marks, not joined to it: where they stand is not known. */
+function drwTwAuto(d, e) {
+  const C = twCount((e || {}).inp); if (!C.n || !drwOk(d)) return d;
+  if (!(d.nid > 0)) d.nid = Math.max(0, ...d.n.map(n => n.i), ...d.g.map(g => g.i)) + 1;
+  const P = drwPath(d, 'oh', e) || drwPath(d, 'ug', e); if (!P) return d;
+  const W = `${C.h} FT TOWER`, N = drwMkN(d), G = drwMkG(d), byId = new Map(d.n.map(n => [n.i, n])), J = drwJmp(d);
+  const can = n => !!n && (['pole', 'epole', 'tap', 'cut', 'ring'].includes(n.k) || (n.k === 'pt' && n.t == null));
+  const mk = n => { n.k = 'tw'; n.t = W; };
+  const first = P.nodes[0], last = P.nodes[P.nodes.length - 1];
+  if (C.s && can(first)) mk(first);
+  if (C.e) {
+    if (can(last)) mk(last);
+    else if (last.k === 'tf' || last.k === 'pt') {          // the line ends on the S/S or the metering: the tower stands just before it, a short hop goes on
+      const g = P.gs[P.gs.length - 1], prev = byId.get(g.a === last.i ? g.b : g.a);
+      if (prev && g.k === 'oh') { const dx = last.x - prev.x, dy = last.y - prev.y, L = Math.hypot(dx, dy) || 1, lev = Math.abs(dx) > Math.abs(dy), off = last.k === 'pt' ? 22 : lev ? Math.max(30, 2.6 * String(last.t || '').length + 4) + 12 : 31, wd = lev && last.k === 'tf' ? '' : W;
+        if (L >= off + 12) { const T = N(last.x - dx / L * off, last.y - dy / L * off, 'tw', { t: wd }); byId.set(T.i, T); if (g.a === last.i) g.a = T.i; else g.b = T.i; G(T, last, 'oh', { len: '', p: 0 }); }
+        else if (prev.k === 'pole' && !prev.tn && !prev.l && prev !== first && !num(g.len) && !num(g.p) && L >= off - 2) { mk(prev); prev.t = wd; } }      // no room for one more: the last pole place is the tower, if it stands clear of the box
+    }
+  }
+  let c = C.c;
+  const cab = n => d.g.some(g => (g.a === n.i || g.b === n.i) && g.k === 'ug' && !J.has(g.i)), ohAt = n => d.g.some(g => (g.a === n.i || g.b === n.i) && g.k === 'oh' && !J.has(g.i));
+  [n => cab(n) && ohAt(n), n => cab(n), n => !!n.tn && P.nodes.includes(n)].forEach(f => d.n.forEach(n => { if (c > 0 && can(n) && f(n)) { mk(n); c--; } }));
+  const left = C.m + c;
+  if (left > 0) {                                           // the other towers: in the gaps between the pole marks, spread along the line
+    const span = drwSpan(e), big = n => n.k === 'tf' || n.k === 'gss' || n.k === 'load' || n.k === 'tw', gaps = [];
+    P.gs.forEach(g => { if (g.k !== 'oh' || drwJumper(g)) return; const a = byId.get(g.a), b = byId.get(g.b); if (!a || !b) return;
+      const L = Math.hypot(b.x - a.x, b.y - a.y), np = Math.min(drwPoles(g, span), Math.max(0, Math.floor(L / 6) - 1)), w = L / (np + 1); if (w < 18) return;
+      for (let q = 0; q <= np; q++) { if (w < 60 && ((q === 0 && big(a)) || (q === np && big(b)))) continue; const f = (q + 0.5) / (np + 1); gaps.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }); } });
+    const k = Math.min(left, gaps.length), used = new Set();
+    for (let j = 1; j <= k; j++) { let q = Math.min(gaps.length - 1, Math.max(0, Math.round(j * gaps.length / (k + 1) - 0.5))); while (used.has(q) && q < gaps.length - 1) q++; while (used.has(q) && q > 0) q--; if (used.has(q)) break; used.add(q);
+      N(gaps[q].x, gaps[q].y, 'tw', { t: '' }); }                 // no words: they would lie on the line; the legend names the sign
+  }
+  try { delete d.twU; const R = drwRead(d, e).tw, u = [C.s - R.s, C.e - R.e, C.c - R.c, C.m - R.m]; if (u.some(v => v !== 0)) d.twU = u; } catch (er) { }      // what found no room, or reads as another kind where it stands
+  return d;
+}
+/* an estimate with towers: its automatic SLD is the app's own drawing, which shows them */
+function twSldAuto(e) { try { if (!e || !twCount(e.inp).n || !drwFields(e)) return null; const d = drwFromEst(e); return drwOk(d) && d.n.some(n => n.k === 'tw') ? d : null; } catch (er) { return null; } }
+function drwFromEst0(e, id0) {
   if (e.type === 'el') return elDrw(e);
   let s = null; try { s = sldInfo(e); } catch (er) { s = null; }
   const d = { v: 1, n: [], g: [], nid: Math.max(1, Math.round(num(id0)) || 1) }, h = e.head || {}, x = e.sld || {}, kv = drwKv(e), W = drwWant(e, s);
@@ -15254,8 +15425,9 @@ function drwLegs(d, nodes, k, lens, poles, xs) {
   const N = drwMkN(d), G = drwMkG(d), dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const dl = nodes.slice(1).map((n, j) => dist(nodes[j], n)), T = dl.reduce((a, b) => a + b, 0), pk = k === 'oh' || k === 'lt';
   const corner = nodes.slice(1, -1).filter(n => n.k === 'pole' || n.k === 'ring' || n.k === 'dp').length, free = pk ? Math.max(0, Math.round(num(poles)) - corner) : 0;
-  const raw = dl.map(v => free * v / T), cnt = raw.map(Math.floor), left = free - cnt.reduce((a, b) => a + b, 0);
-  raw.map((r, j) => [r - cnt[j], j]).sort((p, q) => q[0] - p[0]).slice(0, left).forEach(([, j]) => cnt[j]++);
+  const mt = dl.map((v, j) => num(lens[j])), byM = pk && dl.length > 1 && mt.every(v => v > 0), MT = mt.reduce((a, b) => a + b, 0);
+  const raw = dl.map((v, j) => (byM ? free * mt[j] / MT : free * v / T)), cnt = raw.map(Math.floor), left = free - cnt.reduce((a, b) => a + b, 0);
+  raw.map((r, j) => [r - cnt[j], j]).sort((p, q) => (Math.abs(q[0] - p[0]) > 1e-9 ? q[0] - p[0] : byM ? mt[q[1]] - mt[p[1]] : 0)).slice(0, left).forEach(([, j]) => cnt[j]++);      // equal shares left over: the longer leg first
   const many = free > 10;
   nodes.slice(1).forEach((B, j) => {
     const A = nodes[j], L = lens[j] || '', c = cnt[j], X = (xs && xs[j]) || {}, lab = o => Object.assign(o, X.t ? { t: X.t, f: X.f ? 1 : 0 } : {});
@@ -15299,7 +15471,8 @@ function drwJmp(d) {
   const at = id => d.g.filter(g => g.a === id || g.b === id), kind = id => (d.n.find(n => n.i === id) || {}).k, out = new Set();
   d.g.forEach(g => { if (drwJumper(g)) { out.add(g.i); return; }
     if (g.k !== 'oh' || num(g.len) || num(g.p)) return;
-    [[g.a, g.b], [g.b, g.a]].forEach(([t, o]) => { if (kind(t) === 'tf' && at(t).length === 1 && at(o).length >= 3) out.add(g.i); }); });
+    [[g.a, g.b], [g.b, g.a]].forEach(([t, o]) => { if (kind(t) === 'tf' && at(t).length === 1 && at(o).length >= 3) out.add(g.i);
+      const E = d.n.find(n => n.i === t); if (kind(o) === 'tw' && E && (E.k === 'tf' || (E.k === 'pt' && E.t != null && E.t !== ''))) out.add(g.i); }); });      // the hop from an end tower to the S/S or the metering
   return out;
 }
 /* the stretches of new line a length belongs to: pieces joined through plain span poles (or plain points) are one stretch */
@@ -15373,6 +15546,14 @@ function drwRead(d0, e) {
   if (o.has.lt && !o.lt) o.gap.push('lt');
   const newN = new Set(); d.g.forEach(g => { if (drwNew(g.k)) { newN.add(g.a); newN.add(g.b); } });
   d.n.some(n => { if (n.k !== 'tf' || n.t == null || !newN.has(n.i)) return false; const m = String(n.t).match(/(\d+(?:\.\d+)?)\s*KVA/i); if (!m) return false; o.kva = num(m[1]); return true; });
+  o.tw = { s: 0, e: 0, c: 0, m: 0 }; o.twK = !!d.twK; o.twH = d.twH === '42' ? '42' : '36';
+  { const ids = P ? P.nodes.map(n => n.i) : [];
+    d.n.forEach(n => { if (n.k !== 'tw') return; if (!d.g.some(g => g.a === n.i || g.b === n.i)) { o.tw.m++; return; } if (!newN.has(n.i)) return; const cab = d.g.some(g => (g.a === n.i || g.b === n.i) && g.k === 'ug' && !J.has(g.i));
+      if (ids.length && n.i === ids[0]) o.tw.s = 1; else if (cab || n.tn) o.tw.c++; else if (ids.length && n.i === ids[ids.length - 1]) o.tw.e = 1; else o.tw.m++; }); }
+  { const ugs = d.g.filter(g => g.k === 'ug' && !J.has(g.i)), deg = new Map(); ugs.forEach(g => [g.a, g.b].forEach(z => deg.set(z, (deg.get(z) || 0) + 1)));
+    const ends = [...deg.keys()].filter(z => deg.get(z) === 1), ohAt = z => d.g.some(g => (g.a === z || g.b === z) && g.k === 'oh' && !J.has(g.i));
+    o.ugMid = ends.length === 2 && ends.every(ohAt); }                 // the cable has overhead line on both sides: a crossing in the middle
+  if (d.twU) { const u = d.twU, f = (v, w, one) => Math.max(0, one ? Math.min(1, v + w) : v + w); o.tw = { s: f(o.tw.s, u[0], 1), e: f(o.tw.e, u[1], 1), c: f(o.tw.c, u[2]), m: f(o.tw.m, u[3]) }; }
   o.ohKnown = !o.gap.includes('oh');                   // every stretch of the new line has its length: the total can be trusted
   o.mode = o.has.oh && o.ug > 0 ? 'OU' : o.ug > 0 ? 'UG' : o.has.oh ? 'OH' : '';
   return o;
@@ -15415,6 +15596,11 @@ function drwDiff(e, d) {
     if (F.kvas.includes(cur.kva)) out.push({ k: 'kva', path: F.kva, from: num(i[F.kva]), to: cur.kva });
     else out.push({ k: 'note', t: `${cur.kva} KVA written in the T/F box is not a size here (${F.kvas.join(', ')} KVA) — the T/F was left as it is.` });
   }
+  if (m1 === 'OU' && cur.ugMid !== base.ugMid && ['nc', 'cm', 'mip', 'sh', 'c33'].includes(e.type)) {      // a cable in the middle of the line is a crossing: the estimate is told, it does not go into the S/S
+    if (is33(e)) { if (cur.ugMid && (i.ugCuts === '' || i.ugCuts == null)) out.push({ k: 'ugmid', path: 'ugCuts', from: ugCutsDef(i), to: 2 }); }
+    else if (cur.ugMid === (i.ugToSS !== false)) out.push({ k: 'ugmid', path: 'ugToSS', from: i.ugToSS !== false, to: !cur.ugMid }); }
+  if (cur.twK && ['nc', 'cm', 'mip', 'sh', 'ht', 'c33', 'sis'].includes(e.type)) { const E = twCount(i), T = cur.tw, any = T.s + T.e + T.c + T.m > 0, h = any ? cur.twH : E.h;
+    if (T.s !== E.s || T.e !== E.e || T.c !== E.c || T.m !== E.m || h !== E.h) out.push({ k: 'tw', path: 'twS', from: { s: E.s, e: E.e, c: E.c, m: E.m, h: E.h }, to: { s: T.s, e: T.e, c: T.c, m: T.m, h } }); }
   if (cur.gap.some(k => !base.gap.includes(k))) out.push({ k: 'note', t: 'Some red lines have no length yet — tap each and type its length to carry it into the estimate.' });
   return out;
 }
@@ -15428,6 +15614,8 @@ function drwDiffTxt(c, e) {
   if (c.k === 'dis') return `Line to dismantle: ${m(c.from)} → ${m(c.to)}`;
   if (c.k === 'kva') return `Transformer: ${num(c.from)} KVA → ${c.to} KVA`;
   if (c.k === 'turns') return `L turns: ${tw(c.from, 1)} → ${tw(c.to)}`;
+  if (c.k === 'ugmid') return c.path === 'ugCuts' ? `Cut points into the cable: ${c.from} → ${c.to} (a crossing in the middle of the line)` : c.to ? 'U/G cable: goes into the S/S' : 'U/G cable: a crossing in the middle of the line, not into the S/S';
+  if (c.k === 'tw') { const w = t => { const a = [t.s ? 'start point' : '', t.e ? 'end point' : '', t.c ? `${t.c} at a cable crossing or L turn` : '', t.m ? `${t.m} on the line` : ''].filter(Boolean); return a.length ? `${a.join(', ')} (${t.h} ft)` : 'none'; }; return `Towers: ${w(c.from)} → ${w(c.to)}`; }
   return c.t || '';
 }
 function drwApply(e, list) {
@@ -15435,6 +15623,7 @@ function drwApply(e, list) {
   list.forEach(c => {
     if (c.k === 'note') return;
     if (c.k === 'turns') { i[c.path] = c.to.n; for (let q = 1; q <= 6; q++) i[c.taKey + q] = c.to.ta && q <= c.to.n ? c.to.ta[q - 1] : ''; return; }
+    if (c.k === 'tw') { i.twS = !!c.to.s; i.twE = !!c.to.e; i.twC = c.to.c; i.twM = c.to.m; i.twH = c.to.h; return; }
     i[c.path] = c.to;
     if (c.k === 'kva') { const r = tfRuleInfo(e); i.tfMan = !!(r && r.kva && num(c.to) !== r.kva); }
   });
@@ -15491,7 +15680,7 @@ function drwPlain(e, d0, ch) {
   const words = z => new Set([].concat(z.n.map(n => n.l), z.n.map(n => n.t), z.g.map(g => g.t)).filter(w => w != null && w !== '' && !kva.test(w)));
   const B = words(f), cnt = (z, k) => z.n.filter(n => n.k === k).length;
   const fromEst = f0.n.filter(n => n.k === 'gss').every(g0 => d.n.some(n => n.k === 'gss' && Math.abs(n.x - g0.x) < 2 && Math.abs(n.y - g0.y) < 2));
-  return fromEst && [...words(d)].every(w => B.has(w)) && ['epole', 'tap', 'dp', 'tf', 'cut', 'ring', 'load', 'gss', 'txt'].every(k => cnt(d, k) <= cnt(f, k));
+  return fromEst && [...words(d)].every(w => B.has(w)) && ['epole', 'tap', 'dp', 'tf', 'cut', 'ring', 'load', 'gss', 'txt', 'tw'].every(k => cnt(d, k) <= cnt(f, k));
 }
 function drwSyncDo(e, redraw) {
   if (!e || App.est !== e) return;
@@ -15866,7 +16055,7 @@ function drwDelSeg(id) { const d = DRW.d; drwPush(); DRW.edited = true; d.g = d.
 /* plain points left with no line and nothing on them go */
 function drwTidy() { const d = DRW.d; d.n = d.n.filter(n => !((n.k === 'pt' || n.k === 'pole' || n.k === 'epole') && !n.l && !(n.t != null && n.t !== '') && !d.g.some(g => g.a === n.i || g.b === n.i))); }
 /* ---------- the board's words and buttons: kept few, the next step always in view ---------- */
-const DRW_MAIN_N = ['pole', 'tf', 'load', 'tap', 'cut', 'pt'], DRW_NAME = { pt: 'None', pole: 'New pole', epole: 'Old pole', tap: 'Tapping pole', dp: 'DP set', tf: 'Transformer', cut: 'Cut point', ring: 'New purpose pole', load: 'Load', gss: 'GSS', txt: 'Only text' };
+const DRW_MAIN_N = ['pole', 'tw', 'tf', 'load', 'tap', 'cut', 'pt'], DRW_NAME = { pt: 'None', pole: 'New pole', tw: 'Tower', epole: 'Old pole', tap: 'Tapping pole', dp: 'DP set', tf: 'Transformer', cut: 'Cut point', ring: 'New purpose pole', load: 'Load', gss: 'GSS', txt: 'Only text' };
 const drwKv = e => (is33(e) ? '33 KV' : '11 KV');
 function drwSegName(k, e) { return k === 'oh' ? `New ${drwKv(e)} line` : ({ lt: 'New LT line', ug: 'U/G cable', ex: 'Old (existing) line', dis: 'Line to remove' })[k] || k; }
 /* the next thing to do, read from what is on the board */
@@ -16003,7 +16192,7 @@ function drwClick(ev) {
     DRW.lk = 'oh'; DRW.tool = 'draw'; DRW.sel = null; drwPanel(); drwRender(); return;
   }
   if (n) {
-    if (a === 'nk') { drwEditStart(); const od = drwWords(Object.assign({}, n, { t: undefined }), DRW.e, DRW.s); n.k = v; if (n.t != null && (n.t === od || n.t === '')) delete n.t;
+    if (a === 'nk') { drwEditStart(); const od = drwWords(Object.assign({}, n, { t: undefined }), DRW.e, DRW.s); { const wt = n.k === 'tw'; n.k = v; if (v === 'tw' || wt) { DRW.d.twK = 1; delete DRW.d.twU; } }      // towers changed by hand: from now the drawing is read as it stands if (n.t != null && (n.t === od || n.t === '')) delete n.t;
       if (!DRW_TN.includes(v)) delete n.tn; else if (v === 'pole' && !n.tn && drwBend(DRW.d, n.i, 'oh') >= 40) n.tn = 1; }       // a new pole at a bend of the new line: an L turn
     else if (a === 'ntn') { drwEditStart(); if (v === '1') n.tn = 1; else delete n.tn; }
     else if (a === 'nl') { if (!drwSetLabel(n, v)) return; }
@@ -17133,7 +17322,7 @@ const VR_ACTS = {
     if (e) { const fi = vrMatchFeeder(e.head.feeder); if (fi >= 0) { TW.fi = fi; TW.at = 1; } TW.kva = estKva(e); } tfrStartUI(); },
   twfdr: (t) => { twGrab(); TW.fi = num(t.value); TW.at = 1; tfrStartUI(); },
   twmode: (t, d) => { twGrab(); TW.mode = d.m === 'new' ? 'new' : 'add'; tfrStartUI(); },
-  twpts: () => { const f = VR.list[TW.fi]; if (!f) return; closeSheet(true); go('vr'); setTimeout(() => { VR.cur = f; VR.prop = null; hPush({ v: 'vr', f: 1 }); renderVR(); window.scrollTo(0, 0); }, 80); },
+  twpts: () => { const f = VR.list[TW.fi]; if (!f) return; closeSheet(true); go('vr'); setTimeout(() => { if (App.view !== 'vr' || !document.getElementById('vrbody')) return; VR.cur = f; VR.prop = null; hPush({ v: 'vr', f: 1 }); renderVR(); window.scrollTo(0, 0); }, 80); },
   twnext: () => { twGrab(); const f = VR.list[TW.fi]; if (!f) { toast('Choose the feeder'); return; } if (!(f.rows || []).length) { toast('Add the DTC points of this feeder first'); return; }
     VR.cur = f; VR.prop = num(TW.kva) > 0 ? { kva: num(TW.kva), at: TW.at, mode: TW.mode, d: TW.d } : null;
     VR.tfr = f.tfr ? Object.assign({}, f.tfr) : {};
@@ -19415,6 +19604,58 @@ async function rgRestoreData(r) {
 }
 
 </script>
+<style id="pf31">
+/* ---- perfection round 26.12.2026: design ---- */
+/* the four step tabs fit on a phone; narrower than 350 px they scroll as before */
+@media (max-width:440px){
+  .stps{gap:4px;padding:8px 10px 10px}
+  .stp{padding:8px 7px;gap:5px;font-size:13px;justify-content:center}
+  .stp b{width:20px;height:20px;font-size:12px;flex:none}
+  .stp span{white-space:nowrap}
+  .stp-help{min-width:30px;font-size:14px;flex:none}
+}
+@media (max-width:400px){
+  .stps{gap:3px;padding:8px 8px 10px}
+  .stp{padding:8px 4px;gap:4px;font-size:12px}
+  .stp b{width:18px;height:18px;font-size:11px}
+  .stp-help{min-width:30px}
+}
+/* the top bar on a phone: the office name on one or two lines, no tag line */
+@media (max-width:440px){
+  .tb-grid{gap:8px}
+  .tb-grid>div:first-child{flex:1 1 auto;min-width:0}
+  .tb-sub{display:none}
+  .tb-office{font-size:19px;line-height:1.12}
+  .tb-right{gap:6px}
+  .tb-meta{padding-left:8px;font-size:12px}
+  .tb-meta b{font-size:12.5px}
+}
+/* home: the value of the month has room; the office line under the name may take two lines */
+.stats{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}
+.hero-t span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* links on white were faint (amber on white) */
+html:not([data-theme="dark"]) .lnk{color:#8A6400}
+/* small buttons: a finger needs 36 px */
+button.icon.sm{min-width:36px;min-height:36px}
+.lnk[data-act="fiaddf"]{min-height:36px}
+/* a hint in a box that is too long ends with dots instead of being cut */
+input:placeholder-shown{text-overflow:ellipsis}
+/* ---- night look: parts that stayed white ---- */
+[data-theme="dark"] .cat{background:#1C2732}
+[data-theme="dark"] .step{background:#101923}
+[data-theme="dark"] .step button{background:#1C2732;color:var(--ink)}
+[data-theme="dark"] .seg2 button:not(.on){color:#C9D6E2}
+[data-theme="dark"] .sisx{background:var(--sheet);border-color:var(--rule-2)}
+[data-theme="dark"] .sisx.dis{background:#2A1F20;border-color:#5A3A37}
+[data-theme="dark"] .qchip{background:#2A3A4C;color:#E6EDF4}
+[data-theme="dark"] .qchip.b{background:#4A2420;color:#FFC9C2}
+[data-theme="dark"] .chip[style*="FFF6D6"]{color:#3B2C00}
+[data-theme="dark"] details.adv summary small{color:#9FB0C2 !important}
+[data-theme="dark"] .stp:not(.on):not(.done) b{color:#33445A}
+[data-theme="dark"] .stp.done{background:#1D3A2B;color:#9BE3B9}
+[data-theme="dark"] .stp.done b{background:#2B5540;color:#D6F7E4}
+[data-theme="dark"] .mx{color:#9FB0C2}
+</style>
 <!-- JBMAP START -->
 <style>
 /* Leaflet 1.9.4 */
@@ -19437,6 +19678,7 @@ async function rgRestoreData(r) {
 .jbmpt i{font:800 11px/20px var(--fb);min-width:22px;height:22px;box-sizing:border-box;border-radius:11px;padding:0 4px;text-align:center;background:#fff;color:#C21A10;border:2px solid #C21A10;box-shadow:0 1px 4px rgba(0,0,0,.45);white-space:nowrap}
 .jbmpt.jbmk-epole i,.jbmpt.jbmk-tap i{color:#15253A;border-color:#15253A}
 .jbmpt.jbmk-tf i{background:#C21A10;color:#fff;border-radius:4px}
+.jbmpt.jbmk-tw i{background:#15253A;color:#fff;border-color:#fff;border-radius:4px}
 .jbmpt.jbmk-load i{background:#F2B705;color:#1F1800;border-color:#1F1800}
 .jbmpt.cur i{box-shadow:0 0 0 4px rgba(31,111,235,.55)}
 .jbmpt.on i{box-shadow:0 0 0 5px rgba(242,183,5,.95)}
@@ -19533,6 +19775,7 @@ function jbmClean(m) {
     const p = { i: +n.i, la: +(+n.la).toFixed(6), lo: +(+n.lo).toFixed(6) }; if (kn.has(n.k)) p.k = n.k; if (n.l && ptOk(ptClean(n.l))) p.l = ptClean(n.l); if (n.tn === 0 || n.tn === 1) p.tn = n.tn; if (num(n.ac) > 0) p.ac = Math.round(num(n.ac)); o.n.push(p); });
   (Array.isArray(m.g) ? m.g : []).forEach(g => { if (!g || !isFinite(g.i) || ids.has(+g.i) || +g.a === +g.b || !o.n.some(n => n.i === +g.a) || !o.n.some(n => n.i === +g.b)) return; ids.add(+g.i);
     const q = { i: +g.i, a: +g.a, b: +g.b, k: JBM_COL[g.k] ? g.k : 'oh' }; if (num(g.man) > 0) q.man = r3(num(g.man)); if (g.p != null && g.p !== '' && isFinite(+g.p)) q.p = Math.max(0, Math.min(30, Math.round(+g.p))); o.g.push(q); });
+  if (m.tw) o.tw = 1; if (m.th === '36' || m.th === '42') o.th = m.th;
   o.nid = Math.max(num(m.nid), 1, ...[...ids].map(v => v + 1)); o.lk = JBM_COL[m.lk] ? m.lk : 'oh'; o.cur = o.n.some(n => n.i === m.cur) ? m.cur : (o.n.length ? o.n[o.n.length - 1].i : null);
   return o;
 }
@@ -19570,7 +19813,8 @@ function jbmKinds(M, e, s) {
     const c = M.n.find(n => out.get(n.i).k === 'tf'); if (c && !c.l && !used.has(P.C)) out.get(c.i).l = P.C; }
   return out;
 }
-function jbmWhat(k, e) { return ({ pt: 'Point', pole: 'New pole', epole: 'Existing pole', tap: 'Tapping pole', dp: 'DP set', tf: 'Transformer', cut: 'Cut point', ring: 'New purpose pole', load: 'Load', gss: 'GSS' })[k] || 'Point'; }
+function jbmWhat(k, e) { return ({ pt: 'Point', pole: 'New pole', epole: 'Existing pole', tap: 'Tapping pole', tw: 'Tower', dp: 'DP set', tf: 'Transformer', cut: 'Cut point', ring: 'New purpose pole', load: 'Load', gss: 'GSS' })[k] || 'Point'; }
+const jbmTh = (M, e) => (M.th === '36' || M.th === '42' ? M.th : twCount((e || {}).inp).h);          // the height of the map's towers
 const jbmSegName = (k, e) => ({ oh: `New ${drwKv(e)} line`, ug: 'U/G cable', lt: e.type === 'mip' ? 'LT armoured cable' : 'New LT line', dis: 'Line to remove' })[k];
 
 /* ---------- the map points made into the SLD drawing ----------
@@ -19587,6 +19831,7 @@ function jbmToDrw(e, M, s) {
   const d = { v: 1, n: [], g: [], nid: 1 }; if (!M.g.length) return d;
   const N = drwMkN(d), G = drwMkG(d), K = jbmKinds(M, e, s), sh = e.type === 'sh', span = drwSpan(e), h = e.head || {}, isN = g => JBM_NEW.includes(g.k);
   const nodes = M.n.filter(n => jbmAt(M, n.i).length); if (!nodes.length) return d;
+  if (M.tw || nodes.some(n => K.get(n.i).k === 'tw')) { d.twK = 1; d.twH = jbmTh(M, e); }
   const plain = n => { const k = K.get(n.i), gs = jbmAt(M, n.i); return gs.length === 2 && gs[0].k === gs[1].k && (k.k === 'pole' || k.k === 'pt' || (k.k === 'epole' && gs[0].k === 'dis')) && !k.tn && !k.l && jbmBend(M, n.i) < 25; };
   const start = nodes.find(n => jbmAt(M, n.i).some(isN)) || nodes[0], keep = new Set(nodes.filter(n => n === start || !plain(n)).map(n => n.i));
   // stretches between the points that matter; plain poles in between only add to the length and the count
@@ -19625,13 +19870,15 @@ function jbmToDrw(e, M, s) {
   // the way the line comes into its last point: what follows goes on the other way, never back over the line
   const inc = (() => { const c = endId != null && hts.find(q => q.a === endId || q.b === endId); if (!c) return { x: 0, y: -1 }; const o = c.a === endId ? c.b : c.a; return { x: Math.sign(at(X, o) - at(X, endId)), y: Math.sign(at(Y, o) - at(Y, endId)) }; })(), left = inc.x > 0 && !inc.y;
   let x0 = sh ? (A ? 180 : 192) : left && mip ? 262 : left && ltTail ? 178 : !sh && at(X, start.i) === 0 ? 130 : 70, x1 = sh ? (A ? 440 : 388) : !left && mip ? 262 : !left && ltTail ? 340 : 450;
-  const spanOf = L => (L.length > 1 ? L[L.length - 1].v - L[0].v : 0), sc = Math.min(spanOf(X) > 0 ? (x1 - x0) / spanOf(X) : Infinity, spanOf(Y) > 0 ? (y1 - FY) / spanOf(Y) : Infinity);
-  const tfW = Math.max(30, (s && s.oldKVA ? 78 : s && s.nTF > 1 ? 40 : 30)), room4 = (i, ax) => { const k = K.get(i).k; return k === 'tf' ? (ax === 'x' ? tfW * 1.9 : 28) : k === 'load' ? 14 : 4; };
+  const spanOf = L => (L.length > 1 ? L[L.length - 1].v - L[0].v : 0), scOf = yy => Math.min(spanOf(X) > 0 ? (x1 - x0) / spanOf(X) : Infinity, spanOf(Y) > 0 ? (yy - FY) / spanOf(Y) : Infinity); let sc = scOf(y1);
+  const tfW = Math.max(30, (s && s.oldKVA ? 78 : s && s.nTF > 1 ? 40 : 30)), room4 = (i, ax) => { const k = K.get(i).k; return k === 'tf' ? (ax === 'x' ? tfW * 1.9 : 28) : k === 'load' ? 14 : k === 'tw' ? (ax === 'y' ? 9 : 6) : 4; };
   const place = (L, ax, lo, hi, mn0) => { const pos = [0], gap = [], mns = [];
     for (let q = 1; q < L.length; q++) { const lk = ch.filter(c => (L[q - 1].ids.includes(c.a) && L[q].ids.includes(c.b)) || (L[q - 1].ids.includes(c.b) && L[q].ids.includes(c.a))), mn = lk.length ? Math.max(...lk.map(c => mn0 + room4(c.a, ax) + room4(c.b, ax))) : 14; mns.push(mn); gap.push(Math.max((L[q].v - L[q - 1].v) * (isFinite(sc) ? sc : 1), mn)); }
     const base = gap.map((g, q) => Math.min(g, mns[q])), sum = gap.reduce((a, b) => a + b, 0), sb = base.reduce((a, b) => a + b, 0), room = hi - lo, f = sum > room ? Math.max(0, (room - sb) / Math.max(1e-6, sum - sb)) : 1, z = sb > room ? room / sb : 1;
-    gap.forEach((g, q) => pos.push(pos[q] + (base[q] + (g - base[q]) * f) * z)); return pos; };
-  const px = place(X, 'x', x0, x1, 46), py = place(Y, 'y', FY, y1, 28), topY = at(Y, start.i), S0 = px[at(X, start.i)], wX = px[px.length - 1];
+    gap.forEach((g, q) => pos.push(pos[q] + (base[q] + (g - base[q]) * f) * z)); pos.tight = sb > room; return pos; };
+  let px = place(X, 'x', x0, x1, 46), py = place(Y, 'y', FY, y1, 28);
+  if (plainTail && py.tight && y1 < 196) { sc = scOf(196); px = place(X, 'x', x0, x1, 46); py = place(Y, 'y', FY, 196, 28); }
+  const topY = at(Y, start.i), S0 = px[at(X, start.i)], wX = px[px.length - 1];
   const offX = sh ? x0 + Math.max(0, (x1 - x0 - wX) / 2) : Math.max(130 - S0, x0, wide ? Math.min(x1 - wX, 210 - S0) : 210 - S0);
   const offY = sh ? (A ? FY - py[0] : FY - py[at(Y, start.i)]) : FY - py[0] + (topY > 0 ? 14 : 0);
   const bn = new Map();
@@ -19641,6 +19888,7 @@ function jbmToDrw(e, M, s) {
   ps.forEach((p, id) => { const k = K.get(id), o = { l: k.l || '' }; if (k.tn) o.tn = 1; if (k.k === 'epole' && ringRight(id)) o.s = 'l';
     if (id === endId && meter && !svc) { o.t = s.type === 'c33' ? '33 KV CT-PT SET + HT TVM' : 'CT-PT SET + HT TVM'; }
     if (id === start.i && !sh && s && s.takeoff === 'N' && k.k === 'tap') o.t = 'NEW TAPPING POINT';
+    if (k.k === 'tw') o.t = `${jbmTh(M, e)} FT TOWER`;
     if (k.k === 'tf' && s && s.oldKVA) o.t = `${s.kva} KVA (IN PLACE OF ${s.oldKVA} KVA)`; else if (k.k === 'tf' && s && s.nTF > 1) o.t = `${s.nTF} x ${s.kva} KVA`;
     bn.set(id, N(offX + px[at(X, id)], offY + py[at(Y, id)], id === endId && svc ? 'cut' : k.k, o)); });
   // the existing feeder through the tapping pole (or the two joints)
@@ -19891,7 +20139,7 @@ function jbmDraw() {
     const pa = map.latLngToLayerPoint(ll[0]), pb = map.latLngToLayerPoint(ll[1]); if (pa.distanceTo(pb) < 46 && !on) return;
     L.marker(map.layerPointToLatLng(pa.add(pb).divideBy(2)), { icon: L.divIcon({ className: 'jbmlab' + (g.man ? ' man' : '') + (on ? ' on' : ''), html: `<span>${jbmLen(M, g)} m</span>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 200 }).on('click', tap).addTo(lay); });
   let lt = 0;
-  M.n.forEach((n, q) => { const k = K.get(n.i), t = k.l || (k.k === 'tf' ? 'T/F' : k.k === 'load' ? 'LOAD' : k.k === 'tap' || (k.k === 'ring' && JBM.e.type !== 'sh') ? 'TAP' : k.tn ? 'L' + (++lt) : k.k === 'dp' ? 'DP' : k.k === 'cut' ? 'CUT' : k.k === 'pt' ? '' : '×');
+  M.n.forEach((n, q) => { const k = K.get(n.i), t = k.l || (k.k === 'tf' ? 'T/F' : k.k === 'load' ? 'LOAD' : k.k === 'tap' || (k.k === 'ring' && JBM.e.type !== 'sh') ? 'TAP' : k.k === 'tw' ? 'TWR' : k.tn ? 'L' + (++lt) : k.k === 'dp' ? 'DP' : k.k === 'cut' ? 'CUT' : k.k === 'pt' ? '' : '×');
     const m = L.marker([n.la, n.lo], { draggable: true, autoPan: true, icon: L.divIcon({ className: `jbmpt jbmk-${k.k}${sel.n === n.i ? ' on' : ''}${M.cur === n.i ? ' cur' : ''}`, html: `<i>${esc(t)}</i>`, iconSize: [44, 44], iconAnchor: [22, 22] }), zIndexOffset: 500, alt: jbmWhat(k.k) + ' ' + (q + 1) }).addTo(lay);
     m.on('click', () => jbmMarkTap(n.i));
     m.on('dragend', () => { const p = m.getLatLng(), o = jbmAt(M, n.i).filter(g => g.man); jbmPush(); n.la = +p.lat.toFixed(6); n.lo = +p.lng.toFixed(6); delete n.ac; o.forEach(g => delete g.man); if (o.length) toast('Point moved: the length typed there is now the map length again'); jbmChanged(); }); });
@@ -19940,7 +20188,8 @@ function jbmPanel() {
   pan.hidden = false;
   if (n) { const k = jbmKinds(M, e, JBM.s).get(n.i), join = M.cur != null && M.cur !== n.i && !M.g.some(q => (q.a === M.cur && q.b === n.i) || (q.b === M.cur && q.a === n.i));
     pan.innerHTML = `${head(jbmWhat(k.k) + (k.l ? ' ' + k.l : ''))}
-      <div class="drwchips">${['pole', 'tf', 'load', 'cut', 'dp'].map(v => chip('nk', v, jbmWhat(v), k.k === v)).join('')}${n.k ? chip('nk', '', 'Automatic', false) : ''}</div>
+      <div class="drwchips">${['pole', 'tw', 'tf', 'load', 'cut', 'dp'].map(v => chip('nk', v, jbmWhat(v), k.k === v)).join('')}${n.k ? chip('nk', '', 'Automatic', false) : ''}</div>
+      ${k.k === 'tw' ? `<div class="drwchips"><span class="drwlab">Height of the towers (all towers of this line)</span>${chip('th', '36', '36 ft', jbmTh(M, e) === '36')}${chip('th', '42', '42 ft', jbmTh(M, e) === '42')}</div>` : ''}
       ${k.canT ? `<div class="drwchips"><span class="drwlab">L turn at this pole? (bends ${Math.round(jbmBend(M, n.i))}°) An L turn takes cut points and a stay.</span>${chip('tn', '1', 'Yes, L turn', !!k.tn)}${chip('tn', '0', 'No', !k.tn)}</div>` : ''}
       <p class="hint">${n.la.toFixed(6)}, ${n.lo.toFixed(6)}${n.ac ? ` — phone GPS, within ${n.ac} m` : ''}. Drag the point on the map to move it.</p>
       <div class="drwacts">${join ? `<button class="btn btn-sm btn-quiet" data-jm="join">Join the line to here</button>` : ''}${M.cur !== n.i ? '<button class="btn btn-sm btn-quiet" data-jm="from">Next line from here</button>' : ''}<button class="btn btn-sm btn-danger" data-jm="ndel">Delete</button><button class="btn btn-sm btn-ink" data-jm="close">OK</button></div>`; }
@@ -20007,7 +20256,8 @@ function jbmClick(ev) {
     lk: () => { M.lk = v; jbmSave(); jbmFoot(); }, lkdis: () => { M.lk = 'dis'; jbmSave(); jbmFoot(); },
     route: () => { M.lk = (JBM.e.inp || {}).htMode === 'UG' ? 'ug' : 'oh'; const d = M.g.find(q => q.k === 'dis'); if (d) M.cur = d.a; jbmChanged(); },
     clear: () => { if (!M.n.length) return; jbmPush(); M.n = []; M.g = []; M.cur = null; JBM.sel = null; M.lk = JBM.e.type === 'sh' ? 'dis' : M.lk; jbmChanged(); toast('Cleared. ↶ Undo brings the points back.'); },
-    close: () => jbmSelect(null), nk: () => { if (!n) return; jbmPush(); if (v) n.k = v; else delete n.k; jbmChanged(); }, tn: () => { if (!n) return; jbmPush(); n.tn = +v; jbmChanged(); },
+    close: () => jbmSelect(null), nk: () => { if (!n) return; jbmPush(); if (v) n.k = v; else delete n.k; if (v === 'tw') M.tw = 1; jbmChanged(); },
+    th: () => { jbmPush(); M.th = v === '42' ? '42' : '36'; M.tw = 1; jbmChanged(); }, tn: () => { if (!n) return; jbmPush(); n.tn = +v; jbmChanged(); },
     join: () => { if (n) jbmJoin(n.i); }, from: () => { if (!n) return; jbmPush(); M.cur = n.i; JBM.sel = null; jbmChanged(); }, ndel: () => { if (n) jbmDel(n.i); },
     gk: () => { if (!g) return; jbmPush(); g.k = v; jbmChanged(); }, gdel: () => { if (!g) return; jbmPush(); M.g = M.g.filter(q => q !== g); M.n = M.n.filter(q => jbmAt(M, q.i).length || M.n.length === 1); if (!jbmN(M, M.cur)) M.cur = M.n.length ? M.n[M.n.length - 1].i : null; JBM.sel = null; jbmChanged(); },
     pm: () => { if (!g || g.k === 'ug') return; jbmPush(); const sp = drwSpan(JBM.e), nv = Math.max(0, Math.min(30, jbmP(M, g, sp) + +v)); if (nv === jbmAutoP(M, g, sp)) delete g.p; else g.p = nv; jbmChanged(); },
