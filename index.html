@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '26.12.2026 10:21';
+const APP_VERSION = '26.12.2026 10:51';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -19450,6 +19450,12 @@ async function rgRestoreData(r) {
 .jbm .jbmside button svg{display:block;margin:auto}
 .jbmfind input{width:100%;height:52px;box-sizing:border-box;font:700 17px var(--fb);padding:0 12px;margin:8px 0 2px;border:1.5px solid var(--rule-2);border-radius:10px;background:var(--sheet);color:var(--ink)}
 .jbmfind .warnline[hidden]{display:none}
+.jbmfind .jbmres{max-height:34vh;overflow:auto;margin:8px 0 2px;border:1.5px solid var(--rule-2);border-radius:10px}
+.jbmfind .jbmres[hidden]{display:none}
+.jbmfind .jbmres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);background:none;padding:9px 12px;min-height:52px;font:700 15px var(--fb);color:var(--ink);cursor:pointer}
+.jbmfind .jbmres button:last-child{border-bottom:0}
+.jbmfind .jbmres small{display:block;font-weight:500;font-size:12.5px;line-height:1.3;color:var(--muted);margin-top:2px}
+.jbmfind .jbmcred{margin:10px 0 0;font-size:11.5px}
 .jbmfind a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}
 .jbm .jbmlnk{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;font-weight:700;padding:6px 0;cursor:pointer}
 .jbm .drwhc .btn[hidden]{display:none}
@@ -19670,6 +19676,7 @@ function jbmOpen() {
     <div class="drwhelp" hidden></div>`;
   document.body.appendChild(el); document.body.classList.add('drwon'); JBM.el = el;
   el.addEventListener('click', jbmClick); el.addEventListener('input', jbmInput);
+  el.addEventListener('focusin', ev => { if (ev.target && ev.target.dataset && ev.target.dataset.jmf === 'find') { try { ev.target.select(); } catch (er) { } } });
   el.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target && ev.target.dataset && ev.target.dataset.jmf === 'find') { ev.preventDefault(); jbmFindGo(); } });
   JBM.esc = ev => { if (ev.key !== 'Escape' || !JBM.el) return; ev.stopPropagation(); ev.preventDefault(); if (jbmMenu(null) || jbmHelp(false)) return; jbmBack(); }; document.addEventListener('keydown', JBM.esc, true);
   const L = window.L, map = JBM.map = L.map(el.querySelector('.jbmmap'), { zoomControl: false, doubleClickZoom: false, maxZoom: 21, minZoom: 5, attributionControl: true });
@@ -19713,7 +19720,7 @@ function jbmOffline() { const o = JBM.el && JBM.el.querySelector('.jbmoff'); if 
 function jbmClose() {
   if (!JBM.el) return; jbmStopWatch();
   if (JBM.ro) { JBM.ro.disconnect(); JBM.ro = null; } window.removeEventListener('online', JBM.net); window.removeEventListener('offline', JBM.net); document.removeEventListener('keydown', JBM.esc, true);
-  try { JBM.map.remove(); } catch (er) { } JBM.el.remove(); JBM.el = JBM.map = JBM.base = JBM.lay = JBM.me = JBM.pin = JBM.place = JBM.farF = null; JBM.farT = 0; document.body.classList.remove('drwon');
+  try { JBM.map.remove(); } catch (er) { } JBM.el.remove(); JBM.el = JBM.map = JBM.base = JBM.lay = JBM.me = JBM.pin = JBM.place = JBM.farF = JBM.findR = null; JBM.farT = 0; JBM.finding = false; document.body.classList.remove('drwon');
 }
 /* the phone's back button: a panel closes first, then the map; the points stay with the estimate, nothing else changes */
 function jbmBack() { if (!JBM.el) return false; const e = JBM.e; jbmClose(); if (App.est === e && App.sheetOpen && document.getElementById('sldPv')) sldSheetUI(e); return true; }
@@ -19737,20 +19744,50 @@ function jbmFind(on) {
   if (!on) { const was = !h.hidden && !!h.querySelector('.jbmfind'); if (was) h.hidden = true; return was; }
   jbmMenu(null); if (JBM.sel) jbmSelect(null); h.hidden = false;
   const loc = String((JBM.e.head || {}).locality || '').replace(/\s+/g, ' ').trim().slice(0, 60), gm = loc ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(loc) : 'https://www.google.com/maps';     // only the place name goes, and only when the J.En. taps the button
+  const nm = loc.replace(/\b(village|vill|gram|tehsil|teh|district|distt|dist|post|v\.?p\.?o)\b\.?/gi, ' ').replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();      // "Vill. X, Teh. Y" is searched as "X Y"
+  JBM.findR = null;
   h.innerHTML = `<div class="drwhc jbmfind"><h3>Go to a place</h3>
-    <p class="hint">Not at the site? Give the place's <b>lat, long</b> and the map goes there. To get it, find the place in Google Maps, press and hold on it, and copy the two numbers. A location link sent on WhatsApp works too.</p>
-    <input data-jmf="find" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="27.123456, 76.123456" aria-label="Lat, long of the place, or a map link">
-    <p class="warnline jbmfmsg" hidden></p>
-    <button class="btn btn-volt" data-jm="findgo">Go there</button>${navigator.clipboard && navigator.clipboard.readText ? '<button class="btn btn-quiet" data-jm="findpaste">Paste what I copied</button>' : ''}<a class="btn btn-quiet jbmgm" target="_blank" rel="noopener noreferrer" href="${esc(gm)}">${esc(loc ? 'Find ' + (loc.length > 22 ? loc.slice(0, 21) + '…' : loc) + ' in Google Maps' : 'Open Google Maps')}</a><button class="btn btn-quiet" data-jm="findx">Close</button></div>`;
+    <p class="hint">Not at the site? Type the <b>village or town name</b>, or the place's <b>lat, long</b> (in Google Maps, press and hold on the place and copy the two numbers; a location link sent on WhatsApp works too).</p>
+    <input data-jmf="find" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(nm)}" placeholder="Village name, or 27.123456, 76.123456" aria-label="Name of the place, or its lat, long, or a map link">
+    <p class="warnline jbmfmsg" hidden></p><div class="jbmres" hidden></div>
+    <button class="btn btn-volt" data-jm="findgo">Find the place</button>${navigator.clipboard && navigator.clipboard.readText ? '<button class="btn btn-quiet" data-jm="findpaste">Paste what I copied</button>' : ''}<a class="btn btn-quiet jbmgm" target="_blank" rel="noopener noreferrer" href="${esc(gm)}">${esc(!loc ? 'Open Google Maps' : nm && nm.length <= 14 ? 'Find ' + nm + ' in Google Maps' : 'Find it in Google Maps')}</a><button class="btn btn-quiet" data-jm="findx">Close</button>
+    <p class="hint jbmcred">Search by name: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors. The name you type is sent to it when you press “Find the place”.</p></div>`;
   return true;
 }
-function jbmFindGo() {
-  const h = JBM.el && JBM.el.querySelector('.jbmfind'); if (!h) return; const inp = h.querySelector('input'), msg = h.querySelector('.jbmfmsg'), p = jbmPlace(inp.value);
-  if (!p) { msg.hidden = false; msg.textContent = !inp.value.trim() ? 'Type the lat, long of the place first.' : /goo\.gl|maps\.app/i.test(inp.value) ? 'This short link has no numbers in it. Open it in Google Maps, press and hold on the place, and copy the lat, long.' : 'No lat, long found in this. It should look like 27.123456, 76.123456'; return; }
+const JBM_FIND = 'https://nominatim.openstreetmap.org/search';
+/* the place by its name: OpenStreetMap's search, asked only on a press, at most once a second, answers kept on the phone */
+async function jbmSearch(q0) {
+  const h = JBM.el && JBM.el.querySelector('.jbmfind'); if (!h || JBM.finding) return;
+  const msg = h.querySelector('.jbmfmsg'), res = h.querySelector('.jbmres'), btn = h.querySelector('[data-jm="findgo"]'), q = String(q0).replace(/\s+/g, ' ').trim().slice(0, 80), key = q.toLowerCase();
+  const say = t => { msg.hidden = !t; msg.textContent = t || ''; };
+  const show = R => { if (!R.length) { res.hidden = true; say('No place found by this name. Add the tehsil or district (as in “Paota Kotputli”), or paste the lat, long.'); return; }
+    JBM.findR = R; say(''); res.hidden = false; res.innerHTML = R.map((x, i) => `<button data-jm="findpick" data-v="${i}">${esc(x.n)}<small>${esc(x.d)}</small></button>`).join(''); res.scrollTop = 0; };
+  let C = {}; try { C = JSON.parse(localStorage.getItem('jbMapFind')) || {}; } catch (er) { C = {}; }
+  const had = C[key]; if (had && Array.isArray(had.r) && Date.now() - had.t < 30 * 864e5) { show(had.r); return; }
+  if (navigator.onLine === false) { res.hidden = true; say('No internet: the search by name needs it. Paste the lat, long instead.'); return; }
+  JBM.finding = true; btn.disabled = true; btn.textContent = 'Searching…'; say(''); res.hidden = true;
+  try {
+    const wait = 1200 - (Date.now() - (JBM.findT || 0)); if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    JBM.findT = Date.now();
+    const c = JBM.map.getCenter(), box = JBM.map.getZoom() >= 8 ? [c.lng - 1.2, c.lat + 1.2, c.lng + 1.2, c.lat - 1.2] : [69.3, 30.3, 78.4, 23.0];      // places near the map's view come first; else Rajasthan
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(JBM_FIND + '?format=jsonv2&limit=6&countrycodes=in&accept-language=en&viewbox=' + box.map(v => v.toFixed(3)).join(',') + '&q=' + encodeURIComponent(q), { referrerPolicy: 'strict-origin-when-cross-origin', credentials: 'omit', signal: ctl.signal });
+    clearTimeout(tm); if (!r.ok) throw new Error('search ' + r.status);
+    const J = await r.json(), R = (Array.isArray(J) ? J : []).map(x => { const d = String(x.display_name || ''), n = String(x.name || d.split(',')[0] || '').trim().slice(0, 60); return { la: +(+x.lat).toFixed(6), lo: +(+x.lon).toFixed(6), n, d: (d.startsWith(n + ',') ? d.slice(n.length + 1) : d).trim().slice(0, 140) }; }).filter(x => x.n && isFinite(x.la) && isFinite(x.lo) && Math.abs(x.la) <= 85 && Math.abs(x.lo) <= 180).slice(0, 6);
+    C[key] = { t: Date.now(), r: R }; const C2 = {}; Object.keys(C).sort((a, b) => C[b].t - C[a].t).slice(0, 30).forEach(k => { C2[k] = C[k]; }); try { localStorage.setItem('jbMapFind', JSON.stringify(C2)); } catch (er) { }
+    if (h.isConnected) show(R);
+  } catch (er) { if (h.isConnected) { res.hidden = true; say('The search by name could not be reached. Try again in a while, or paste the lat, long from Google Maps.'); } }
+  finally { JBM.finding = false; if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Find the place'; } }
+}
+function jbmFindGo(pick) {
+  const h = JBM.el && JBM.el.querySelector('.jbmfind'); if (!h) return; const inp = h.querySelector('input'), msg = h.querySelector('.jbmfmsg'), res = h.querySelector('.jbmres'), txt = inp.value.trim(), p = pick || jbmPlace(txt);
+  if (!p) { const isLink = /^\s*(https?:|geo:|www\.)|goo\.gl|maps\.app/i.test(txt), letters = (txt.match(/\p{L}/gu) || []).length;
+    if (txt && !isLink && letters >= 3) { jbmSearch(txt); return; }
+    res.hidden = true; msg.hidden = false; msg.textContent = !txt ? 'Type the name of the place, or its lat, long.' : /goo\.gl|maps\.app/i.test(txt) ? 'This short link has no numbers in it. Open it in Google Maps, press and hold on the place, and copy the lat, long.' : 'No lat, long found in this. It should look like 27.123456, 76.123456'; return; }
   jbmFind(false); jbmStopWatch(); JBM.center = false; JBM.place = p;                       // the map stays on the place, it does not jump back to the phone
   const L = window.L; if (JBM.pin) { JBM.pin.clearLayers(); L.circleMarker([p.la, p.lo], { radius: 11, weight: 3, color: '#1F6FEB', fill: false, interactive: false }).addTo(JBM.pin); L.circleMarker([p.la, p.lo], { radius: 2.5, weight: 0, fillColor: '#1F6FEB', fillOpacity: 1, interactive: false }).addTo(JBM.pin); }
-  JBM.map.setView([p.la, p.lo], Math.max(17, JBM.map.getZoom()));
-  toast(`Map moved to ${p.la.toFixed(6)}, ${p.lo.toFixed(6)}. Tap the blue ring to put a point exactly there.`);
+  JBM.map.setView([p.la, p.lo], p.nm ? 16 : Math.max(17, JBM.map.getZoom()));
+  toast(p.nm ? `Map moved to ${p.nm}. Find the pole on the map and tap it.` : `Map moved to ${p.la.toFixed(6)}, ${p.lo.toFixed(6)}. Tap the blue ring to put a point exactly there.`);
 }
 /* every marked point with its lat, long, as text to copy or send */
 function jbmCoords() {
@@ -19801,7 +19838,7 @@ async function jbmHere() {
 /* ---------- adding, joining, changing ---------- */
 function jbmTap(ll) { if (JBM.rev) return; if (jbmMenu(null)) return; if (JBM.sel) { jbmSelect(null); return; }
   if (JBM.map.getZoom() < 14) { toast('Zoom in first, so that the point falls on the right place.'); JBM.map.setView(ll, 16); return; }
-  const P = JBM.place; if (P && JBM.pin && JBM.pin.getLayers().length) { const a = JBM.map.latLngToContainerPoint([P.la, P.lo]), b = JBM.map.latLngToContainerPoint(ll); if (Math.hypot(a.x - b.x, a.y - b.y) < 18) { JBM.pin.clearLayers(); jbmAdd(P.la, P.lo); return; } }
+  const P = JBM.place; if (P && !P.nm && JBM.pin && JBM.pin.getLayers().length) { const a = JBM.map.latLngToContainerPoint([P.la, P.lo]), b = JBM.map.latLngToContainerPoint(ll); if (Math.hypot(a.x - b.x, a.y - b.y) < 18) { JBM.pin.clearLayers(); jbmAdd(P.la, P.lo); return; } }
   jbmAdd(ll.lat, ll.lng); }
 function jbmAdd(la, lo, ac) {
   const M = JBM.M; jbmPush(); const p = { i: M.nid++, la: +la.toFixed(6), lo: +lo.toFixed(6) }; if (ac) p.ac = Math.round(ac); M.n.push(p);
@@ -19861,13 +19898,13 @@ function jbmMenu(w) {
   JBM.menu = w; m.hidden = false; m.className = 'drwmenu drwmenu-' + (w === 'lt' ? 'lt' : 'more');
   const row = (a, v, t, sub, on, sw) => `<button data-jm="${a}" data-v="${v}" class="${on ? 'on' : ''}">${sw ? `<i class="drwsw jbmsw-${sw}"></i>` : ''}<span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
   m.innerHTML = w === 'lt' ? '<p>Next line you mark:</p>' + jbmTypes(JBM.e).map(k => row('lk', k, jbmSegName(k, JBM.e), k === 'dis' ? 'the old line that comes out' : '', JBM.M.lk === k, k)).join('')
-    : row('help', '', 'How it works', 'and how exact the lengths are') + row('find', '', 'Go to a place', 'by its lat, long') + row('copyll', '', 'Copy coordinates', 'of every point, to send or keep') + row('clear', '', 'Clear all points', 'Undo brings them back');
+    : row('help', '', 'How it works', 'and how exact the lengths are') + row('find', '', 'Go to a place', 'by its name or lat, long') + row('copyll', '', 'Copy coordinates', 'of every point, to send or keep') + row('clear', '', 'Clear all points', 'Undo brings them back');
   return true;
 }
 function jbmHelp(on) {
   const h = JBM.el && JBM.el.querySelector('.drwhelp'); if (!h || JBM.rev) return false; const was = !h.hidden; if (!on) { h.hidden = true; return was; } h.hidden = false;
   h.innerHTML = `<div class="drwhc"><h3>Mark the line on the map</h3><ol><li><b>Tap the map</b> at the tapping pole, then at each pole or bend, up to the T/F.</li>
-    <li>Standing at the pole? <b>＋ I am here</b> puts the point where you stand.</li><li>Not at the site? The <b>search button</b> takes the map to any place: paste its lat, long.</li><li>The <b>length</b> of each part comes by itself. Tap it to type the length you measured.</li>
+    <li>Standing at the pole? <b>＋ I am here</b> puts the point where you stand.</li><li>Not at the site? The <b>search button</b> takes the map to any place: type the village name or paste its lat, long.</li><li>The <b>length</b> of each part comes by itself. Tap it to type the length you measured.</li>
     <li><b>Drag</b> a point to move it, tap it to change what it is.</li><li><b>Done</b> shows all the lengths once more, then makes the SLD and fills the estimate.</li></ol>
     <p class="hint">A tap or the phone's GPS can be several metres off, so check every length. The points are saved with this estimate. The map picture needs internet; the map service sees which area is opened.</p><button class="btn btn-volt" data-jm="helpok">Got it</button></div>`;
   return true;
@@ -19934,7 +19971,9 @@ function jbmClick(ev) {
     undo: () => { if (!JBM.undo.length) return; JBM.M = jbmClean(JSON.parse(JBM.undo.pop())); JBM.sel = null; jbmChanged(); },
     done: () => jbmReview(), loc: () => jbmWatch(true), here: () => jbmHere(), fit: () => jbmFit(),
     find: () => jbmFind(true), findgo: () => jbmFindGo(), findx: () => jbmFind(false), copyll: () => jbmCopy(),
-    findpaste: () => { navigator.clipboard.readText().then(t => { const i = JBM.el && JBM.el.querySelector('.jbmfind input'); if (i && t) { i.value = t.trim().slice(0, 600); jbmFindGo(); } }).catch(() => { const m = JBM.el && JBM.el.querySelector('.jbmfmsg'); if (m) { m.hidden = false; m.textContent = 'The phone did not allow it. Press and hold in the box and choose Paste.'; } }); },
+    findpick: () => { const x = (JBM.findR || [])[+v]; if (x) jbmFindGo({ la: x.la, lo: x.lo, nm: x.n }); },
+    findpaste: () => { navigator.clipboard.readText().then(t => { const i = JBM.el && JBM.el.querySelector('.jbmfind input'), m = JBM.el && JBM.el.querySelector('.jbmfmsg'); if (!i || !t) return; const c = t.trim().slice(0, 600);
+      if (jbmPlace(c)) { i.value = c; jbmFindGo(); } else if (m) { const r = JBM.el.querySelector('.jbmres'); if (r) r.hidden = true; m.hidden = false; m.textContent = 'What you copied has no lat, long in it. In Google Maps, press and hold on the place and copy the two numbers.'; } }).catch(() => { const m = JBM.el && JBM.el.querySelector('.jbmfmsg'); if (m) { m.hidden = false; m.textContent = 'The phone did not allow it. Press and hold in the box and choose Paste.'; } }); },
     sat: () => { try { localStorage.setItem('jbMapSat', JBM.sat ? '0' : '1'); } catch (er) { } jbmBase(!JBM.sat); },
     ltmenu: () => { if (JBM.sel) jbmSelect(null); jbmMenu('lt'); }, more: () => { if (JBM.sel) jbmSelect(null); jbmMenu('more'); },          // an open panel would lie over the menu
     help: () => jbmHelp(true), helpok: () => { jbmHelp(false); try { localStorage.setItem('jbMapHelp', '1'); } catch (er) { } },
