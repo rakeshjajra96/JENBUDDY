@@ -1233,7 +1233,7 @@ select:hover,input[list]:hover{background-color:#FFEBA3 !important}
 <div id="toast" role="status" aria-live="polite"></div>
 <datalist id="dl-feeder"></datalist><datalist id="dl-gss"></datalist><datalist id="dl-loc"></datalist>
 <script>
-const APP_VERSION = '26.12.2026 12:59';
+const APP_VERSION = '26.12.2026 13:58';
 const REG_ON = false;   // office registers hidden for now (10.12.2026); their data stays in the cloud and in backups
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -19577,8 +19577,12 @@ const jbmSegName = (k, e) => ({ oh: `New ${drwKv(e)} line`, ug: 'U/G cable', lt:
    Not a copy of the map but an SLD in the app's own style: the feeder level across the top, the new line leaving it
    straight down, stretches that run nearly level or upright made so, the poles spread by the norms, the real lengths
    written on. Then the metering, MIP box or load of the estimate where the J.En. did not mark them. */
-function jbmAutoP(M, g, span) { const L = jbmLen(M, g); return g.k === 'oh' || g.k === 'lt' ? Math.max(0, Math.ceil(L / span - 1e-9) - 1) : g.k === 'dis' ? Math.max(0, Math.round(L / span) - 1) : 0; }
-function jbmP(M, g, span) { return g.p != null && g.k !== 'ug' ? g.p : jbmAutoP(M, g, span); }
+function jbmHv(e) { return !!(e && typeof is33 === 'function' && is33(e)); }
+function jbmDisSpan(e, span) { return jbmHv(e) ? (num((e.inp || {}).dSpan) || 50) : span; }          // the old line's own span in a 33 KV shifting
+function jbmAutoP(M, g, span, e) { const L = jbmLen(M, g); if (g.k === 'oh' || g.k === 'lt') return Math.max(0, Math.ceil(L / span - 1e-9) - 1); if (g.k !== 'dis') return 0;
+  e = e || JBM.e; const ds = jbmDisSpan(e, span);
+  return jbmHv(e) && (e.inp || {}).dKv !== '11' ? Math.max(0, Math.ceil(L / ds - 1e-9) - 1) : Math.max(0, Math.round(L / ds) - 1); }
+function jbmP(M, g, span, e) { return g.p != null && g.k !== 'ug' ? g.p : jbmAutoP(M, g, span, e); }
 function jbmToDrw(e, M, s) {
   const d = { v: 1, n: [], g: [], nid: 1 }; if (!M.g.length) return d;
   const N = drwMkN(d), G = drwMkG(d), K = jbmKinds(M, e, s), sh = e.type === 'sh', span = drwSpan(e), h = e.head || {}, isN = g => JBM_NEW.includes(g.k);
@@ -19589,7 +19593,7 @@ function jbmToDrw(e, M, s) {
   const seen = new Set(), ch = [];
   nodes.filter(n => keep.has(n.i)).forEach(n => jbmAt(M, n.i).forEach(g0 => { if (seen.has(g0.i)) return;
     let id = n.i, g = g0, len = 0, poles = 0;
-    for (;;) { seen.add(g.i); const L = jbmLen(M, g); len += L; poles += jbmP(M, g, span);
+    for (;;) { seen.add(g.i); const L = jbmLen(M, g); len += L; poles += jbmP(M, g, span, e);
       id = g.a === id ? g.b : g.a; if (keep.has(id)) break; if (K.get(id).k === 'pole' || (g.k === 'dis' && K.get(id).k === 'epole')) poles++; const nx = jbmAt(M, id).find(q => !seen.has(q.i)); if (!nx) break; g = nx; }
     ch.push({ a: n.i, b: id, k: g0.k, len: r3(len), poles }); }));
   const ps = new Map(nodes.filter(n => keep.has(n.i) || ch.some(c => c.b === n.i)).map(n => [n.i, jbmXY(start, n)]));
@@ -19944,8 +19948,8 @@ function jbmPanel() {
     pan.innerHTML = `${head('Length of this part')}
       <div class="jbmlen"><button data-jm="lm" data-v="-1" aria-label="1 metre less">−</button><input data-jmf="len" type="text" inputmode="decimal" aria-label="Length in metre" value="${esc(jbmLen(M, g))}"><b>m</b><button data-jm="lm" data-v="1" aria-label="1 metre more">＋</button></div>
       <p class="hint jbmml">On the map: ${ml} m.${g.man ? ' You typed another length; that one goes into the estimate.' : ' Type the length you measured, if it differs.'}${g.man ? ' <button class="jbmlnk" data-jm="lauto">Use the map length</button>' : ''}</p>
-      ${g.k === 'ug' ? '' : `<div class="jbmpol"><span>Poles between the ends</span><button data-jm="pm" data-v="-1" aria-label="One pole less">−</button><b>${jbmP(M, g, drwSpan(e))}</b><button data-jm="pm" data-v="1" aria-label="One pole more">＋</button></div>
-      <p class="hint">${g.p != null ? `Set by you (by the span: ${jbmAutoP(M, g, drwSpan(e))}). <button class="jbmlnk" data-jm="pauto">Back to the span's count</button>` : g.k === 'dis' ? 'By the span. Take one off or add one if the line has other poles.' : 'By the span. If you leave it, the SLD shows the poles the estimate counts for the new line.'}</p>`}
+      ${g.k === 'ug' ? '' : `<div class="jbmpol"><span>${jbmHv(e) ? 'Poles or towers between the ends' : 'Poles between the ends'}</span><button data-jm="pm" data-v="-1" aria-label="One pole less">−</button><b>${jbmP(M, g, drwSpan(e))}</b><button data-jm="pm" data-v="1" aria-label="One pole more">＋</button></div>
+      <p class="hint">${g.p != null ? `Set by you (by the span: ${jbmAutoP(M, g, drwSpan(e))}). <button class="jbmlnk" data-jm="pauto">Back to the span's count</button>` : g.k === 'dis' ? (jbmHv(e) ? `By the old line's span (${jbmDisSpan(e, drwSpan(e))} m). Take one off or add one if the line has other supports.` : 'By the span. Take one off or add one if the line has other poles.') : 'By the span. If you leave it, the SLD shows the poles the estimate counts for the new line.'}</p>`}
       <div class="drwchips">${jbmTypes(e).map(v => chip('gk', v, jbmSegName(v, e), g.k === v, v)).join('')}</div>
       <div class="drwacts"><button class="btn btn-sm btn-quiet" data-jm="gmid">Add a point on it</button><button class="btn btn-sm btn-danger" data-jm="gdel">Delete</button><button class="btn btn-sm btn-ink" data-jm="close">OK</button></div>`; }
 }
@@ -19977,7 +19981,7 @@ function jbmApply(fill) {
   jbmSave(); jbmClose(); x.drw = p.d; x.mode = 'draw';
   if (e.type === 'sh') { const P = shPts(x), have = new Set(p.d.n.map(n => n.l).filter(Boolean)); if (!have.has(P.C) && x.route === 'V') x.route = 'U'; }
   if (fill && p.list.length && e.built) { drwSyncDo(e, false); if (e.stale) return; if (keepP && drwOk(p.d)) { x.drw = p.d; touch(); sldSheetUI(e); } toast('SLD made and the estimate filled from the map'); return; }   // built again by the norms; the SLD screen opens
-  if (fill && p.list.length) { drwApply(e, p.list); try { const f = keepP ? null : drwFitPoles(x.drw, e); if (f) x.drw = f; } catch (er) { } touch(); render(); toast('Lengths filled from the map. The SLD is ready too. Now tap Build estimate.'); setTimeout(() => { const f = document.querySelector('.jbmrow'); if (f) f.scrollIntoView({ block: 'center' }); }, 60); return; }
+  if (fill && p.list.length) { drwApply(e, p.list); try { const f = keepP ? null : drwFitPoles(x.drw, e), sp = drwSpan(e); if (f && !(drwSums(x.drw, sp).poles > 0 && drwSums(f, sp).poles === 0)) x.drw = f; } catch (er) { } touch(); render(); toast('Lengths filled from the map. The SLD is ready too. Now tap Build estimate.'); setTimeout(() => { const f = document.querySelector('.jbmrow'); if (f) f.scrollIntoView({ block: 'center' }); }, 60); return; }
   touch(); if (e.built) { sldSheetUI(e); toast('SLD made from the map'); } else { render(); toast('SLD made from the map'); }
 }
 
